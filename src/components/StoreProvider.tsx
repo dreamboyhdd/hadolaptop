@@ -1,0 +1,381 @@
+"use client";
+
+import React, {
+  Suspense,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { useRouter } from "next/navigation";
+import { MotionConfig } from "framer-motion";
+import { ConfigProvider, theme as antdTheme } from "antd";
+import { Toaster, toast } from "sonner";
+import { ShopChatWidget } from "./ShopChatWidget";
+import { NavigationProgress } from "./NavigationProgress";
+
+export interface CartUpgradeItem {
+  id: string;
+  label: string;
+  price: number;
+}
+
+export interface CartItem {
+  laptopId: string;
+  title: string;
+  slug: string;
+  price: number;
+  placeholderColor: string;
+  coverImageUrl: string | null;
+  quantity: number;
+  selectedUpgrades?: CartUpgradeItem[];
+  unitExtraPrice?: number;
+}
+
+export interface CustomerUserSummary {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  avatarUrl: string | null;
+  defaultAddress: string;
+}
+
+interface StoreContextValue {
+  cart: CartItem[];
+  totalItems: number;
+  totalAmount: number;
+  isCheckoutOpen: boolean;
+  openCheckout: () => void;
+  closeCheckout: () => void;
+  addToCart: (item: Omit<CartItem, "quantity">, openDrawer?: boolean) => void;
+  buyNow: (item: Omit<CartItem, "quantity">) => void;
+  updateQuantity: (laptopId: string, delta: number) => void;
+  removeFromCart: (laptopId: string) => void;
+  clearCart: () => void;
+  theme: "dark" | "light";
+  toggleTheme: () => void;
+  user: CustomerUserSummary | null;
+  authLoading: boolean;
+  cartSyncing: boolean;
+  refreshUser: () => Promise<void>;
+}
+
+const StoreContext = createContext<StoreContextValue | null>(null);
+const GUEST_CART_STORAGE_KEY = "tb_laptop_guest_cart_v1";
+const LEGACY_CART_STORAGE_KEY = "tb_laptop_cart_v1";
+const THEME_STORAGE_KEY = "tb_laptop_theme_v1";
+
+function readGuestCart(): CartItem[] {
+  try {
+    const raw =
+      localStorage.getItem(GUEST_CART_STORAGE_KEY) ||
+      localStorage.getItem(LEGACY_CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeGuestCart(items: CartItem[]) {
+  try {
+    localStorage.setItem(GUEST_CART_STORAGE_KEY, JSON.stringify(items));
+    localStorage.removeItem(LEGACY_CART_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearGuestCartStorage() {
+  try {
+    localStorage.removeItem(GUEST_CART_STORAGE_KEY);
+    localStorage.removeItem(LEGACY_CART_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const isCheckoutOpen = false;
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [user, setUser] = useState<CustomerUserSummary | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [cartSyncing, setCartSyncing] = useState(false);
+  const prevUserIdRef = useRef<string | null>(null);
+
+  const syncCartFromServer = useCallback(async () => {
+    setCartSyncing(true);
+    try {
+      const guestItems = readGuestCart();
+      let res: Response;
+      if (guestItems.length > 0) {
+        res = await fetch("/api/cart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mergeItems: guestItems.map((i) => ({
+              laptopId: i.laptopId,
+              quantity: i.quantity,
+            })),
+          }),
+        });
+        if (res.ok) clearGuestCartStorage();
+      } else {
+        res = await fetch("/api/cart", { cache: "no-store" });
+      }
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.items)) {
+          setCart(data.items);
+        }
+      }
+    } catch {
+      // ignore transient network errors
+    } finally {
+      setCartSyncing(false);
+    }
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const data = await res.json();
+      const nextUser: CustomerUserSummary | null = data.authenticated ? data.user : null;
+      setUser(nextUser);
+
+      if (nextUser) {
+        prevUserIdRef.current = nextUser.id;
+        await syncCartFromServer();
+      } else {
+        if (prevUserIdRef.current !== null) {
+          // User just logged out: wipe in-memory cart so it never leaks to guest or next account
+          clearGuestCartStorage();
+          setCart([]);
+        } else {
+          setCart(readGuestCart());
+        }
+        prevUserIdRef.current = null;
+      }
+    } catch {
+      setUser(null);
+    } finally {
+      setAuthLoading(false);
+    }
+  }, [syncCartFromServer]);
+
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+      if (savedTheme === "light" || savedTheme === "dark") {
+        setTheme(savedTheme);
+        document.documentElement.setAttribute("data-theme", savedTheme);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    refreshUser();
+  }, [refreshUser]);
+
+  useEffect(() => {
+    // Only persist to guest localStorage when no customer account is logged in
+    if (!authLoading && !user) {
+      writeGuestCart(cart);
+    }
+  }, [cart, user, authLoading]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const addToCart = (item: Omit<CartItem, "quantity">, openDrawer = false) => {
+    setCart((prev) => {
+      const existing = prev.find((i) => i.laptopId === item.laptopId);
+      if (existing) {
+        return prev.map((i) =>
+          i.laptopId === item.laptopId
+            ? {
+                ...i,
+                quantity: openDrawer ? i.quantity : Math.min(i.quantity + 1, 10),
+                selectedUpgrades: item.selectedUpgrades ?? i.selectedUpgrades,
+                unitExtraPrice: item.unitExtraPrice ?? i.unitExtraPrice,
+              }
+            : i
+        );
+      }
+      return [...prev, { ...item, quantity: 1 }];
+    });
+    if (openDrawer) {
+      router.push("/thanh-toan");
+    } else {
+      toast.success("Đã thêm vào giỏ hàng", {
+        description: item.title,
+      });
+    }
+
+    if (user) {
+      fetch("/api/cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ laptopId: item.laptopId, quantity: 1 }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.items) {
+            setCart((prev) =>
+              data.items.map((srv: CartItem) => {
+                const local = prev.find((p) => p.laptopId === srv.laptopId);
+                return {
+                  ...srv,
+                  selectedUpgrades: local?.selectedUpgrades,
+                  unitExtraPrice: local?.unitExtraPrice,
+                };
+              })
+            );
+          }
+        })
+        .catch(() => undefined);
+    }
+  };
+
+  const buyNow = (item: Omit<CartItem, "quantity">) => {
+    addToCart(item, true);
+  };
+
+  const updateQuantity = (laptopId: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((i) =>
+          i.laptopId === laptopId
+            ? { ...i, quantity: Math.min(i.quantity + delta, 10) }
+            : i
+        )
+        .filter((i) => i.quantity > 0)
+    );
+
+    if (user) {
+      fetch(`/api/cart/${encodeURIComponent(laptopId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delta }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.items) setCart(data.items);
+        })
+        .catch(() => undefined);
+    }
+  };
+
+  const removeFromCart = (laptopId: string) => {
+    setCart((prev) => prev.filter((i) => i.laptopId !== laptopId));
+
+    if (user) {
+      fetch(`/api/cart/${encodeURIComponent(laptopId)}`, {
+        method: "DELETE",
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.items) setCart(data.items);
+        })
+        .catch(() => undefined);
+    }
+  };
+
+  const clearCart = () => {
+    setCart([]);
+    if (user) {
+      fetch("/api/cart", { method: "DELETE" }).catch(() => undefined);
+    } else {
+      clearGuestCartStorage();
+    }
+  };
+
+  const totalItems = cart.reduce((sum, i) => sum + i.quantity, 0);
+  const totalAmount = cart.reduce(
+    (sum, i) => sum + (i.price + (i.unitExtraPrice || 0)) * i.quantity,
+    0
+  );
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <ConfigProvider
+        theme={{
+          algorithm:
+            theme === "dark"
+              ? antdTheme.darkAlgorithm
+              : antdTheme.defaultAlgorithm,
+          token: {
+            colorPrimary: theme === "dark" ? "#f2b134" : "#b86e00",
+            colorBgContainer: theme === "dark" ? "#12233b" : "#ffffff",
+            colorBgElevated: theme === "dark" ? "#0e1c30" : "#ffffff",
+            colorBorder: theme === "dark" ? "#1d3352" : "#b7c6e1",
+            colorText: theme === "dark" ? "#eef3fb" : "#0f1b33",
+            colorTextPlaceholder: theme === "dark" ? "#9cb0cb" : "#64748b",
+            borderRadius: 10,
+            fontFamily: "var(--font-inter), Inter, system-ui, sans-serif",
+          },
+        }}
+      >
+        <StoreContext.Provider
+          value={{
+            cart,
+            totalItems,
+            totalAmount,
+            isCheckoutOpen,
+            openCheckout: () => router.push("/thanh-toan"),
+            closeCheckout: () => undefined,
+            addToCart,
+            buyNow,
+            updateQuantity,
+            removeFromCart,
+            clearCart,
+            theme,
+            toggleTheme,
+            user,
+            authLoading,
+            cartSyncing,
+            refreshUser,
+          }}
+        >
+          <Toaster
+            theme={theme}
+            position="top-right"
+            richColors
+            closeButton
+            toastOptions={{
+              className: "font-sans",
+            }}
+          />
+          <Suspense fallback={null}>
+            <NavigationProgress />
+          </Suspense>
+          {children}
+          <ShopChatWidget />
+        </StoreContext.Provider>
+      </ConfigProvider>
+    </MotionConfig>
+  );
+}
+
+export function useStore() {
+  const ctx = useContext(StoreContext);
+  if (!ctx) {
+    throw new Error("useStore must be used inside StoreProvider");
+  }
+  return ctx;
+}

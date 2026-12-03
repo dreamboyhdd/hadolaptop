@@ -1,0 +1,156 @@
+import React from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Calendar, Eye, Tag } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { getStoreShellData } from "@/lib/store-data";
+import { formatDateTimeVi, parseJsonSafe } from "@/lib/format";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SmartMedia } from "@/components/SmartMedia";
+import { LaptopCard } from "@/components/LaptopCard";
+import { BlogArticleContent } from "@/components/BlogArticleContent";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const post = await prisma.blogPost.findUnique({ where: { slug } });
+  if (!post || !post.published) return { title: "Không tìm thấy bài viết" };
+  return {
+    title: post.metaTitle || post.title,
+    description: post.metaDescription || post.excerpt,
+    openGraph: {
+      title: post.metaTitle || post.title,
+      description: post.metaDescription || post.excerpt,
+      images: post.coverImageUrl ? [post.coverImageUrl] : undefined,
+    },
+  };
+}
+
+export default async function BlogDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const [shell, post] = await Promise.all([
+    getStoreShellData(),
+    prisma.blogPost.findUnique({ where: { slug } }),
+  ]);
+
+  if (!post || !post.published) notFound();
+
+  prisma.blogPost
+    .update({ where: { id: post.id }, data: { views: { increment: 1 } } })
+    .catch(() => undefined);
+
+  const relatedIds = parseJsonSafe<string[]>(post.relatedLaptopIds, []);
+  const relatedLaptops =
+    relatedIds.length > 0
+      ? await prisma.laptopPost.findMany({
+          where: { id: { in: relatedIds }, status: { not: "HIDDEN" } },
+          include: { category: true },
+        })
+      : [];
+
+  const logoSlot = shell.slotMap.get("store_logo");
+  const tags = post.tags
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  return (
+    <div className="min-h-screen flex flex-col hud-hex-bg">
+      <SiteHeader
+        setting={shell.setting}
+        logoUrl={logoSlot?.imageUrl || null}
+        logoColor={logoSlot?.placeholderColor || "#142747"}
+        categories={shell.categories}
+        recentLaptops={shell.recentLaptops}
+      />
+      <main className="flex-1 mx-auto max-w-5xl w-full px-4 py-8 sm:py-10 space-y-8">
+        <div>
+          <Link
+            href="/tin-tuc"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--cyan)] hover:underline"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Quay lại Tin tức & Cẩm nang
+          </Link>
+        </div>
+
+        <article className="hud-frame hud-chamfer p-5 sm:p-8 space-y-5">
+          <div className="space-y-3 border-b border-[var(--border)] pb-5">
+            <h1 className="text-2xl sm:text-3xl font-extrabold leading-tight text-[var(--text)]">
+              {post.title}
+            </h1>
+            <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--muted)]">
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar className="h-3.5 w-3.5 text-[var(--cyan)]" />
+                {formatDateTimeVi(post.createdAt)}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Eye className="h-3.5 w-3.5 text-[var(--amber)]" />
+                {post.views + 1} lượt đọc
+              </span>
+              {tags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-[var(--teal)]" />
+                  {tags.map((t) => (
+                    <span
+                      key={t}
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px]"
+                    >
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {post.coverImageUrl && (
+            <div className="overflow-hidden rounded-xl border border-[var(--border)] aspect-video max-h-[440px]">
+              <SmartMedia
+                src={post.coverImageUrl}
+                alt={post.title}
+                className="h-full w-full"
+              />
+            </div>
+          )}
+
+          {post.excerpt && (
+            <p className="rounded-xl border-l-2 border-[var(--amber)] bg-[var(--surface-2)]/60 p-4 text-sm font-medium text-[var(--text)] leading-relaxed">
+              {post.excerpt}
+            </p>
+          )}
+
+          <BlogArticleContent content={post.content} />
+        </article>
+
+        {relatedLaptops.length > 0 && (
+          <section className="space-y-4">
+            <h2 className="font-hud text-lg font-bold text-[var(--amber)]">
+              LAPTOP ĐƯỢC NHẮC ĐẾN TRONG BÀI VIẾT
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {relatedLaptops.map((l) => (
+                <LaptopCard key={l.id} laptop={l} />
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+      <SiteFooter
+        setting={shell.setting}
+        categories={shell.categories}
+        recentLaptops={shell.recentLaptops}
+      />
+    </div>
+  );
+}

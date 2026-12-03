@@ -1,0 +1,615 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #06101f;
+  --surface: #0e1c30;
+  --surface-2: #12233b;
+  --input-bg: #12233b;
+  --border: #1d3352;
+  --text: #eef3fb;
+  --muted: #9cb0cb;
+  --amber: #f2b134;
+  --teal: #2fa88f;
+  --red: #e6533c;
+  --cyan: #67e8f9;
+  --cyan-soft: rgba(34, 211, 238, 0.12);
+  --cyan-border: rgba(34, 211, 238, 0.42);
+  --cyan-glow: #25f4ee;
+  --purple-a: #8b5cf6;
+  --purple-b: #c026d3;
+  --header-bg: rgba(6, 16, 31, 0.86);
+  --hex-opacity: 0.08;
+  --neon-shadow: rgba(37, 244, 238, 0.22);
+}
+
+[data-theme="light"] {
+  --bg: #eef2f9;
+  --surface: #ffffff;
+  --surface-2: #e3eaf6;
+  --input-bg: #ffffff;
+  --border: #b7c6e1;
+  --text: #0f1b33;
+  --muted: #3f5175;
+  --amber: #b86e00;
+  --teal: #12785f;
+  --red: #d63f2a;
+  --cyan: #0369a1;
+  --cyan-soft: rgba(3, 105, 161, 0.1);
+  --cyan-border: rgba(3, 105, 161, 0.35);
+  --cyan-glow: #0284c7;
+  --purple-a: #6d28d9;
+  --purple-b: #a21caf;
+  --header-bg: rgba(238, 242, 249, 0.9);
+  --hex-opacity: 0.05;
+  --neon-shadow: rgba(2, 132, 199, 0.16);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(
+      ellipse 70% 45% at 15% -5%,
+      rgba(37, 244, 238, 0.09),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 65% 40% at 88% -5%,
+      rgba(168, 85, 247, 0.1),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 80% 45% at 50% 105%,
+      rgba(242, 177, 52, 0.05),
+      transparent 65%
+    );
+  color: var(--text);
+  font-family: var(--font-inter), "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  margin: 0;
+  overflow-x: hidden;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+[data-theme="light"] body {
+  background-image:
+    radial-gradient(
+      ellipse 75% 45% at 15% -5%,
+      rgba(2, 132, 199, 0.09),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 65% 40% at 88% -5%,
+      rgba(109, 40, 217, 0.07),
+      transparent 65%
+    );
+}
+
+/* Tiêu đề chính dùng Inter sắc nét cho tiếng Việt; .font-hud (JetBrains Mono) dành cho giá, thông số & badge */
+h1,
+h2,
+h3 {
+  font-family: var(--font-inter), "Inter", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.015em;
+}
+
+.font-hud {
+  font-family: var(--font-mono), "JetBrains Mono", "Consolas", monospace;
+  letter-spacing: -0.01em;
+}
+
+/* Cyberpunk Neon Keyframes */
+@keyframes cyber-border-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes cyber-scan-line {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.35;
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translateY(500%);
+    opacity: 0;
+  }
+}
+
+@keyframes cyber-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+  }
+}
+
+@keyframes neon-pulse-soft {
+  0%,
+  100% {
+    box-shadow: 0 0 14px rgba(37, 244, 238, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(37, 244, 238, 0.34);
+  }
+}
+
+/* Chamfered Cyberpunk HUD Polygon Containers (viền vát góc liền mạch 1.5px cả 2 góc chéo) */
+.hud-chamfer {
+  position: relative;
+  clip-path: polygon(
+    14px 0,
+    100% 0,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0 100%,
+    0 14px
+  );
+  border: 0 !important;
+}
+
+.hud-chamfer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(
+    135deg,
+    rgba(37, 244, 238, 0.72) 0%,
+    rgba(139, 92, 246, 0.45) 35%,
+    rgba(242, 177, 52, 0.52) 68%,
+    rgba(37, 244, 238, 0.72) 100%
+  );
+  background-size: 220% 220%;
+  animation: cyber-border-shimmer 9s ease infinite;
+  clip-path: polygon(
+    50% 0,
+    100% 0,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0 100%,
+    0 14px,
+    14px 0,
+    50% 0,
+    50% 1.5px,
+    14.62px 1.5px,
+    1.5px 14.62px,
+    1.5px calc(100% - 1.5px),
+    calc(100% - 14.62px) calc(100% - 1.5px),
+    calc(100% - 1.5px) calc(100% - 14.62px),
+    calc(100% - 1.5px) 1.5px,
+    50% 1.5px
+  );
+}
+
+[data-theme="light"] .hud-chamfer::after {
+  background: linear-gradient(
+    135deg,
+    rgba(2, 132, 199, 0.55) 0%,
+    rgba(109, 40, 217, 0.38) 50%,
+    rgba(2, 132, 199, 0.55) 100%
+  );
+  background-size: 220% 220%;
+  animation: cyber-border-shimmer 11s ease infinite;
+}
+
+.hud-chamfer-sm {
+  border-radius: 0.625rem;
+}
+
+.hud-chamfer-pill {
+  clip-path: polygon(
+    10px 0,
+    100% 0,
+    calc(100% - 10px) 100%,
+    0 100%
+  );
+}
+
+/* True seamless honeycomb polygon background inside Hero / HUD panels */
+.hud-hex-bg {
+  background-color: #0a1629;
+  background-image:
+    radial-gradient(
+      ellipse 70% 60% at 12% 15%,
+      rgba(56, 189, 248, 0.16),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 65% 60% at 88% 85%,
+      rgba(168, 85, 247, 0.16),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 50% 50% at 55% 45%,
+      rgba(15, 23, 42, 0.45),
+      transparent 80%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='34.64' viewBox='0 0 60 34.64'%3E%3Cpath d='M0 17.32 L10 17.32 L20 0 L40 0 L50 17.32 L60 17.32 M10 17.32 L20 34.64 M50 17.32 L40 34.64' fill='none' stroke='%2338bdf8' stroke-opacity='0.085' stroke-width='0.8'/%3E%3C/svg%3E");
+}
+
+[data-theme="light"] .hud-hex-bg {
+  background-color: #f4f7fc;
+  background-image:
+    radial-gradient(
+      ellipse 70% 60% at 12% 15%,
+      rgba(2, 132, 199, 0.08),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 65% 60% at 88% 85%,
+      rgba(109, 40, 217, 0.07),
+      transparent 68%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='34.64' viewBox='0 0 60 34.64'%3E%3Cpath d='M0 17.32 L10 17.32 L20 0 L40 0 L50 17.32 L60 17.32 M10 17.32 L20 34.64 M50 17.32 L40 34.64' fill='none' stroke='%230369a1' stroke-opacity='0.06' stroke-width='0.8'/%3E%3C/svg%3E");
+}
+
+/* Subtle animated cyber laser scan line for hero/media showcase */
+.hud-scanline {
+  position: relative;
+  overflow: hidden;
+}
+
+.hud-scanline::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 22%;
+  pointer-events: none;
+  z-index: 15;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(37, 244, 238, 0.1),
+    rgba(168, 85, 247, 0.08),
+    transparent
+  );
+  animation: cyber-scan-line 6.5s linear infinite;
+}
+
+[data-theme="light"] .hud-scanline::before {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(2, 132, 199, 0.06),
+    transparent
+  );
+}
+
+.hud-gradient-text {
+  background: linear-gradient(135deg, #38bdf8 0%, #a855f7 52%, #f472b6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-theme="light"] .hud-gradient-text {
+  background: linear-gradient(135deg, #1d4ed8 0%, #6d28d9 55%, #be185d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hud-neon-text {
+  text-shadow: 0 0 18px rgba(37, 244, 238, 0.35);
+}
+
+[data-theme="light"] .hud-neon-text {
+  text-shadow: none;
+}
+
+/* Cải thiện độ tương phản màu cyan/tím trên nền sáng để đọc rõ ngoài trời */
+[data-theme="light"] .text-cyan-300:not(.on-dark-bg),
+[data-theme="light"] .text-cyan-400:not(.on-dark-bg),
+[data-theme="light"] .hover\:text-cyan-300:hover,
+[data-theme="light"] .hover\:text-cyan-400:hover {
+  color: var(--cyan);
+}
+
+[data-theme="light"] [class*="bg-cyan-500"]:not(.on-dark-bg) {
+  background-color: var(--cyan-soft);
+}
+
+[data-theme="light"] [class*="border-cyan-400"]:not(.on-dark-bg) {
+  border-color: var(--cyan-border);
+}
+
+[data-theme="light"] .hover\:border-cyan-400:hover,
+[data-theme="light"] .hover\:border-cyan-400\/60:hover {
+  border-color: #0284c7;
+}
+
+[data-theme="light"] .text-purple-300:not(.on-dark-bg),
+[data-theme="light"] .text-purple-400:not(.on-dark-bg) {
+  color: #6d28d9;
+}
+
+/* Neon Cyber CTA Buttons with Holographic Sheen Sweep */
+.hud-btn-gold,
+.hud-btn-purple,
+.hud-btn-teal {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.hud-btn-gold::before,
+.hud-btn-purple::before,
+.hud-btn-teal::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 100%
+  );
+  transform: translateX(-140%) skewX(-22deg);
+}
+
+.hud-btn-gold:hover::before,
+.hud-btn-purple:hover::before,
+.hud-btn-teal:hover::before {
+  animation: cyber-sheen 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hud-btn-gold {
+  background: linear-gradient(135deg, #f2b134 0%, #f7c95c 55%, #e88d25 100%);
+  color: #09111e;
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(242, 177, 52, 0.32);
+  transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.hud-btn-gold:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 28px rgba(242, 177, 52, 0.52), 0 0 14px rgba(242, 177, 52, 0.3);
+  filter: brightness(1.06);
+}
+
+.hud-btn-gold:active,
+.hud-btn-purple:active,
+.hud-btn-teal:active {
+  transform: scale(0.985);
+}
+
+.hud-btn-purple {
+  background: linear-gradient(135deg, #6c6ff2 0%, #8b5cf6 50%, #c026d3 100%);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 16px rgba(168, 53, 224, 0.32);
+  transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.hud-btn-purple:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 26px rgba(168, 53, 224, 0.55), 0 0 16px rgba(192, 38, 211, 0.32);
+  filter: brightness(1.06);
+}
+
+.hud-btn-teal {
+  background: linear-gradient(135deg, #1b7f6c 0%, #2fa88f 100%);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(47, 168, 143, 0.32);
+  transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.hud-btn-teal:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(47, 168, 143, 0.52), 0 0 14px rgba(47, 168, 143, 0.28);
+  filter: brightness(1.06);
+}
+
+/* Gaming HUD Product Card with Cursor Spotlight Glow */
+.hud-card {
+  position: relative;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease,
+    box-shadow 0.24s ease;
+}
+
+.hud-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 35%),
+    rgba(37, 244, 238, 0.13),
+    rgba(242, 177, 52, 0.06) 45%,
+    transparent 70%
+  );
+  transition: opacity 0.25s ease;
+}
+
+[data-theme="light"] .hud-card::before {
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 35%),
+    rgba(2, 132, 199, 0.09),
+    rgba(184, 110, 0, 0.04) 45%,
+    transparent 70%
+  );
+}
+
+.hud-card:hover::before {
+  opacity: 1;
+}
+
+.hud-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--amber);
+  box-shadow:
+    0 16px 32px rgba(0, 0, 0, 0.36),
+    0 0 0 1px rgba(242, 177, 52, 0.3),
+    0 0 22px rgba(37, 244, 238, 0.12);
+}
+
+[data-theme="light"] .hud-card:hover {
+  box-shadow:
+    0 14px 28px rgba(15, 27, 51, 0.12),
+    0 0 0 1px rgba(184, 110, 0, 0.28);
+}
+
+.hud-frame {
+  background-color: var(--surface);
+  border: 1px solid rgba(37, 244, 238, 0.24);
+  box-shadow:
+    inset 0 0 28px rgba(37, 244, 238, 0.035),
+    0 14px 32px rgba(0, 0, 0, 0.26);
+}
+
+[data-theme="light"] .hud-frame {
+  box-shadow:
+    inset 0 0 24px rgba(2, 132, 199, 0.02),
+    0 10px 26px rgba(15, 27, 51, 0.08);
+}
+
+/* Neon Page & Component Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cyan-glow);
+}
+
+.hud-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+
+.hud-scroll::-webkit-scrollbar-track {
+  background: var(--surface-2);
+  border-radius: 999px;
+}
+
+.hud-scroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Respect prefers-reduced-motion accessibility preference */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .hud-chamfer::after,
+  .hud-scanline::before,
+  .hud-btn-gold::before,
+  .hud-btn-purple::before,
+  .hud-btn-teal::before {
+    animation: none !important;
+  }
+  .hud-card,
+  .hud-btn-gold,
+  .hud-btn-purple,
+  .hud-btn-teal {
+    transition: none !important;
+  }
+}
+
+/* Override browser autofill white/blue box so Ant Design & standard inputs stay uniform */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text) !important;
+  caret-color: var(--text) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--input-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--input-bg) inset !important;
+  background-color: var(--input-bg) !important;
+  transition: background-color 999999s ease-in-out 0s;
+}
+
+.ant-input-affix-wrapper:has(> input:-webkit-autofill) {
+  background-color: var(--input-bg) !important;
+}
+
+/* Cyberpunk Shimmer Skeleton for images and route loading */
+@keyframes cyber-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.cyber-skeleton {
+  background-color: var(--surface-2);
+  background-image: linear-gradient(
+    110deg,
+    var(--surface-2) 20%,
+    rgba(37, 244, 238, 0.14) 38%,
+    rgba(168, 85, 247, 0.12) 45%,
+    var(--surface-2) 64%
+  );
+  background-size: 220% 100%;
+  animation: cyber-skeleton-shimmer 1.45s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cyber-skeleton {
+    animation: none !important;
+  }
+}

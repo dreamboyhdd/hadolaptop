@@ -1,0 +1,336 @@
+import React, { cache } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Eye, Calendar, ChevronRight } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { getStoreShellData, LAPTOP_SUMMARY_SELECT } from "@/lib/store-data";
+import { formatDateTimeVi, parseJsonSafe } from "@/lib/format";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
+import { LaptopCard } from "@/components/LaptopCard";
+import {
+  LaptopActionBox,
+  LaptopDetailMedia,
+  LaptopFaqAccordion,
+} from "@/components/LaptopDetailClient";
+import { LaptopReviewsSection } from "@/components/LaptopReviewsSection";
+import {
+  CyberReveal,
+  CyberStaggerGrid,
+  CyberStaggerItem,
+} from "@/components/CyberMotion";
+
+export const dynamic = "force-dynamic";
+
+const getLaptopBySlug = cache(async (slug: string) => {
+  return prisma.laptopPost.findUnique({
+    where: { slug },
+    include: { category: true },
+  });
+});
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const laptop = await getLaptopBySlug(slug);
+  if (!laptop) {
+    return { title: "Không tìm thấy laptop" };
+  }
+  const title = laptop.metaTitle || `${laptop.title} | Laptop Tân Bình`;
+  const description = laptop.metaDescription || laptop.shortSummary;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "article",
+      images: laptop.coverImageUrl ? [laptop.coverImageUrl] : undefined,
+    },
+  };
+}
+
+export default async function LaptopDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const [{ setting, slotMap, categories, recentLaptops }, laptop] = await Promise.all([
+    getStoreShellData(),
+    getLaptopBySlug(slug),
+  ]);
+
+  if (!laptop || laptop.status === "HIDDEN") {
+    notFound();
+  }
+
+  const [relatedLaptops, reviews] = await Promise.all([
+    prisma.laptopPost.findMany({
+      where: {
+        status: { not: "HIDDEN" },
+        id: { not: laptop.id },
+        categoryId: laptop.categoryId,
+      },
+      select: LAPTOP_SUMMARY_SELECT,
+      orderBy: { createdAt: "desc" },
+      take: 4,
+    }),
+    prisma.laptopReview.findMany({
+      where: { laptopId: laptop.id, isApproved: true },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    }),
+  ]);
+
+  const logoSlot = slotMap.get("store_logo");
+  const galleryImages = parseJsonSafe<string[]>(laptop.galleryImages, []);
+  const faqs = parseJsonSafe<Array<{ question: string; answer: string }>>(laptop.faqs, []);
+  const parsedUpgrades = parseJsonSafe<
+    Array<{ id: string; label: string; price: number }>
+  >(laptop.upgradeOptions, []);
+  const upgradeOptions =
+    parsedUpgrades.length > 0
+      ? parsedUpgrades
+      : [
+          { id: "ram-16", label: "Nâng cấp lên RAM 16GB", price: 550000 },
+          { id: "ssd-1tb", label: "Nâng cấp SSD NVMe 1TB", price: 950000 },
+          { id: "mouse-pro", label: "Kèm Chuột không dây + Túi chống sốc cao cấp", price: 250000 },
+        ];
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: laptop.title,
+    description: laptop.shortSummary,
+    brand: { "@type": "Brand", name: laptop.brand },
+    image: laptop.coverImageUrl ? [laptop.coverImageUrl] : undefined,
+    offers: {
+      "@type": "Offer",
+      url: `${siteUrl}/laptop/${laptop.slug}`,
+      priceCurrency: "VND",
+      price: laptop.price,
+      availability:
+        laptop.status === "SOLD"
+          ? "https://schema.org/OutOfStock"
+          : "https://schema.org/InStock",
+      seller: {
+        "@type": "Organization",
+        name: setting.storeName,
+      },
+    },
+  };
+
+  const clientLaptop = {
+    id: laptop.id,
+    title: laptop.title,
+    slug: laptop.slug,
+    brand: laptop.brand,
+    modelCode: laptop.modelCode,
+    price: laptop.price,
+    originalPrice: laptop.originalPrice,
+    flashSalePrice: laptop.flashSalePrice,
+    flashSaleEndsAt: laptop.flashSaleEndsAt
+      ? laptop.flashSaleEndsAt.toISOString()
+      : null,
+    upgradeOptions,
+    status: laptop.status,
+    condition: laptop.condition,
+    warranty: laptop.warranty,
+    badgeText: laptop.badgeText,
+    cpu: laptop.cpu,
+    ram: laptop.ram,
+    ssd: laptop.ssd,
+    gpu: laptop.gpu,
+    screen: laptop.screen,
+    gifts: laptop.gifts,
+    coverImageUrl: laptop.coverImageUrl,
+    galleryImages,
+    placeholderColor: laptop.placeholderColor,
+    views: laptop.views,
+    ordersCount: laptop.ordersCount,
+    createdAtFormatted: formatDateTimeVi(laptop.createdAt),
+    category: {
+      name: laptop.category.name,
+      slug: laptop.category.slug,
+      badgeLabel: laptop.category.badgeLabel,
+    },
+    faqs,
+  };
+
+  const specRows = [
+    { label: "Hãng sản xuất", value: laptop.brand },
+    { label: "Dòng máy", value: laptop.modelCode || laptop.brand },
+    { label: "Vi xử lý (CPU)", value: laptop.cpu },
+    { label: "Bộ nhớ (RAM)", value: laptop.ram },
+    { label: "Ổ cứng (SSD)", value: laptop.ssd },
+    { label: "Card đồ họa (GPU)", value: laptop.gpu },
+    { label: "Màn hình", value: laptop.screen },
+    { label: "Pin", value: laptop.battery },
+    { label: "Trọng lượng", value: laptop.weight },
+    { label: "Cổng kết nối", value: laptop.ports },
+    { label: "Hệ điều hành", value: laptop.os },
+    { label: "Tình trạng", value: laptop.condition },
+  ].filter((row) => row.value && row.value.trim() !== "" && row.value.trim() !== "-");
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+      />
+
+      <SiteHeader
+        setting={setting}
+        logoUrl={logoSlot?.imageUrl || null}
+        logoColor={logoSlot?.placeholderColor || "#142747"}
+        categories={categories}
+        recentLaptops={recentLaptops}
+      />
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 pt-4 sm:pt-6 space-y-6">
+        {/* Compact Product Header (Breadcrumb + Title + Subtle Meta) */}
+        <header className="border-b border-[var(--border)] pb-4 space-y-2">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]"
+          >
+            <Link href="/" className="hover:text-cyan-300 transition-colors">
+              Trang chủ
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+            <Link
+              href={`/laptop?category=${laptop.category.slug}`}
+              className="hover:text-cyan-300 transition-colors"
+            >
+              {laptop.category.name}
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+            <span className="font-medium text-[var(--text)]">{laptop.brand}</span>
+          </nav>
+
+          <h1 className="font-hud text-xl sm:text-2xl lg:text-[26px] font-bold leading-snug text-[var(--text)]">
+            {laptop.title}
+          </h1>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--muted)]">
+            {laptop.modelCode && (
+              <span className="font-hud text-[11px] font-semibold text-cyan-300">
+                Mã: {laptop.modelCode}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1">
+              <Eye className="h-3.5 w-3.5 text-cyan-400" />
+              {laptop.views} lượt xem
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Calendar className="h-3.5 w-3.5 text-[var(--amber)]" />
+              {formatDateTimeVi(laptop.createdAt)}
+            </span>
+          </div>
+        </header>
+
+        {/* Top 2-Column Hero: Media Gallery + Balanced Action Box */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+          <div className="lg:col-span-7 lg:sticky lg:top-24">
+            <LaptopDetailMedia laptop={clientLaptop} />
+          </div>
+
+          <div className="lg:col-span-5">
+            <LaptopActionBox laptop={clientLaptop} setting={setting} />
+          </div>
+        </div>
+
+        {/* Main Content + Sticky Specs Sidebar (2-column below Hero) */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+          {/* Left Column: Article Content + FAQ */}
+          <div className="lg:col-span-7 space-y-6">
+            <CyberReveal>
+              <article className="hud-frame hud-chamfer p-5 sm:p-6">
+                <h2 className="font-hud text-base sm:text-lg font-bold text-[var(--amber)] border-b border-[var(--border)] pb-3 mb-4">
+                  ĐÁNH GIÁ & MÔ TẢ CHI TIẾT
+                </h2>
+
+                <div className="space-y-3 text-sm sm:text-[15px] text-[var(--text)] leading-relaxed whitespace-pre-line">
+                  {laptop.content}
+                </div>
+              </article>
+            </CyberReveal>
+
+            <CyberReveal delay={0.05}>
+              <LaptopFaqAccordion faqs={faqs} />
+            </CyberReveal>
+
+            <CyberReveal delay={0.08}>
+              <LaptopReviewsSection
+                laptopId={laptop.id}
+                laptopTitle={laptop.title}
+                initialReviews={reviews}
+              />
+            </CyberReveal>
+          </div>
+
+          {/* Right Sticky Sidebar: Single Focused Specs Card */}
+          <aside className="lg:col-span-5 lg:sticky lg:top-20">
+            <CyberReveal delay={0.06}>
+              <div className="hud-frame hud-chamfer p-4 sm:p-5">
+                <h2 className="font-hud text-base font-bold text-cyan-300 border-b border-[var(--border)] pb-2.5 mb-3">
+                  THÔNG SỐ KỸ THUẬT
+                </h2>
+                <div className="overflow-hidden rounded-lg border border-[var(--border)] text-xs sm:text-sm">
+                  {specRows.map((row) => (
+                    <div
+                      key={row.label}
+                      className="grid grid-cols-12 gap-2 px-3 py-2.5 odd:bg-[var(--surface-2)]/55 even:bg-transparent border-b border-[var(--border)]/60 last:border-b-0"
+                    >
+                      <div className="col-span-5 font-hud text-[var(--muted)]">
+                        {row.label}
+                      </div>
+                      <div className="col-span-7 font-medium text-[var(--text)]">
+                        {row.value}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </CyberReveal>
+          </aside>
+        </div>
+
+        {/* Related Laptops */}
+        {relatedLaptops.length > 0 && (
+          <CyberReveal>
+            <section className="hud-frame hud-chamfer p-4 sm:p-5">
+              <div className="mb-4 flex items-center justify-between border-b border-[var(--border)] pb-3">
+                <h2 className="font-hud text-base sm:text-lg font-bold text-[var(--text)]">
+                  LAPTOP TƯƠNG TỰ CÓ THỂ BẠN THÍCH
+                </h2>
+                <Link
+                  href={`/laptop?category=${laptop.category.slug}`}
+                  className="font-hud text-xs text-cyan-300 hover:underline"
+                >
+                  Xem thêm →
+                </Link>
+              </div>
+              <CyberStaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                {relatedLaptops.map((item) => (
+                  <CyberStaggerItem key={item.id}>
+                    <LaptopCard laptop={item} />
+                  </CyberStaggerItem>
+                ))}
+              </CyberStaggerGrid>
+            </section>
+          </CyberReveal>
+        )}
+      </main>
+
+      <SiteFooter setting={setting} categories={categories} recentLaptops={recentLaptops} />
+    </div>
+  );
+}

@@ -1,0 +1,735 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Bot,
+  Headset,
+  ImagePlus,
+  Loader2,
+  MessageCircle,
+  Phone,
+  RotateCcw,
+  Send,
+  Sparkles,
+  User,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useStore } from "./StoreProvider";
+import { formatDateTimeVi } from "@/lib/format";
+import { playNotificationChime } from "@/lib/sound";
+import { ChatImageBubble } from "./ChatImageBubble";
+
+interface ChatMessageItem {
+  id: string;
+  conversationId: string;
+  senderRole: string;
+  senderName: string;
+  content: string;
+  imageUrl?: string;
+  createdAt: string;
+}
+
+const VISITOR_TOKEN_KEY = "tb_chat_visitor_token";
+const VISITOR_PROFILE_KEY = "tb_chat_visitor_profile";
+
+function generateVisitorToken(): string {
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `v_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function getOrCreateVisitorToken(): string {
+  try {
+    const existing = localStorage.getItem(VISITOR_TOKEN_KEY);
+    if (existing && existing.length >= 8) return existing;
+    const generated = generateVisitorToken();
+    localStorage.setItem(VISITOR_TOKEN_KEY, generated);
+    return generated;
+  } catch {
+    return generateVisitorToken();
+  }
+}
+
+export function ShopChatWidget() {
+  const pathname = usePathname();
+  const { user, authLoading } = useStore();
+
+  const [open, setOpen] = useState(false);
+  const [visitorToken, setVisitorToken] = useState("");
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [liveConnected, setLiveConnected] = useState(false);
+  const [hasNewReply, setHasNewReply] = useState(false);
+  const [chatMode, setChatMode] = useState<"AI" | "HUMAN">("AI");
+  const [switchingMode, setSwitchingMode] = useState(false);
+
+  const listEndRef = useRef<HTMLDivElement | null>(null);
+  const prevUserIdRef = useRef<string | null | undefined>(undefined);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const hiddenRoute =
+    pathname?.startsWith("/admin") ||
+    pathname?.startsWith("/tai-khoan/dang-nhap") ||
+    pathname?.startsWith("/tai-khoan/dang-ky");
+
+  useEffect(() => {
+    const token = getOrCreateVisitorToken();
+    setVisitorToken(token);
+    try {
+      const raw = localStorage.getItem(VISITOR_PROFILE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { name?: string; phone?: string };
+        if (parsed.name) setCustomerName(parsed.name);
+        if (parsed.phone) setCustomerPhone(parsed.phone);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  // Multi-user session isolation: reset UI & rotate visitor token on Logout or Switch User
+  useEffect(() => {
+    if (authLoading) return;
+    const currentUserId = user?.id ?? null;
+
+    if (prevUserIdRef.current === undefined) {
+      prevUserIdRef.current = currentUserId;
+      if (user) {
+        setCustomerName(user.name || "");
+        setCustomerPhone(user.phone || "");
+      }
+      return;
+    }
+
+    if (prevUserIdRef.current !== currentUserId) {
+      const wasLoggedIn = Boolean(prevUserIdRef.current);
+      prevUserIdRef.current = currentUserId;
+
+      if (wasLoggedIn) {
+        // Only reset & rotate token when logging out (user -> null) or switching accounts (userA -> userB)
+        setConversationId(null);
+        setMessages([]);
+        seenIdsRef.current.clear();
+        setDraft("");
+        setHasNewReply(false);
+        setLiveConnected(false);
+        setChatMode("AI");
+
+        const nextToken = generateVisitorToken();
+        setVisitorToken(nextToken);
+        try {
+          localStorage.setItem(VISITOR_TOKEN_KEY, nextToken);
+          localStorage.removeItem(VISITOR_PROFILE_KEY);
+        } catch {
+          // ignore
+        }
+      }
+
+      if (user) {
+        setCustomerName(user.name || "");
+        setCustomerPhone(user.phone || "");
+      } else if (wasLoggedIn) {
+        setCustomerName("");
+        setCustomerPhone("");
+      }
+    }
+  }, [authLoading, user]);
+
+  const appendMessageUnique = useCallback((msg: ChatMessageItem) => {
+    if (seenIdsRef.current.has(msg.id)) return false;
+    seenIdsRef.current.add(msg.id);
+    setMessages((prev) => {
+      if (prev.some((m) => m.id === msg.id)) return prev;
+      return [...prev, msg];
+    });
+    return true;
+  }, []);
+
+  const fetchConversation = useCallback(
+    async (silent = false) => {
+      if (authLoading || !visitorToken) return;
+      if (!silent) setLoadingHistory(true);
+      try {
+        const res = await fetch(
+          `/api/chat?visitorToken=${encodeURIComponent(visitorToken)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.conversation?.id) {
+          setConversationId(data.conversation.id);
+          if (
+            data.conversation.visitorToken &&
+            data.conversation.visitorToken !== visitorToken
+          ) {
+            setVisitorToken(data.conversation.visitorToken);
+            try {
+              localStorage.setItem(
+                VISITOR_TOKEN_KEY,
+                data.conversation.visitorToken
+              );
+            } catch {
+              // ignore
+            }
+          }
+          if (data.conversation.customerName) {
+            setCustomerName((prev) => prev || data.conversation.customerName);
+          }
+          if (data.conversation.customerPhone) {
+            setCustomerPhone((prev) => prev || data.conversation.customerPhone);
+          }
+          if (data.conversation.chatMode === "HUMAN" || data.conversation.chatMode === "AI") {
+            setChatMode(data.conversation.chatMode);
+          }
+          if (Array.isArray(data.messages)) {
+            seenIdsRef.current = new Set(
+              data.messages.map((m: ChatMessageItem) => m.id)
+            );
+            setMessages(data.messages);
+          }
+        } else if (!silent) {
+          setConversationId(null);
+          seenIdsRef.current.clear();
+          setMessages([]);
+        }
+      } catch {
+        // ignore network errors
+      } finally {
+        if (!silent) setLoadingHistory(false);
+      }
+    },
+    [authLoading, visitorToken]
+  );
+
+  // Load history after authLoading resolves or visitorToken/user changes
+  useEffect(() => {
+    if (hiddenRoute || authLoading || !visitorToken) return;
+    fetchConversation(false);
+  }, [hiddenRoute, authLoading, visitorToken, user?.id, fetchConversation]);
+
+  // SSE realtime subscription + smart polling fallback while open
+  useEffect(() => {
+    if (hiddenRoute || authLoading || !conversationId || !visitorToken) return;
+
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource(
+        `/api/chat/stream?conversationId=${encodeURIComponent(
+          conversationId
+        )}&visitorToken=${encodeURIComponent(visitorToken)}`
+      );
+      es.addEventListener("connected", () => setLiveConnected(true));
+      es.addEventListener("message", (evt) => {
+        try {
+          const msg = JSON.parse((evt as MessageEvent).data) as ChatMessageItem;
+          const isNew = appendMessageUnique(msg);
+          if (isNew && msg.senderRole === "SYSTEM" && msg.content.includes("tạm dừng")) {
+            setChatMode("HUMAN");
+          }
+          if (isNew && (msg.senderRole === "ADMIN" || msg.senderRole === "AI")) {
+            playNotificationChime();
+            if (!open && msg.senderRole === "ADMIN") {
+              setHasNewReply(true);
+              toast.info("Shop vừa phản hồi tin nhắn của bạn", {
+                description: msg.content || "Shop đã gửi một hình ảnh",
+              });
+            }
+          }
+        } catch {
+          // ignore parse errors
+        }
+      });
+      es.onerror = () => {
+        setLiveConnected(false);
+      };
+    } catch {
+      setLiveConnected(false);
+    }
+
+    const pollTimer = setInterval(() => {
+      if (open) {
+        fetchConversation(true);
+      }
+    }, 4000);
+
+    return () => {
+      if (es) es.close();
+      clearInterval(pollTimer);
+    };
+  }, [
+    hiddenRoute,
+    authLoading,
+    conversationId,
+    visitorToken,
+    open,
+    appendMessageUnique,
+    fetchConversation,
+  ]);
+
+  useEffect(() => {
+    if (open) {
+      setHasNewReply(false);
+      setTimeout(() => {
+        listEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      }, 60);
+    }
+  }, [open, messages.length]);
+
+  if (hiddenRoute) return null;
+
+  const detectLaptopContext = () => {
+    if (!pathname?.startsWith("/laptop/")) return { title: "", slug: "" };
+    const slug = pathname.replace("/laptop/", "").split("/")[0] || "";
+    const h1 =
+      typeof document !== "undefined"
+        ? document.querySelector("h1")?.textContent?.trim() || ""
+        : "";
+    return { title: h1, slug };
+  };
+
+  const handleResetGuestSession = () => {
+    const fresh = generateVisitorToken();
+    setConversationId(null);
+    setMessages([]);
+    setDraft("");
+    setHasNewReply(false);
+    setLiveConnected(false);
+    setChatMode("AI");
+    setCustomerName("");
+    setCustomerPhone("");
+    setVisitorToken(fresh);
+    try {
+      localStorage.setItem(VISITOR_TOKEN_KEY, fresh);
+      localStorage.removeItem(VISITOR_PROFILE_KEY);
+    } catch {
+      // ignore
+    }
+    toast.info("Đã bắt đầu phiên chat mới.");
+  };
+
+  const handleSend = async (customText?: string, imageUrl?: string) => {
+    const text = (customText ?? draft).trim();
+    const img = (imageUrl || "").trim();
+    if (!text && !img) return;
+
+    const finalName = customerName.trim() || user?.name || "Khách hàng";
+    if (!customerName.trim()) {
+      setCustomerName(finalName);
+    }
+
+    if (!user) {
+      try {
+        localStorage.setItem(
+          VISITOR_PROFILE_KEY,
+          JSON.stringify({ name: finalName, phone: customerPhone.trim() })
+        );
+      } catch {
+        // ignore
+      }
+    }
+
+    const laptopCtx = detectLaptopContext();
+    setSending(true);
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          visitorToken,
+          customerName: finalName,
+          customerPhone: customerPhone.trim(),
+          laptopTitle: laptopCtx.title,
+          laptopSlug: laptopCtx.slug,
+          content: text,
+          imageUrl: img,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Không gửi được tin nhắn.");
+        return;
+      }
+      if (data.conversation?.id) {
+        setConversationId(data.conversation.id);
+        if (
+          data.conversation.chatMode === "HUMAN" ||
+          data.conversation.chatMode === "AI"
+        ) {
+          setChatMode(data.conversation.chatMode);
+        }
+        if (
+          data.conversation.visitorToken &&
+          data.conversation.visitorToken !== visitorToken
+        ) {
+          setVisitorToken(data.conversation.visitorToken);
+          try {
+            localStorage.setItem(
+              VISITOR_TOKEN_KEY,
+              data.conversation.visitorToken
+            );
+          } catch {
+            // ignore
+          }
+        }
+      }
+      if (data.message) {
+        appendMessageUnique(data.message);
+      }
+      if (!customText && !img) setDraft("");
+    } catch {
+      toast.error("Lỗi kết nối máy chủ khi gửi tin.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleRequestHumanShop = async () => {
+    if (chatMode === "HUMAN" || switchingMode) return;
+    setSwitchingMode(true);
+    try {
+      const laptopCtx = detectLaptopContext();
+      const res = await fetch("/api/chat/handoff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          visitorToken,
+          customerName: customerName.trim() || user?.name || "Khách hàng",
+          customerPhone: customerPhone.trim(),
+          laptopTitle: laptopCtx.title,
+          laptopSlug: laptopCtx.slug,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Không thể kết nối với shop.");
+        return;
+      }
+      if (data.conversation?.id) {
+        setConversationId(data.conversation.id);
+      }
+      setChatMode("HUMAN");
+      if (data.message) {
+        appendMessageUnique(data.message);
+      }
+      toast.success("Đã gửi thông báo tới Shop! Nhân viên sẽ phản hồi ngay.");
+    } catch {
+      toast.error("Lỗi kết nối máy chủ.");
+    } finally {
+      setSwitchingMode(false);
+    }
+  };
+
+  const handlePickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/chat/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Không tải được ảnh lên.");
+        return;
+      }
+      if (data.url) {
+        await handleSend(draft.trim(), data.url);
+        setDraft("");
+      }
+    } catch {
+      toast.error("Lỗi kết nối khi tải ảnh.");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  return (
+    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-3">
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="hud-frame hud-chamfer flex h-[490px] max-h-[80vh] w-[calc(100vw-32px)] sm:w-[380px] flex-col overflow-hidden border border-cyan-400/50 bg-[var(--bg)] shadow-[0_0_35px_rgba(37,244,238,0.22)]"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-cyan-400/30 bg-[var(--surface)] px-4 py-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/50 bg-cyan-500/15 text-[var(--cyan)]">
+                  <MessageCircle className="h-4 w-4" />
+                  <span
+                    className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-[var(--surface)] ${
+                      liveConnected ? "bg-emerald-400" : "bg-[var(--amber)]"
+                    }`}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-hud text-xs font-extrabold uppercase tracking-wider text-[var(--text)] truncate">
+                    {chatMode === "AI"
+                      ? "Trợ lý AI & Hỗ trợ Shop"
+                      : "Chat Trực Tiếp Với Shop"}
+                  </p>
+                  <p className="text-[11px] text-[var(--teal)] truncate">
+                    {chatMode === "AI"
+                      ? "AI trả lời ngay • Có thể chuyển gặp Shop"
+                      : "Đang kết nối Shop • AI đã tạm dừng"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {!user && messages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleResetGuestSession}
+                    title="Bắt đầu cuộc trò chuyện mới"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-cyan-400 hover:text-[var(--cyan)]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Thu gọn khung chat"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Visitor Info Row */}
+            <div className="grid grid-cols-2 gap-2 border-b border-[var(--border)] bg-[var(--surface-2)]/60 px-3 py-2">
+              <div className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1">
+                <User className="h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
+                <input
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Tên của bạn"
+                  className="w-full bg-transparent text-[11px] text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
+                />
+              </div>
+              <div className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1">
+                <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--amber)]" />
+                <input
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="SĐT / Zalo (tùy chọn)"
+                  className="w-full bg-transparent text-[11px] text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
+                />
+              </div>
+            </div>
+
+            {/* AI / Human Mode Banner */}
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)]/80 px-3 py-1.5 text-[11px]">
+              {chatMode === "AI" ? (
+                <>
+                  <span className="inline-flex items-center gap-1 text-[var(--cyan)] font-medium">
+                    <Bot className="h-3.5 w-3.5" />
+                    Trợ lý AI đang trả lời tự động
+                  </span>
+                  <button
+                    type="button"
+                    disabled={switchingMode}
+                    onClick={handleRequestHumanShop}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--amber)]/60 bg-[var(--amber)]/15 px-2.5 py-1 font-hud text-[10px] font-bold text-[var(--amber)] hover:bg-[var(--amber)] hover:text-slate-950 transition-colors disabled:opacity-60"
+                  >
+                    <Headset className="h-3 w-3" />
+                    {switchingMode ? "Đang nối..." : "Gặp nhân viên Shop"}
+                  </button>
+                </>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-[var(--teal)] font-semibold">
+                  <Headset className="h-3.5 w-3.5" />
+                  Đang chat trực tiếp với nhân viên Shop (AI đã tắt)
+                </span>
+              )}
+            </div>
+
+            {/* Messages Area */}
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+              {loadingHistory ? (
+                <div className="flex h-full items-center justify-center">
+                  <Loader2 className="h-5 w-5 animate-spin text-[var(--cyan)]" />
+                </div>
+              ) : messages.length === 0 ? (
+                <div className="space-y-3 pt-2">
+                  <div className="rounded-xl border border-cyan-400/30 bg-cyan-500/10 p-3 text-xs text-[var(--text)] leading-relaxed">
+                    <div className="flex items-center gap-1.5 font-hud font-bold text-[var(--cyan)] mb-1">
+                      <Sparkles className="h-3.5 w-3.5 text-[var(--amber)]" />
+                      Xin chào! Shop hỗ trợ bạn ngay
+                    </div>
+                    Bạn cần kiểm tra tình trạng máy, gửi ảnh cấu hình hay tư vấn
+                    chọn laptop theo tầm giá? Hãy nhắn ngay bên dưới nhé!
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="font-hud text-[10px] uppercase tracking-wider text-[var(--muted)]">
+                      Hỏi nhanh:
+                    </p>
+                    {[
+                      "Máy này hiện còn hàng tại shop không?",
+                      "Tư vấn giúp mình laptop tầm 10 - 15 triệu",
+                      "Mình muốn qua xem máy trực tiếp ở Tân Bình",
+                    ].map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => handleSend(q)}
+                        className="block w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/80 px-3 py-2 text-left text-xs text-[var(--text)] hover:border-cyan-400 hover:text-[var(--cyan)] transition-colors"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                messages.map((msg) => {
+                  if (msg.senderRole === "SYSTEM") {
+                    return (
+                      <div key={msg.id} className="flex justify-center py-1">
+                        <span className="rounded-full border border-[var(--teal)]/40 bg-[var(--teal)]/10 px-3 py-1 text-center text-[10px] font-medium text-[var(--teal)]">
+                          {msg.content}
+                        </span>
+                      </div>
+                    );
+                  }
+                  const isCustomer = msg.senderRole === "CUSTOMER";
+                  const isAi = msg.senderRole === "AI";
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex flex-col gap-1 ${
+                        isCustomer ? "items-end" : "items-start"
+                      }`}
+                    >
+                      {!isCustomer && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-1 font-hud text-[10px] font-bold ${
+                            isAi ? "text-purple-300" : "text-[var(--cyan)]"
+                          }`}
+                        >
+                          {isAi && <Bot className="h-3 w-3" />}
+                          {msg.senderName ||
+                            (isAi ? "Trợ lý AI" : "Shop Laptop Tân Bình")}
+                        </span>
+                      )}
+                      {msg.imageUrl && <ChatImageBubble src={msg.imageUrl} />}
+                      {msg.content && (
+                        <div
+                          className={`max-w-[84%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                            isCustomer
+                              ? "rounded-br-sm bg-[var(--amber)] text-slate-950 font-medium"
+                              : isAi
+                              ? "rounded-bl-sm border border-purple-400/40 bg-purple-500/12 text-[var(--text)]"
+                              : "rounded-bl-sm border border-cyan-400/35 bg-[var(--surface-2)] text-[var(--text)]"
+                          }`}
+                        >
+                          <p className="whitespace-pre-wrap break-words">
+                            {msg.content}
+                          </p>
+                        </div>
+                      )}
+                      <span className="px-1 text-[10px] text-[var(--muted)]">
+                        {formatDateTimeVi(msg.createdAt)}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={listEndRef} />
+            </div>
+
+            {/* Composer */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSend();
+              }}
+              className="flex items-center gap-1.5 border-t border-[var(--border)] bg-[var(--surface)] p-2.5"
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                onChange={handlePickImage}
+              />
+              <button
+                type="button"
+                disabled={uploadingImage || sending}
+                onClick={() => fileInputRef.current?.click()}
+                title="Gửi hình ảnh"
+                aria-label="Gửi hình ảnh"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--cyan)] hover:border-cyan-400 disabled:opacity-50"
+              >
+                {uploadingImage ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ImagePlus className="h-4 w-4" />
+                )}
+              </button>
+              <input
+                type="text"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Nhập tin nhắn hoặc gửi ảnh..."
+                className="flex-1 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400 placeholder:text-[var(--muted)]"
+              />
+              <button
+                type="submit"
+                disabled={sending || uploadingImage || !draft.trim()}
+                aria-label="Gửi tin nhắn"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--amber)] text-slate-950 shadow-md hover:brightness-110 disabled:opacity-50 transition-all"
+              >
+                {sending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </button>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Floating Cyberpunk Chat Trigger */}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Mở khung chat ngay với shop"
+        className="group relative flex items-center gap-2.5 hud-chamfer-sm border border-cyan-400/65 bg-[var(--surface)]/95 px-4 py-2.5 font-hud text-xs font-extrabold uppercase tracking-wider text-[var(--cyan)] shadow-[0_0_24px_rgba(37,244,238,0.28)] backdrop-blur-md hover:bg-cyan-400 hover:text-slate-950 hover:shadow-[0_0_28px_rgba(37,244,238,0.55)] active:scale-[0.98] transition-all duration-200"
+      >
+        <span className="relative flex h-2.5 w-2.5">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
+        </span>
+        <MessageCircle className="h-4 w-4 shrink-0" />
+        <span>Chat ngay</span>
+        {hasNewReply && (
+          <span className="flex h-2.5 w-2.5 rounded-full bg-[var(--amber)]" />
+        )}
+      </button>
+    </div>
+  );
+}

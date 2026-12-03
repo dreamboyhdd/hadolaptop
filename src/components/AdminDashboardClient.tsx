@@ -1,0 +1,3267 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Sidebar, Menu, MenuItem } from "react-pro-sidebar";
+import { useForm, useFieldArray, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Checkbox, Input, Pagination, Select } from "antd";
+import { toast } from "sonner";
+import {
+  RhfInput,
+  RhfNumber,
+  RhfSelect,
+  RhfTextArea,
+} from "./FormFields";
+import {
+  LayoutDashboard,
+  Laptop,
+  FolderTree,
+  Image as ImageIcon,
+  ShoppingBag,
+  Settings,
+  LogOut,
+  Plus,
+  Trash2,
+  Edit3,
+  Upload,
+  RefreshCw,
+  CheckCircle2,
+  ExternalLink,
+  Copy,
+  Send,
+  X,
+  Phone,
+  Menu as MenuIcon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  SlidersHorizontal,
+  ArrowUp,
+  ArrowDown,
+  Eye,
+  EyeOff,
+  Sparkles,
+  MessageCircle,
+  Repeat,
+  Flame,
+  Newspaper,
+  Star,
+  QrCode,
+} from "lucide-react";
+import { SmartMedia } from "./SmartMedia";
+import { AdminLiveChatPanel } from "./admin/AdminLiveChatPanel";
+import { AdminTradeInAndApptsPanel } from "./admin/AdminTradeInAndApptsPanel";
+import { AdminMarketingAndReviewsPanel } from "./admin/AdminMarketingAndReviewsPanel";
+import { DeleteConfirmModal } from "./admin/DeleteConfirmModal";
+import { formatDateTimeVi, formatVnd, parseJsonSafe } from "@/lib/format";
+import { getPaymentStatusMeta } from "@/lib/payment";
+import { playNotificationChime } from "@/lib/sound";
+
+type TabKey =
+  | "overview"
+  | "laptops"
+  | "categories"
+  | "media"
+  | "orders"
+  | "tradein"
+  | "marketing"
+  | "blog"
+  | "reviews"
+  | "chat"
+  | "settings";
+
+interface CategoryRow {
+  id: string;
+  name: string;
+  slug: string;
+  badgeLabel: string;
+  description?: string;
+  sortOrder?: number;
+  _count?: { laptops: number };
+}
+
+interface LaptopRow {
+  id: string;
+  title: string;
+  slug: string;
+  brand: string;
+  modelCode: string;
+  categoryId: string;
+  category: CategoryRow;
+  price: number;
+  originalPrice: number | null;
+  status: string;
+  featured: boolean;
+  condition: string;
+  warranty: string;
+  badgeText: string;
+  cpu: string;
+  ram: string;
+  ssd: string;
+  gpu: string;
+  screen: string;
+  battery: string;
+  weight: string;
+  ports: string;
+  os: string;
+  shortSummary: string;
+  content: string;
+  faqs: string;
+  gifts: string;
+  coverImageUrl: string | null;
+  galleryImages: string;
+  placeholderColor: string;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  views: number;
+  ordersCount: number;
+}
+
+interface OrderRow {
+  id: string;
+  orderCode: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryMethod: string;
+  shippingAddress: string;
+  paymentMethod: string;
+  paymentStatus?: string;
+  depositAmount?: number;
+  note: string;
+  couponCode?: string | null;
+  discountAmount?: number;
+  totalAmount: number;
+  status: string;
+  sheetsStatus: string;
+  sheetsError: string | null;
+  notifyStatus: string;
+  notifyError: string | null;
+  createdAt: Date | string;
+  items: Array<{
+    id: string;
+    titleSnapshot: string;
+    priceSnapshot: number;
+    quantity: number;
+    upgradeSummary?: string;
+    unitExtraPrice?: number;
+  }>;
+}
+
+interface ImageSlotRow {
+  id: string;
+  slotKey: string;
+  label: string;
+  description: string;
+  recommendedSize: string;
+  placeholderColor: string;
+  imageUrl: string | null;
+}
+
+interface MediaAssetRow {
+  id: string;
+  filename: string;
+  url: string;
+  key: string;
+  provider: string;
+  mimeType: string;
+  sizeBytes: number;
+  altText: string;
+  createdAt: Date | string;
+}
+
+interface SettingRow {
+  storeName: string;
+  tagline: string;
+  phone: string;
+  zaloUrl: string;
+  address: string;
+  googleMapUrl: string;
+  workingHours: string;
+  announcementText: string;
+  googleSheetsWebhookUrl: string;
+  googleSheetsSecret: string;
+  telegramBotToken: string;
+  telegramChatId: string;
+  ntfyServerUrl: string;
+  ntfyTopic: string;
+  cdnProvider: string;
+  bankId?: string;
+  bankAccountNo?: string;
+  bankAccountName?: string;
+  codDepositAmount?: number;
+}
+
+interface AdminDashboardClientProps {
+  adminUser: { username: string; displayName: string };
+  initialLaptops: LaptopRow[];
+  initialCategories: CategoryRow[];
+  initialOrders: OrderRow[];
+  initialSlots: ImageSlotRow[];
+  initialAssets: MediaAssetRow[];
+  initialSetting: SettingRow | null;
+}
+
+const COLOR_PRESETS = ["#102a43", "#1e1b4b", "#0f292e", "#2d1b3d", "#172554", "#1f2937"];
+
+const DEFAULT_LAPTOP_FAQS: Array<{ question: string; answer: string }> = [
+  {
+    question: "Máy có được bao test và bảo hành chính thức không?",
+    answer:
+      "Có. Toàn bộ máy được bao test 7 ngày 1 đổi 1 (hoặc hoàn tiền 100% nếu có lỗi phần cứng) và bảo hành phần cứng tại cửa hàng 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.",
+  },
+  {
+    question: "Tôi có thể kiểm tra cấu hình thực tế, pin và ổ cứng trước khi mua không?",
+    answer:
+      "Hoàn toàn được. Bạn có thể test trực tiếp tại shop bằng CPU-Z, CrystalDiskInfo, kiểm tra độ chai pin, màn hình và ngoại hình thoải mái trước khi thanh toán.",
+  },
+  {
+    question: "Cửa hàng có hỗ trợ nâng cấp RAM/SSD và cài phần mềm không?",
+    answer:
+      "Có. Shop hỗ trợ nâng cấp RAM/SSD giá ưu đãi theo nhu cầu và cài đặt miễn phí Windows, Office cùng các phần mềm văn phòng/đồ họa trọn đời máy.",
+  },
+  {
+    question: "Tôi ở xa hoặc bận có thể đặt giao tận nơi và kiểm tra máy rồi mới trả tiền không?",
+    answer:
+      "Có. Shop giao nhanh nội thành TP.HCM trong 1–2 giờ và hỗ trợ ship COD toàn quốc, cho phép mở kiểm tra đúng máy, đúng cấu hình trước khi thanh toán.",
+  },
+];
+
+const laptopFormSchema = z.object({
+  title: z.string().trim().min(3, "Tiêu đề tối thiểu 3 ký tự").max(200),
+  slug: z.string().trim().max(120).optional().default(""),
+  brand: z.string().trim().min(1, "Vui lòng nhập hãng").max(60),
+  modelCode: z.string().trim().max(80).optional().default(""),
+  categoryId: z.string().min(1, "Vui lòng chọn danh mục"),
+  price: z.coerce.number().int().min(0, "Giá bán phải >= 0"),
+  originalPrice: z.union([z.coerce.number().int().min(0), z.literal(""), z.null()]).optional(),
+  status: z.enum(["AVAILABLE", "SOLD", "PREORDER", "HIDDEN"]).default("AVAILABLE"),
+  featured: z.boolean().default(false),
+  condition: z.string().trim().max(100).default(""),
+  warranty: z.string().trim().max(100).default(""),
+  badgeText: z.string().trim().max(30).default(""),
+  cpu: z.string().trim().min(1, "Vui lòng nhập CPU"),
+  ram: z.string().trim().min(1, "Vui lòng nhập RAM"),
+  ssd: z.string().trim().min(1, "Vui lòng nhập SSD"),
+  gpu: z.string().trim().default(""),
+  screen: z.string().trim().min(1, "Vui lòng nhập màn hình"),
+  battery: z.string().trim().default(""),
+  weight: z.string().trim().default(""),
+  ports: z.string().trim().default(""),
+  os: z.string().trim().default(""),
+  shortSummary: z.string().trim().min(5, "Tóm tắt tối thiểu 5 ký tự"),
+  content: z.string().trim().min(10, "Nội dung tối thiểu 10 ký tự"),
+  gifts: z.string().trim().default(""),
+  coverImageUrl: z.string().optional().default(""),
+  galleryImages: z.array(z.string()).default([]),
+  placeholderColor: z.string().default("#102a43"),
+  metaTitle: z.string().trim().optional().default(""),
+  metaDescription: z.string().trim().optional().default(""),
+  faqs: z
+    .array(z.object({ question: z.string(), answer: z.string() }))
+    .default([]),
+});
+
+type LaptopFormValues = z.infer<typeof laptopFormSchema>;
+
+const categoryFormSchema = z.object({
+  name: z.string().trim().min(2, "Tên danh mục tối thiểu 2 ký tự").max(100),
+  slug: z.string().trim().max(100).optional().default(""),
+  badgeLabel: z.string().trim().min(1, "Vui lòng nhập nhãn badge").max(24),
+  description: z.string().trim().max(300).optional().default(""),
+  sortOrder: z.coerce.number().int().default(0),
+});
+
+type CategoryFormValues = z.infer<typeof categoryFormSchema>;
+
+const APPS_SCRIPT_SAMPLE = `function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["Thời gian", "Mã đơn", "Khách hàng", "SĐT", "Hình thức", "Địa chỉ", "Thanh toán", "Sản phẩm", "Tổng tiền", "Ghi chú"]);
+  }
+  sheet.appendRow([
+    data.createdAt, data.orderCode, data.customerName, "'" + data.customerPhone,
+    data.deliveryMethod, data.shippingAddress, data.paymentMethod,
+    data.items, data.totalAmountFormatted, data.note
+  ]);
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+interface SidebarMenuItemConfig {
+  key: TabKey;
+  visible: boolean;
+  customLabel: string;
+}
+
+interface SidebarPrefs {
+  collapsed: boolean;
+  position: "left" | "right";
+  width: "220px" | "256px" | "296px";
+  showBadges: boolean;
+  menuConfig: SidebarMenuItemConfig[];
+}
+
+const DEFAULT_MENU_CONFIG: SidebarMenuItemConfig[] = [
+  { key: "overview", visible: true, customLabel: "" },
+  { key: "laptops", visible: true, customLabel: "" },
+  { key: "categories", visible: true, customLabel: "" },
+  { key: "media", visible: true, customLabel: "" },
+  { key: "orders", visible: true, customLabel: "" },
+  { key: "tradein", visible: true, customLabel: "" },
+  { key: "marketing", visible: true, customLabel: "" },
+  { key: "blog", visible: true, customLabel: "" },
+  { key: "reviews", visible: true, customLabel: "" },
+  { key: "chat", visible: true, customLabel: "" },
+  { key: "settings", visible: true, customLabel: "" },
+];
+
+const DEFAULT_SIDEBAR_PREFS: SidebarPrefs = {
+  collapsed: false,
+  position: "left",
+  width: "256px",
+  showBadges: true,
+  menuConfig: DEFAULT_MENU_CONFIG,
+};
+
+const SIDEBAR_PREFS_STORAGE_KEY = "tb_admin_sidebar_prefs_v2";
+
+export function AdminDashboardClient({
+  adminUser,
+  initialLaptops,
+  initialCategories,
+  initialOrders,
+  initialSlots,
+  initialAssets,
+  initialSetting,
+}: AdminDashboardClientProps) {
+  const router = useRouter();
+  const [tab, setTab] = useState<TabKey>("overview");
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    type: "laptop" | "asset" | "category";
+    id: string;
+    title: string;
+    description: string;
+  } | null>(null);
+  const [deletingItem, setDeletingItem] = useState(false);
+  const [sidebarPrefs, setSidebarPrefs] = useState<SidebarPrefs>(DEFAULT_SIDEBAR_PREFS);
+  const [sidebarSettingsOpen, setSidebarSettingsOpen] = useState(false);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SIDEBAR_PREFS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        // Merge any new tabs added in future updates
+        const savedMenu: SidebarMenuItemConfig[] = Array.isArray(parsed.menuConfig)
+          ? parsed.menuConfig
+          : DEFAULT_MENU_CONFIG;
+        const existingKeys = new Set(savedMenu.map((m) => m.key));
+        const mergedMenu = [
+          ...savedMenu.filter((m) =>
+            DEFAULT_MENU_CONFIG.some((d) => d.key === m.key)
+          ),
+          ...DEFAULT_MENU_CONFIG.filter((d) => !existingKeys.has(d.key)),
+        ];
+        setSidebarPrefs({
+          ...DEFAULT_SIDEBAR_PREFS,
+          ...parsed,
+          menuConfig: mergedMenu,
+        });
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      setPrefsLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!prefsLoaded) return;
+    try {
+      localStorage.setItem(SIDEBAR_PREFS_STORAGE_KEY, JSON.stringify(sidebarPrefs));
+    } catch {
+      // ignore storage errors
+    }
+  }, [sidebarPrefs, prefsLoaded]);
+
+  useEffect(() => {
+    const fetchUnread = async () => {
+      try {
+        const res = await fetch("/api/admin/chat", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (typeof data.totalUnread === "number") {
+          setChatUnreadCount(data.totalUnread);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    fetchUnread();
+
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource("/api/chat/stream?mode=admin");
+      es.addEventListener("admin_update", (evt) => {
+        fetchUnread();
+        try {
+          const payload = JSON.parse((evt as MessageEvent).data) as {
+            type?: string;
+            customerName?: string;
+            lastMessageText?: string;
+          };
+          if (payload.type === "new_message" || payload.type === "handoff") {
+            playNotificationChime();
+            toast.info(
+              payload.type === "handoff"
+                ? `${payload.customerName || "Khách hàng"} muốn chat trực tiếp với Shop!`
+                : `Tin nhắn mới từ ${payload.customerName || "Khách hàng"}`,
+              {
+                description: payload.lastMessageText,
+              }
+            );
+          }
+        } catch {
+          // ignore
+        }
+      });
+    } catch {
+      // ignore
+    }
+
+    return () => {
+      if (es) es.close();
+    };
+  }, []);
+
+  const [laptops, setLaptops] = useState<LaptopRow[]>(initialLaptops);
+  const [categories, setCategories] = useState<CategoryRow[]>(initialCategories);
+  const [orders, setOrders] = useState<OrderRow[]>(initialOrders);
+
+  // Laptops Tab Filter & Pagination State
+  const [laptopSearch, setLaptopSearch] = useState("");
+  const [laptopCatFilter, setLaptopCatFilter] = useState<string>("ALL");
+  const [laptopBrandFilter, setLaptopBrandFilter] = useState<string>("ALL");
+  const [laptopStatusFilter, setLaptopStatusFilter] = useState<string>("ALL");
+  const [laptopSort, setLaptopSort] = useState<string>("newest");
+  const [laptopPage, setLaptopPage] = useState(1);
+  const [laptopPageSize, setLaptopPageSize] = useState(10);
+
+  const laptopBrandOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const l of laptops) {
+      const clean = l.brand?.trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (!map.has(key)) map.set(key, clean);
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, "vi"));
+  }, [laptops]);
+
+  const filteredLaptops = useMemo(() => {
+    const tokens = laptopSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const list = laptops.filter((l) => {
+      if (laptopCatFilter !== "ALL" && l.categoryId !== laptopCatFilter) return false;
+      if (
+        laptopBrandFilter !== "ALL" &&
+        l.brand.trim().toLowerCase() !== laptopBrandFilter.toLowerCase()
+      ) {
+        return false;
+      }
+      if (laptopStatusFilter !== "ALL" && l.status !== laptopStatusFilter) return false;
+      if (tokens.length > 0) {
+        const haystack = `${l.title} ${l.brand} ${l.modelCode} ${l.cpu} ${l.ram} ${l.ssd} ${l.slug}`.toLowerCase();
+        for (const t of tokens) {
+          if (!haystack.includes(t)) return false;
+        }
+      }
+      return true;
+    });
+
+    if (laptopSort === "price_asc") {
+      return [...list].sort((a, b) => a.price - b.price);
+    }
+    if (laptopSort === "price_desc") {
+      return [...list].sort((a, b) => b.price - a.price);
+    }
+    if (laptopSort === "views") {
+      return [...list].sort((a, b) => b.views - a.views);
+    }
+    if (laptopSort === "orders") {
+      return [...list].sort((a, b) => b.ordersCount - a.ordersCount);
+    }
+    return list;
+  }, [
+    laptops,
+    laptopSearch,
+    laptopCatFilter,
+    laptopBrandFilter,
+    laptopStatusFilter,
+    laptopSort,
+  ]);
+
+  const laptopTotalPages = Math.max(1, Math.ceil(filteredLaptops.length / laptopPageSize));
+  const safeLaptopPage = Math.min(laptopPage, laptopTotalPages);
+  const paginatedLaptops = useMemo(() => {
+    const start = (safeLaptopPage - 1) * laptopPageSize;
+    return filteredLaptops.slice(start, start + laptopPageSize);
+  }, [filteredLaptops, safeLaptopPage, laptopPageSize]);
+
+  const hasLaptopFilter =
+    Boolean(laptopSearch.trim()) ||
+    laptopCatFilter !== "ALL" ||
+    laptopBrandFilter !== "ALL" ||
+    laptopStatusFilter !== "ALL" ||
+    laptopSort !== "newest";
+
+  const resetLaptopFilters = () => {
+    setLaptopSearch("");
+    setLaptopCatFilter("ALL");
+    setLaptopBrandFilter("ALL");
+    setLaptopStatusFilter("ALL");
+    setLaptopSort("newest");
+    setLaptopPage(1);
+  };
+
+  // Category Modal Form State (React Hook Form + Zod + Ant Design)
+  const [catEditorOpen, setCatEditorOpen] = useState(false);
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const categoryHookForm = useForm<CategoryFormValues>({
+    resolver: zodResolver(categoryFormSchema) as never,
+    defaultValues: {
+      name: "",
+      slug: "",
+      badgeLabel: "LAPTOP",
+      description: "",
+      sortOrder: 0,
+    },
+  });
+  const [slots, setSlots] = useState<ImageSlotRow[]>(initialSlots);
+  const [assets, setAssets] = useState<MediaAssetRow[]>(initialAssets);
+  const [setting, setSetting] = useState<SettingRow>(
+    initialSetting || {
+      storeName: "Laptop Tân Bình",
+      tagline: "Laptop Chất Lượng – Giá Tốt Tân Bình",
+      phone: "0817762211",
+      zaloUrl: "https://zalo.me/0817762211",
+      address: "30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình",
+      googleMapUrl: "https://maps.app.goo.gl/NAfvD5RhbU7hehMy9",
+      workingHours: "08:30 – 21:00 (Thứ 2 – Chủ Nhật)",
+      announcementText: "",
+      googleSheetsWebhookUrl: "",
+      googleSheetsSecret: "",
+      telegramBotToken: "",
+      telegramChatId: "",
+      ntfyServerUrl: "https://ntfy.sh",
+      ntfyTopic: "",
+      cdnProvider: "local",
+      bankId: "",
+      bankAccountNo: "",
+      bankAccountName: "",
+      codDepositAmount: 300000,
+    }
+  );
+
+  // Laptop Modal Form State (React Hook Form + Zod + Ant Design)
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [autoFillingContent, setAutoFillingContent] = useState(false);
+
+  const emptyLaptopDefaults: LaptopFormValues = {
+    title: "",
+    slug: "",
+    brand: "",
+    modelCode: "",
+    categoryId: "",
+    price: "" as unknown as number,
+    originalPrice: "",
+    status: "AVAILABLE",
+    featured: false,
+    condition: "",
+    warranty: "",
+    badgeText: "",
+    cpu: "",
+    ram: "",
+    ssd: "",
+    gpu: "",
+    screen: "",
+    battery: "",
+    weight: "",
+    ports: "",
+    os: "",
+    shortSummary: "",
+    content: "",
+    gifts: "",
+    coverImageUrl: "",
+    galleryImages: [],
+    placeholderColor: "#102a43",
+    metaTitle: "",
+    metaDescription: "",
+    faqs: DEFAULT_LAPTOP_FAQS,
+  };
+
+  const laptopHookForm = useForm<LaptopFormValues>({
+    resolver: zodResolver(laptopFormSchema) as never,
+    defaultValues: emptyLaptopDefaults,
+  });
+
+  const faqFieldArray = useFieldArray({
+    control: laptopHookForm.control,
+    name: "faqs",
+  });
+
+  const watchedCover = laptopHookForm.watch("coverImageUrl");
+  const watchedGallery = laptopHookForm.watch("galleryImages") || [];
+  const watchedColor = laptopHookForm.watch("placeholderColor") || "#102a43";
+  const watchedMetaTitle = laptopHookForm.watch("metaTitle") || "";
+  const watchedMetaDescription = laptopHookForm.watch("metaDescription") || "";
+  const watchedTitle = laptopHookForm.watch("title") || "";
+  const watchedSlug = laptopHookForm.watch("slug") || "";
+
+  const handleAutoFillFromContent = async () => {
+    const content = laptopHookForm.getValues("content")?.trim() || "";
+    if (content.length < 15) {
+      toast.error(
+        "Vui lòng nhập Nội dung bài viết chi tiết (ít nhất 15 ký tự) trước khi dùng AI."
+      );
+      return;
+    }
+
+    setAutoFillingContent(true);
+    try {
+      const res = await fetch("/api/admin/parse-laptop-content", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content,
+          categories: categories.map((c) => ({ id: c.id, name: c.name })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Không thể phân tích nội dung bài viết.");
+        return;
+      }
+
+      const textFields = [
+        "title",
+        "brand",
+        "modelCode",
+        "badgeText",
+        "cpu",
+        "ram",
+        "ssd",
+        "gpu",
+        "screen",
+        "battery",
+        "weight",
+        "os",
+        "ports",
+        "condition",
+        "warranty",
+        "gifts",
+        "shortSummary",
+        "metaTitle",
+        "metaDescription",
+      ] as const;
+
+      let filledCount = 0;
+      for (const field of textFields) {
+        const val = data[field];
+        if (typeof val === "string" && val.trim()) {
+          laptopHookForm.setValue(field, val.trim(), {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
+          filledCount += 1;
+        }
+      }
+
+      if (typeof data.categoryId === "string" && data.categoryId) {
+        laptopHookForm.setValue("categoryId", data.categoryId, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+        filledCount += 1;
+      }
+
+      if (typeof data.price === "number" && data.price > 0) {
+        laptopHookForm.setValue("price", data.price, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+        filledCount += 1;
+      }
+
+      if (typeof data.originalPrice === "number" && data.originalPrice > 0) {
+        laptopHookForm.setValue("originalPrice", data.originalPrice, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+        filledCount += 1;
+      }
+
+      const sourceLabel =
+        data.source === "gemini-ai"
+          ? "Gemini AI"
+          : "Bộ phân tích thông minh";
+      toast.success(
+        `Đã tự động điền ${filledCount} trường từ nội dung bằng ${sourceLabel}!`
+      );
+    } catch {
+      toast.error("Lỗi kết nối khi phân tích nội dung bài viết.");
+    } finally {
+      setAutoFillingContent(false);
+    }
+  };
+
+  const notify = (type: "ok" | "err", msg: string) => {
+    if (type === "ok") {
+      toast.success(msg);
+    } else {
+      toast.error(msg);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.push("/admin/login");
+    router.refresh();
+  };
+
+  const openNewLaptop = () => {
+    setEditingId(null);
+    laptopHookForm.reset(emptyLaptopDefaults);
+    setEditorOpen(true);
+  };
+
+  const openEditLaptop = (l: LaptopRow) => {
+    setEditingId(l.id);
+    const parsedFaqs = parseJsonSafe<Array<{ question: string; answer: string }>>(l.faqs, []);
+    const parsedGallery = parseJsonSafe<string[]>(l.galleryImages, []);
+    laptopHookForm.reset({
+      title: l.title,
+      slug: l.slug,
+      brand: l.brand,
+      modelCode: l.modelCode,
+      categoryId: l.categoryId,
+      price: l.price,
+      originalPrice: l.originalPrice ?? "",
+      status: (l.status as LaptopFormValues["status"]) || "AVAILABLE",
+      featured: l.featured,
+      condition: l.condition,
+      warranty: l.warranty,
+      badgeText: l.badgeText,
+      cpu: l.cpu,
+      ram: l.ram,
+      ssd: l.ssd,
+      gpu: l.gpu,
+      screen: l.screen,
+      battery: l.battery,
+      weight: l.weight,
+      ports: l.ports,
+      os: l.os,
+      shortSummary: l.shortSummary,
+      content: l.content,
+      gifts: l.gifts,
+      coverImageUrl: l.coverImageUrl || "",
+      galleryImages: parsedGallery,
+      placeholderColor: l.placeholderColor,
+      metaTitle: l.metaTitle || "",
+      metaDescription: l.metaDescription || "",
+      faqs: parsedFaqs.length > 0 ? parsedFaqs : [{ question: "", answer: "" }],
+    });
+    setEditorOpen(true);
+  };
+
+  const uploadFile = async (file: File, slotKey?: string): Promise<MediaAssetRow | null> => {
+    setUploadingImage(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      if (slotKey) fd.append("slotKey", slotKey);
+      const res = await fetch("/api/media", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("err", data.error || "Upload thất bại");
+        return null;
+      }
+      setAssets((prev) => [data.asset, ...prev]);
+      if (slotKey) {
+        setSlots((prev) =>
+          prev.map((s) => (s.slotKey === slotKey ? { ...s, imageUrl: data.asset.url } : s))
+        );
+      }
+      notify("ok", "Upload ảnh lên CDN thành công!");
+      return data.asset as MediaAssetRow;
+    } catch {
+      notify("err", "Lỗi kết nối khi upload ảnh");
+      return null;
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleSaveLaptop = laptopHookForm.handleSubmit(async (values) => {
+    try {
+      const payload = {
+        ...values,
+        slug: (values.slug || "").trim(),
+        price: Number(values.price),
+        originalPrice:
+          values.originalPrice !== "" && values.originalPrice != null
+            ? Number(values.originalPrice)
+            : null,
+        coverImageUrl: values.coverImageUrl || null,
+        metaTitle: values.metaTitle?.trim() || null,
+        metaDescription: values.metaDescription?.trim() || null,
+        faqs: values.faqs.filter((f) => f.question.trim() && f.answer.trim()),
+      };
+
+      const res = await fetch(editingId ? `/api/laptops/${editingId}` : "/api/laptops", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("err", data.error || "Lưu bài viết thất bại");
+        return;
+      }
+
+      if (editingId) {
+        setLaptops((prev) => prev.map((l) => (l.id === editingId ? data.laptop : l)));
+        notify("ok", "Đã cập nhật bài viết laptop!");
+      } else {
+        setLaptops((prev) => [data.laptop, ...prev]);
+        notify("ok", "Đã đăng bài laptop mới!");
+      }
+      setEditorOpen(false);
+    } catch {
+      notify("err", "Lỗi khi lưu bài viết");
+    }
+  });
+
+  const handleDeleteLaptop = (id: string) => {
+    const item = laptops.find((l) => l.id === id);
+    setDeleteTarget({
+      type: "laptop",
+      id,
+      title: "Xác nhận xóa bài viết laptop",
+      description: `Bạn có chắc muốn xóa bài viết "${item?.title || "laptop này"}"? Hành động này không thể hoàn tác.`,
+    });
+  };
+
+  const handleUpdateSlot = async (
+    slotKey: string,
+    patch: { imageUrl?: string | null; placeholderColor?: string }
+  ) => {
+    const res = await fetch("/api/slots", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slotKey, ...patch }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setSlots((prev) => prev.map((s) => (s.slotKey === slotKey ? data.slot : s)));
+      notify("ok", "Đã cập nhật vị trí ảnh!");
+    }
+  };
+
+  const handleDeleteAsset = (id: string) => {
+    const item = assets.find((a) => a.id === id);
+    setDeleteTarget({
+      type: "asset",
+      id,
+      title: "Xác nhận xóa ảnh khỏi thư viện",
+      description: `Bạn có chắc muốn xóa ảnh "${item?.filename || "này"}"? Nếu ảnh đang gắn vào bài viết hoặc vị trí giao diện, ảnh đó sẽ ngừng hiển thị.`,
+    });
+  };
+
+  const handleOrderAction = async (
+    orderId: string,
+    payload: {
+      status?: string;
+      paymentStatus?: string;
+      action?: "retry_sheets" | "retry_notify";
+    }
+  ) => {
+    const res = await fetch(`/api/orders/${orderId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? data.order : o)));
+      notify("ok", "Đã cập nhật đơn hàng!");
+    } else {
+      notify("err", data.error || "Thao tác thất bại");
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(setting),
+    });
+    if (res.ok) {
+      notify("ok", "Đã lưu cấu hình cửa hàng & tích hợp!");
+    } else {
+      notify("err", "Lưu cấu hình thất bại");
+    }
+  };
+
+  const handleTestIntegration = async (target: "sheets" | "notify") => {
+    const res = await fetch("/api/settings/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target }),
+    });
+    const data = await res.json();
+    if (data.result?.status === "SENT") {
+      notify("ok", `Gửi test ${target === "sheets" ? "Google Sheets" : "Thông báo"} thành công!`);
+    } else {
+      notify("err", data.result?.error || "Chưa cấu hình hoặc gửi test thất bại");
+    }
+  };
+
+  const openNewCategory = () => {
+    setEditingCatId(null);
+    categoryHookForm.reset({
+      name: "",
+      slug: "",
+      badgeLabel: "LAPTOP",
+      description: "",
+      sortOrder: categories.length + 1,
+    });
+    setCatEditorOpen(true);
+  };
+
+  const openEditCategory = (c: CategoryRow) => {
+    setEditingCatId(c.id);
+    categoryHookForm.reset({
+      name: c.name,
+      slug: c.slug,
+      badgeLabel: c.badgeLabel,
+      description: c.description || "",
+      sortOrder: c.sortOrder ?? 0,
+    });
+    setCatEditorOpen(true);
+  };
+
+  const handleSaveCategory = categoryHookForm.handleSubmit(async (values) => {
+    try {
+      const payload = {
+        name: values.name,
+        slug: (values.slug || "").trim(),
+        badgeLabel: values.badgeLabel.toUpperCase(),
+        description: values.description || "",
+        sortOrder: Number(values.sortOrder) || 0,
+      };
+      const res = await fetch(
+        editingCatId ? `/api/categories/${editingCatId}` : "/api/categories",
+        {
+          method: editingCatId ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        notify("err", data.error || "Lưu danh mục thất bại");
+        return;
+      }
+
+      if (editingCatId) {
+        setCategories((prev) =>
+          prev
+            .map((c) => (c.id === editingCatId ? data.category : c))
+            .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+        );
+        setLaptops((prev) =>
+          prev.map((l) =>
+            l.categoryId === editingCatId ? { ...l, category: data.category } : l
+          )
+        );
+        notify("ok", "Đã cập nhật danh mục!");
+      } else {
+        setCategories((prev) =>
+          [...prev, data.category].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+        );
+        notify("ok", "Đã thêm danh mục mới!");
+      }
+      setCatEditorOpen(false);
+    } catch {
+      notify("err", "Lỗi kết nối khi lưu danh mục");
+    }
+  });
+
+  const handleDeleteCategory = (id: string) => {
+    const item = categories.find((c) => c.id === id);
+    setDeleteTarget({
+      type: "category",
+      id,
+      title: "Xác nhận xóa danh mục",
+      description: `Bạn có chắc muốn xóa danh mục "${item?.name || "này"}"? Danh mục đang có bài viết sẽ không thể xóa.`,
+    });
+  };
+
+  const executeDeleteTarget = async () => {
+    if (!deleteTarget) return;
+    setDeletingItem(true);
+    try {
+      if (deleteTarget.type === "laptop") {
+        const res = await fetch(`/api/laptops/${deleteTarget.id}`, {
+          method: "DELETE",
+        });
+        if (res.ok) {
+          setLaptops((prev) => prev.filter((l) => l.id !== deleteTarget.id));
+          notify("ok", "Đã xóa bài viết.");
+        } else {
+          notify("err", "Không thể xóa bài viết.");
+        }
+      } else if (deleteTarget.type === "asset") {
+        const res = await fetch(`/api/media/${deleteTarget.id}`, {
+          method: "DELETE",
+        });
+        if (res.ok) {
+          setAssets((prev) => prev.filter((a) => a.id !== deleteTarget.id));
+          notify("ok", "Đã xóa ảnh khỏi thư viện.");
+        } else {
+          notify("err", "Không thể xóa ảnh.");
+        }
+      } else if (deleteTarget.type === "category") {
+        const res = await fetch(`/api/categories/${deleteTarget.id}`, {
+          method: "DELETE",
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          notify("err", data.error || "Không thể xóa danh mục");
+          return;
+        }
+        setCategories((prev) => prev.filter((c) => c.id !== deleteTarget.id));
+        notify("ok", "Đã xóa danh mục.");
+      }
+      setDeleteTarget(null);
+    } catch {
+      notify("err", "Lỗi kết nối khi xóa dữ liệu.");
+    } finally {
+      setDeletingItem(false);
+    }
+  };
+
+  const availableCount = laptops.filter((l) => l.status === "AVAILABLE").length;
+  const newOrderCount = orders.filter((o) => o.status === "NEW").length;
+
+  const navCatalog: Record<
+    TabKey,
+    {
+      defaultLabel: string;
+      icon: React.ComponentType<{ className?: string }>;
+      badge?: number;
+    }
+  > = {
+    overview: { defaultLabel: "Tổng quan", icon: LayoutDashboard },
+    laptops: { defaultLabel: "Bài viết Laptop", icon: Laptop, badge: laptops.length },
+    categories: { defaultLabel: "Quản lý Danh mục", icon: FolderTree, badge: categories.length },
+    media: { defaultLabel: "Ảnh & Vị trí CDN", icon: ImageIcon, badge: assets.length },
+    orders: { defaultLabel: "Đơn hàng", icon: ShoppingBag, badge: orders.length },
+    tradein: { defaultLabel: "Thu cũ & Lịch hẹn", icon: Repeat },
+    marketing: { defaultLabel: "Flash Sale & Voucher", icon: Flame },
+    blog: { defaultLabel: "Blog & SEO", icon: Newspaper },
+    reviews: { defaultLabel: "Đánh giá khách", icon: Star },
+    chat: { defaultLabel: "Live Chat", icon: MessageCircle, badge: chatUnreadCount },
+    settings: { defaultLabel: "Cài đặt & Tích hợp", icon: Settings },
+  };
+
+  const orderedMenuItems = sidebarPrefs.menuConfig.map((cfg) => ({
+    ...cfg,
+    ...navCatalog[cfg.key],
+    label: cfg.customLabel?.trim() || navCatalog[cfg.key].defaultLabel,
+  }));
+
+  const visibleNavItems = orderedMenuItems.filter((item) => item.visible);
+
+  const activeNavTitle =
+    orderedMenuItems.find((item) => item.key === tab)?.label || "Tổng quan";
+
+  const moveMenuItem = (index: number, dir: -1 | 1) => {
+    setSidebarPrefs((prev) => {
+      const next = [...prev.menuConfig];
+      const target = index + dir;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target], next[index]];
+      return { ...prev, menuConfig: next };
+    });
+  };
+
+  return (
+    <div
+      className={`min-h-screen flex bg-[var(--bg)] text-[var(--text)] ${
+        sidebarPrefs.position === "right" ? "md:flex-row-reverse" : "md:flex-row"
+      }`}
+    >
+      {/* Pro Sidebar Navigation (react-pro-sidebar) — always full viewport height on desktop */}
+      <Sidebar
+        collapsed={sidebarPrefs.collapsed}
+        toggled={mobileSidebarOpen}
+        onBackdropClick={() => setMobileSidebarOpen(false)}
+        breakPoint="md"
+        backgroundColor="var(--surface)"
+        width={sidebarPrefs.width}
+        collapsedWidth="76px"
+        className="md:!sticky md:!top-0 md:!h-screen shrink-0"
+        rootStyles={{
+          borderRight:
+            sidebarPrefs.position === "left" ? "1px solid var(--border)" : "none",
+          borderLeft:
+            sidebarPrefs.position === "right" ? "1px solid var(--border)" : "none",
+          color: "var(--text)",
+          zIndex: 40,
+        }}
+      >
+        <div className="flex h-full flex-col justify-between py-3 overflow-y-auto">
+          <div>
+            {/* Sidebar Brand & Collapse Button */}
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3.5 pb-3 mb-2">
+              {!sidebarPrefs.collapsed && (
+                <div className="min-w-0">
+                  <div className="inline-block rounded bg-[var(--amber)] px-2 py-0.5 font-hud text-[10px] font-extrabold text-black">
+                    ADMIN HUD
+                  </div>
+                  <div className="mt-1 font-hud text-xs font-bold text-[var(--text)] truncate">
+                    {setting.storeName}
+                  </div>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  setSidebarPrefs((p) => ({ ...p, collapsed: !p.collapsed }))
+                }
+                aria-label={sidebarPrefs.collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
+                className="hidden md:flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+              >
+                {sidebarPrefs.collapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+
+            <Menu
+              menuItemStyles={{
+                button: ({ active }) => ({
+                  backgroundColor: active ? "rgba(242, 177, 52, 0.14)" : "transparent",
+                  color: active ? "var(--amber)" : "var(--text)",
+                  borderLeft:
+                    sidebarPrefs.position === "left"
+                      ? active
+                        ? "3px solid var(--amber)"
+                        : "3px solid transparent"
+                      : "none",
+                  borderRight:
+                    sidebarPrefs.position === "right"
+                      ? active
+                        ? "3px solid var(--amber)"
+                        : "3px solid transparent"
+                      : "none",
+                  fontSize: "13px",
+                  fontWeight: active ? 700 : 500,
+                  padding: "10px 14px",
+                  "&:hover": {
+                    backgroundColor: "var(--surface-2)",
+                    color: "var(--amber)",
+                  },
+                }),
+              }}
+            >
+              {visibleNavItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <MenuItem
+                    key={item.key}
+                    active={tab === item.key}
+                    icon={<Icon className="h-4 w-4" />}
+                    suffix={
+                      sidebarPrefs.showBadges &&
+                      !sidebarPrefs.collapsed &&
+                      item.badge !== undefined ? (
+                        <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 font-hud text-[10px] text-[var(--muted)] border border-[var(--border)]">
+                          {item.badge}
+                        </span>
+                      ) : undefined
+                    }
+                    onClick={() => {
+                      setTab(item.key);
+                      setMobileSidebarOpen(false);
+                    }}
+                  >
+                    {item.label}
+                  </MenuItem>
+                );
+              })}
+            </Menu>
+          </div>
+
+          <div className="border-t border-[var(--border)] pt-2">
+            <Menu
+              menuItemStyles={{
+                button: {
+                  color: "var(--muted)",
+                  fontSize: "13px",
+                  padding: "9px 14px",
+                  "&:hover": {
+                    backgroundColor: "var(--surface-2)",
+                    color: "var(--text)",
+                  },
+                },
+              }}
+            >
+              <MenuItem
+                icon={<SlidersHorizontal className="h-4 w-4 text-[var(--amber)]" />}
+                onClick={() => {
+                  setMobileSidebarOpen(false);
+                  setSidebarSettingsOpen(true);
+                }}
+              >
+                Cài đặt Sidebar
+              </MenuItem>
+              <MenuItem
+                icon={<ExternalLink className="h-4 w-4 text-cyan-400" />}
+                component={<Link href="/" target="_blank" />}
+              >
+                Xem Web Shop
+              </MenuItem>
+              <MenuItem
+                icon={<LogOut className="h-4 w-4 text-[var(--red)]" />}
+                onClick={handleLogout}
+              >
+                Đăng xuất
+              </MenuItem>
+            </Menu>
+          </div>
+        </div>
+      </Sidebar>
+
+      {/* Main Content Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/95 px-4 sm:px-6 py-3 backdrop-blur-md">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Mở menu quản trị"
+              className="md:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
+            >
+              <MenuIcon className="h-4 w-4" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-hud text-sm sm:text-base font-bold text-[var(--text)] truncate">
+                {activeNavTitle}
+              </h1>
+              <p className="text-[11px] text-[var(--muted)] truncate">
+                Xin chào, {adminUser.displayName}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/"
+              target="_blank"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 font-hud text-xs text-cyan-300 hover:bg-cyan-500/20"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Xem Web Shop</span>
+            </Link>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1680px] flex-1 p-4 sm:p-6 lg:p-8 space-y-6">
+        {/* TAB 1: OVERVIEW */}
+        {tab === "overview" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="hud-frame hud-chamfer p-4">
+                <div className="font-hud text-xs text-[var(--muted)]">Máy đang bán</div>
+                <div className="mt-1 font-hud text-2xl font-bold text-[var(--amber)]">
+                  {availableCount}
+                </div>
+              </div>
+              <div className="hud-frame hud-chamfer p-4">
+                <div className="font-hud text-xs text-[var(--muted)]">Đơn hàng mới</div>
+                <div className="mt-1 font-hud text-2xl font-bold text-[var(--teal)]">
+                  {newOrderCount}
+                </div>
+              </div>
+              <div className="hud-frame hud-chamfer p-4">
+                <div className="font-hud text-xs text-[var(--muted)]">Vị trí đã gắn ảnh</div>
+                <div className="mt-1 font-hud text-2xl font-bold text-cyan-300">
+                  {slots.filter((s) => s.imageUrl).length}/{slots.length}
+                </div>
+              </div>
+              <div className="hud-frame hud-chamfer p-4">
+                <div className="font-hud text-xs text-[var(--muted)]">CDN đang dùng</div>
+                <div className="mt-1 font-hud text-xl font-bold uppercase text-[var(--text)]">
+                  {setting.cdnProvider}
+                </div>
+              </div>
+            </div>
+
+            <div className="hud-frame hud-chamfer p-5 space-y-3">
+              <h2 className="font-hud text-base font-bold text-[var(--amber)]">
+                Hướng dẫn hoàn thiện nhanh sau khi lên web
+              </h2>
+              <ol className="list-decimal list-inside space-y-2 text-sm text-[var(--muted)]">
+                <li>
+                  Vào tab <strong className="text-[var(--text)]">Ảnh & Vị trí</strong> để upload Logo, Banner trang chủ, hoặc vào từng bài viết để thêm ảnh thật cho laptop (khi chưa upload, web tự hiện khối màu nền gọn đẹp).
+                </li>
+                <li>
+                  Vào tab <strong className="text-[var(--text)]">Cài đặt & Tích hợp</strong> để dán link <strong className="text-[var(--text)]">Google Sheets Webhook</strong> và <strong className="text-[var(--text)]">Telegram Bot / ntfy</strong> để nhận thông báo đơn hàng trực tiếp về điện thoại.
+                </li>
+                <li>
+                  Vào tab <strong className="text-[var(--text)]">Laptop</strong> để đăng thêm bài viết laptop mới kèm cấu hình, giá bán và thẻ SEO.
+                </li>
+              </ol>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: LAPTOPS CRUD */}
+        {tab === "laptops" && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-hud text-lg font-bold text-[var(--text)]">
+                  Danh sách bài viết Laptop đang bán ({filteredLaptops.length}
+                  {filteredLaptops.length !== laptops.length ? `/${laptops.length}` : ""})
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  Tìm kiếm nhanh, lọc theo danh mục, hãng, trạng thái và phân trang.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openNewLaptop}
+                className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-4 py-2 font-hud text-xs uppercase"
+              >
+                <Plus className="h-4 w-4" /> Đăng Laptop Mới
+              </button>
+            </div>
+
+            {/* Filter Toolbar (Ant Design Inputs & Selects) */}
+            <div className="hud-frame rounded-xl p-3.5 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
+                <div className="lg:col-span-4">
+                  <Input
+                    allowClear
+                    value={laptopSearch}
+                    onChange={(e) => {
+                      setLaptopSearch(e.target.value);
+                      setLaptopPage(1);
+                    }}
+                    placeholder="Tìm tên máy, CPU, RAM, slug..."
+                  />
+                </div>
+
+                <div className="lg:col-span-2">
+                  <Select
+                    value={laptopCatFilter}
+                    onChange={(val) => {
+                      setLaptopCatFilter(val);
+                      setLaptopPage(1);
+                    }}
+                    className="!w-full"
+                    options={[
+                      { value: "ALL", label: "Tất cả danh mục" },
+                      ...categories.map((c) => ({ value: c.id, label: c.name })),
+                    ]}
+                  />
+                </div>
+
+                <div className="lg:col-span-2">
+                  <Select
+                    value={laptopBrandFilter}
+                    onChange={(val) => {
+                      setLaptopBrandFilter(val);
+                      setLaptopPage(1);
+                    }}
+                    className="!w-full"
+                    options={[
+                      { value: "ALL", label: "Tất cả hãng" },
+                      ...laptopBrandOptions.map((b) => ({ value: b, label: b })),
+                    ]}
+                  />
+                </div>
+
+                <div className="lg:col-span-2">
+                  <Select
+                    value={laptopStatusFilter}
+                    onChange={(val) => {
+                      setLaptopStatusFilter(val);
+                      setLaptopPage(1);
+                    }}
+                    className="!w-full"
+                    options={[
+                      { value: "ALL", label: "Mọi trạng thái" },
+                      { value: "AVAILABLE", label: "Còn hàng" },
+                      { value: "SOLD", label: "Đã bán" },
+                      { value: "PREORDER", label: "Đặt trước" },
+                      { value: "HIDDEN", label: "Đã ẩn" },
+                    ]}
+                  />
+                </div>
+
+                <div className="lg:col-span-2">
+                  <Select
+                    value={laptopSort}
+                    onChange={(val) => {
+                      setLaptopSort(val);
+                      setLaptopPage(1);
+                    }}
+                    className="!w-full"
+                    options={[
+                      { value: "newest", label: "Mới nhất" },
+                      { value: "price_asc", label: "Giá tăng dần" },
+                      { value: "price_desc", label: "Giá giảm dần" },
+                      { value: "views", label: "Xem nhiều" },
+                      { value: "orders", label: "Đặt nhiều" },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {hasLaptopFilter && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)]/60 pt-2 text-xs">
+                  <span className="text-[var(--muted)]">
+                    Tìm thấy{" "}
+                    <strong className="text-[var(--amber)]">
+                      {filteredLaptops.length}
+                    </strong>{" "}
+                    bài viết phù hợp
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetLaptopFilters}
+                    className="rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 px-2.5 py-1 font-hud text-[11px] text-[var(--red)] hover:bg-[var(--red)]/20"
+                  >
+                    Xóa bộ lọc
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {paginatedLaptops.length === 0 ? (
+              <div className="hud-frame rounded-xl p-8 text-center space-y-3">
+                <p className="text-sm text-[var(--muted)]">
+                  Không có bài viết laptop nào khớp bộ lọc hiện tại.
+                </p>
+                {hasLaptopFilter && (
+                  <button
+                    type="button"
+                    onClick={resetLaptopFilters}
+                    className="hud-btn-gold hud-chamfer-sm px-4 py-2 font-hud text-xs uppercase"
+                  >
+                    Xem lại tất cả
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3">
+                {paginatedLaptops.map((l) => (
+                  <div
+                    key={l.id}
+                    className="hud-frame rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <SmartMedia
+                        src={l.coverImageUrl}
+                        alt={l.title}
+                        placeholderColor={l.placeholderColor}
+                        compact
+                        className="h-16 w-24 shrink-0 rounded-lg border border-[var(--border)]"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded bg-cyan-500/15 px-2 py-0.5 font-hud text-[10px] text-cyan-300">
+                            {l.category.badgeLabel}
+                          </span>
+                          <span
+                            className={`rounded px-2 py-0.5 font-hud text-[10px] font-bold ${
+                              l.status === "AVAILABLE"
+                                ? "bg-[var(--teal)]/20 text-[var(--teal)]"
+                                : "bg-[var(--red)]/20 text-[var(--red)]"
+                            }`}
+                          >
+                            {l.status}
+                          </span>
+                          {l.featured && (
+                            <span className="rounded bg-[var(--amber)]/20 px-2 py-0.5 font-hud text-[10px] font-bold text-[var(--amber)]">
+                              NỔI BẬT
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-1 font-hud text-sm font-bold text-[var(--text)] line-clamp-1">
+                          {l.title}
+                        </h3>
+                        <div className="mt-0.5 text-xs text-[var(--muted)]">
+                          <span className="font-hud font-bold text-[var(--amber)]">
+                            {formatVnd(l.price)}
+                          </span>{" "}
+                          • {l.brand} • {l.views} xem
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Link
+                        href={`/laptop/${l.slug}`}
+                        target="_blank"
+                        className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 font-hud text-xs text-cyan-300 hover:border-cyan-400"
+                      >
+                        Xem
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => openEditLaptop(l)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--amber)]/50 bg-[var(--amber)]/10 px-3 py-1.5 font-hud text-xs text-[var(--amber)]"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" /> Sửa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteLaptop(l.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 px-2.5 py-1.5 font-hud text-xs text-[var(--red)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Pagination Bar (Ant Design) */}
+            {filteredLaptops.length > 0 && (
+              <div className="hud-frame rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span className="font-hud text-xs text-[var(--muted)]">
+                  Hiển thị{" "}
+                  <strong className="text-[var(--text)]">
+                    {(safeLaptopPage - 1) * laptopPageSize + 1}–
+                    {Math.min(safeLaptopPage * laptopPageSize, filteredLaptops.length)}
+                  </strong>{" "}
+                  trong{" "}
+                  <strong className="text-[var(--amber)]">{filteredLaptops.length}</strong>{" "}
+                  bài viết
+                </span>
+                <Pagination
+                  current={safeLaptopPage}
+                  pageSize={laptopPageSize}
+                  total={filteredLaptops.length}
+                  showSizeChanger
+                  pageSizeOptions={["10", "20", "50"]}
+                  onChange={(page, size) => {
+                    setLaptopPage(page);
+                    if (size && size !== laptopPageSize) {
+                      setLaptopPageSize(size);
+                      setLaptopPage(1);
+                    }
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB: CATEGORIES CRUD */}
+        {tab === "categories" && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-hud text-lg font-bold text-[var(--text)]">
+                  Danh mục laptop ({categories.length})
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  Quản lý các nhóm sản phẩm hiển thị trên thanh lọc và kệ trang chủ.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openNewCategory}
+                className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-4 py-2 font-hud text-xs uppercase"
+              >
+                <Plus className="h-4 w-4" /> Thêm Danh Mục
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {categories.map((cat) => (
+                <div
+                  key={cat.id}
+                  className="hud-frame hud-chamfer p-4 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-cyan-500/15 border border-cyan-400/40 px-2 py-0.5 font-hud text-[10px] font-bold text-cyan-300">
+                          {cat.badgeLabel}
+                        </span>
+                        <span className="font-hud text-[11px] text-[var(--muted)]">
+                          Thứ tự: {cat.sortOrder ?? 0}
+                        </span>
+                      </div>
+                      <span className="font-hud text-xs font-bold text-[var(--amber)]">
+                        {cat._count?.laptops ?? 0} máy
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-[var(--text)]">{cat.name}</h3>
+                    <div className="font-hud text-[11px] text-cyan-400">/{cat.slug}</div>
+                    {cat.description && (
+                      <p className="text-xs text-[var(--muted)] line-clamp-2">
+                        {cat.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
+                    <Link
+                      href={`/laptop?category=${cat.slug}`}
+                      target="_blank"
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 font-hud text-xs text-cyan-300 hover:border-cyan-400"
+                    >
+                      Xem ngoài shop
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => openEditCategory(cat)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--amber)]/50 bg-[var(--amber)]/10 px-3 py-1.5 font-hud text-xs text-[var(--amber)]"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" /> Sửa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCategory(cat.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 px-2.5 py-1.5 font-hud text-xs text-[var(--red)]"
+                      title="Xóa danh mục"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: MEDIA & SLOTS */}
+        {tab === "media" && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="font-hud text-lg font-bold text-[var(--amber)] mb-3">
+                1. Các vị trí dùng hình ảnh trên Website
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {slots.map((slot) => (
+                  <div key={slot.id} className="hud-frame hud-chamfer p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-hud text-sm font-bold text-[var(--text)]">
+                          {slot.label}
+                        </h3>
+                        <p className="text-xs text-[var(--muted)]">{slot.description}</p>
+                        <p className="mt-0.5 font-hud text-[11px] text-cyan-300">
+                          Kích thước khuyên dùng: {slot.recommendedSize}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="aspect-video w-full overflow-hidden rounded-lg border border-[var(--border)]">
+                      <SmartMedia
+                        src={slot.imageUrl}
+                        alt={slot.label}
+                        placeholderColor={slot.placeholderColor}
+                        placeholderLabel={slot.label}
+                        className="h-full w-full"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="hud-btn-gold hud-chamfer-sm cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 font-hud text-xs">
+                        <Upload className="h-3.5 w-3.5" />
+                        {uploadingImage ? "Đang tải..." : "Upload Ảnh Mới"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) uploadFile(f, slot.slotKey);
+                          }}
+                        />
+                      </label>
+
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={slot.placeholderColor}
+                          onChange={(e) =>
+                            handleUpdateSlot(slot.slotKey, {
+                              placeholderColor: e.target.value,
+                            })
+                          }
+                          title="Đổi màu nền khi chưa có ảnh"
+                          className="h-8 w-8 cursor-pointer rounded border border-[var(--border)] bg-transparent"
+                        />
+                        {slot.imageUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateSlot(slot.slotKey, { imageUrl: null })
+                            }
+                            className="rounded border border-[var(--red)]/40 px-2.5 py-1.5 font-hud text-xs text-[var(--red)]"
+                          >
+                            Gỡ ảnh (về nền màu)
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Thư viện ảnh CDN */}
+            <div className="hud-frame hud-chamfer p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-hud text-base font-bold text-[var(--text)]">
+                    2. Thư viện ảnh CDN ({assets.length} ảnh)
+                  </h2>
+                  <p className="text-xs text-[var(--muted)]">
+                    Provider hiện tại: <strong className="uppercase">{setting.cdnProvider}</strong>
+                  </p>
+                </div>
+                <label className="hud-btn-purple hud-chamfer-sm cursor-pointer inline-flex items-center gap-2 px-4 py-2 font-hud text-xs">
+                  <Upload className="h-4 w-4" /> Upload Ảnh Lên CDN
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) uploadFile(f);
+                    }}
+                  />
+                </label>
+              </div>
+
+              {assets.length === 0 ? (
+                <p className="py-8 text-center text-xs text-[var(--muted)]">
+                  Chưa có ảnh nào được upload. Bạn có thể upload ảnh sản phẩm hoặc banner bất kỳ lúc nào.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                  {assets.map((a) => (
+                    <div
+                      key={a.id}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2 space-y-2"
+                    >
+                      <div className="aspect-video overflow-hidden rounded bg-black/40">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={a.url}
+                          alt={a.altText}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="truncate text-[11px] text-[var(--text)]">
+                        {a.filename}
+                      </div>
+                      <div className="flex items-center justify-between gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(a.url);
+                            notify("ok", "Đã copy link ảnh!");
+                          }}
+                          className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-1 text-[10px] text-cyan-300"
+                        >
+                          <Copy className="h-3 w-3" /> Copy URL
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAsset(a.id)}
+                          className="rounded p-1 text-[var(--red)] hover:bg-[var(--red)]/10"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: ORDERS */}
+        {tab === "orders" && (
+          <div className="space-y-4">
+            <h2 className="font-hud text-lg font-bold text-[var(--text)]">
+              Đơn hàng khách đặt ({orders.length})
+            </h2>
+
+            {orders.length === 0 ? (
+              <div className="hud-frame hud-chamfer p-8 text-center text-sm text-[var(--muted)]">
+                Chưa có đơn hàng nào. Khi khách bấm đặt mua, đơn sẽ hiện ở đây và tự đẩy sang Google Sheets + báo điện thoại.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {orders.map((o) => (
+                  <div
+                    key={o.id}
+                    className="hud-frame rounded-xl p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
+                      <div>
+                        <span className="font-hud text-sm font-bold text-[var(--amber)]">
+                          #{o.orderCode}
+                        </span>
+                        <span className="ml-2 text-xs text-[var(--muted)]">
+                          {formatDateTimeVi(o.createdAt)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 font-hud text-[10px] font-bold ${
+                            getPaymentStatusMeta(o.paymentStatus).badgeClass
+                          }`}
+                        >
+                          {getPaymentStatusMeta(o.paymentStatus).label}
+                        </span>
+                        <select
+                          value={o.paymentStatus || "UNPAID"}
+                          onChange={(e) =>
+                            handleOrderAction(o.id, { paymentStatus: e.target.value })
+                          }
+                          aria-label="Trạng thái thanh toán"
+                          className="rounded-lg border border-cyan-400/40 bg-[var(--surface-2)] px-2.5 py-1 font-hud text-xs text-cyan-300"
+                        >
+                          <option value="UNPAID">TT: Chờ thanh toán</option>
+                          <option value="CUSTOMER_REPORTED">TT: Khách báo đã CK</option>
+                          <option value="DEPOSIT_PAID">TT: Đã nhận cọc COD</option>
+                          <option value="PAID">TT: Đã thanh toán đủ</option>
+                        </select>
+                        <select
+                          value={o.status}
+                          onChange={(e) =>
+                            handleOrderAction(o.id, { status: e.target.value })
+                          }
+                          aria-label="Tiến độ giao hàng"
+                          className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud text-xs text-[var(--text)]"
+                        >
+                          <option value="NEW">Mới</option>
+                          <option value="CONFIRMED">Đã xác nhận</option>
+                          <option value="SHIPPING">Đang giao</option>
+                          <option value="COMPLETED">Hoàn thành</option>
+                          <option value="CANCELLED">Đã hủy</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm">
+                      <div className="space-y-1">
+                        <div>
+                          <strong className="text-[var(--text)]">{o.customerName}</strong>{" "}
+                          —{" "}
+                          <a
+                            href={`tel:${o.customerPhone}`}
+                            className="inline-flex items-center gap-1 font-hud font-bold text-[var(--teal)] underline"
+                          >
+                            <Phone className="h-3 w-3" /> {o.customerPhone}
+                          </a>
+                        </div>
+                        <div className="text-[var(--muted)]">
+                          {o.deliveryMethod === "SHOP_PICKUP"
+                            ? "Nhận tại shop"
+                            : `Giao đến: ${o.shippingAddress}`}
+                        </div>
+                        {o.note && (
+                          <div className="text-cyan-300">Ghi chú: {o.note}</div>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        {o.items.map((it) => (
+                          <div key={it.id} className="text-xs text-[var(--text)]">
+                            • {it.titleSnapshot} (x{it.quantity}) —{" "}
+                            <span className="text-[var(--amber)]">
+                              {formatVnd(it.priceSnapshot)}
+                            </span>
+                            {it.upgradeSummary && (
+                              <div className="pl-3 text-[11px] text-cyan-300">
+                                + Nâng cấp: {it.upgradeSummary}
+                                {it.unitExtraPrice ? ` (+${formatVnd(it.unitExtraPrice)}/máy)` : ""}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                        {o.couponCode && (o.discountAmount ?? 0) > 0 && (
+                          <div className="text-xs text-emerald-300">
+                            Mã giảm {o.couponCode}: -{formatVnd(o.discountAmount || 0)}
+                          </div>
+                        )}
+                        <div className="font-hud text-sm font-bold text-[var(--amber)] pt-1">
+                          Tổng: {formatVnd(o.totalAmount)}
+                        </div>
+                        <div className="text-xs text-[var(--muted)]">
+                          Phương thức:{" "}
+                          <strong className="text-[var(--text)]">
+                            {o.paymentMethod === "BANK_TRANSFER"
+                              ? "Chuyển khoản VietQR"
+                              : "COD"}
+                          </strong>
+                          {o.paymentMethod === "COD" && (o.depositAmount ?? 0) > 0 && (
+                            <span className="text-amber-300">
+                              {" "}
+                              (Yêu cầu cọc giao hàng: {formatVnd(o.depositAmount || 0)})
+                            </span>
+                          )}
+                        </div>
+                        {(o.paymentStatus === "UNPAID" ||
+                          o.paymentStatus === "CUSTOMER_REPORTED") && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {(o.paymentMethod === "COD" || (o.depositAmount ?? 0) > 0) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleOrderAction(o.id, {
+                                    paymentStatus: "DEPOSIT_PAID",
+                                    status: o.status === "NEW" ? "CONFIRMED" : o.status,
+                                  })
+                                }
+                                className="rounded border border-emerald-400/50 bg-emerald-500/15 px-2 py-1 font-hud text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25"
+                              >
+                                ✓ Xác nhận đã nhận cọc
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOrderAction(o.id, {
+                                  paymentStatus: "PAID",
+                                  status: o.status === "NEW" ? "CONFIRMED" : o.status,
+                                })
+                              }
+                              className="rounded border border-cyan-400/50 bg-cyan-500/15 px-2 py-1 font-hud text-[11px] font-bold text-cyan-300 hover:bg-cyan-500/25"
+                            >
+                              ✓ Xác nhận đã thanh toán đủ
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-2.5 text-[11px]">
+                      <span className="text-[var(--muted)]">
+                        Google Sheets:{" "}
+                        <strong
+                          className={
+                            o.sheetsStatus === "SENT"
+                              ? "text-[var(--teal)]"
+                              : "text-[var(--amber)]"
+                          }
+                        >
+                          {o.sheetsStatus}
+                        </strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleOrderAction(o.id, { action: "retry_sheets" })
+                        }
+                        className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-0.5 text-cyan-300 hover:border-cyan-400"
+                      >
+                        <RefreshCw className="h-3 w-3" /> Đồng bộ Sheets
+                      </button>
+
+                      <span className="text-[var(--muted)] ml-2">
+                        Báo điện thoại:{" "}
+                        <strong
+                          className={
+                            o.notifyStatus === "SENT"
+                              ? "text-[var(--teal)]"
+                              : "text-[var(--amber)]"
+                          }
+                        >
+                          {o.notifyStatus}
+                        </strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleOrderAction(o.id, { action: "retry_notify" })
+                        }
+                        className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-0.5 text-cyan-300 hover:border-cyan-400"
+                      >
+                        <Send className="h-3 w-3" /> Gửi lại TB
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4.1: THU CŨ ĐỔI MỚI & LỊCH HẸN */}
+        {tab === "tradein" && <AdminTradeInAndApptsPanel notify={notify} />}
+
+        {/* TAB 4.2: FLASH SALE & MÃ GIẢM GIÁ */}
+        {tab === "marketing" && (
+          <AdminMarketingAndReviewsPanel
+            section="marketing"
+            laptops={laptops}
+            notify={notify}
+            onRefreshLaptops={() => router.refresh()}
+          />
+        )}
+
+        {/* TAB 4.3: BLOG & SEO */}
+        {tab === "blog" && (
+          <AdminMarketingAndReviewsPanel
+            section="blog"
+            laptops={laptops}
+            notify={notify}
+          />
+        )}
+
+        {/* TAB 4.4: ĐÁNH GIÁ KHÁCH HÀNG */}
+        {tab === "reviews" && (
+          <AdminMarketingAndReviewsPanel
+            section="reviews"
+            laptops={laptops}
+            notify={notify}
+          />
+        )}
+
+        {/* TAB 4.5: LIVE CHAT */}
+        {tab === "chat" && (
+          <AdminLiveChatPanel onUnreadCountChange={setChatUnreadCount} />
+        )}
+
+        {/* TAB 5: SETTINGS & INTEGRATIONS */}
+        {tab === "settings" && (
+          <form onSubmit={handleSaveSettings} className="space-y-6">
+            <div className="hud-frame hud-chamfer p-5 space-y-4">
+              <h2 className="font-hud text-base font-bold text-[var(--amber)]">
+                Thông tin cửa hàng & SEO
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Tên cửa hàng
+                  </label>
+                  <input
+                    type="text"
+                    value={setting.storeName}
+                    onChange={(e) =>
+                      setSetting({ ...setting, storeName: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    SĐT / Hotline
+                  </label>
+                  <input
+                    type="text"
+                    value={setting.phone}
+                    onChange={(e) => setSetting({ ...setting, phone: e.target.value })}
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Địa chỉ cửa hàng
+                  </label>
+                  <input
+                    type="text"
+                    value={setting.address}
+                    onChange={(e) =>
+                      setSetting({ ...setting, address: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Link Google Map
+                  </label>
+                  <input
+                    type="text"
+                    value={setting.googleMapUrl}
+                    onChange={(e) =>
+                      setSetting({ ...setting, googleMapUrl: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Link Zalo
+                  </label>
+                  <input
+                    type="text"
+                    value={setting.zaloUrl}
+                    onChange={(e) =>
+                      setSetting({ ...setting, zaloUrl: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Google Sheets */}
+            <div className="hud-frame hud-chamfer p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-hud text-base font-bold text-[var(--teal)]">
+                  Đồng bộ đơn hàng về Google Sheets
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => handleTestIntegration("sheets")}
+                  className="rounded-lg border border-[var(--teal)]/60 bg-[var(--teal)]/15 px-3 py-1.5 font-hud text-xs text-[var(--teal)]"
+                >
+                  Gửi dòng Test vào Sheets
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Google Apps Script Web App URL
+                  </label>
+                  <input
+                    type="url"
+                    value={setting.googleSheetsWebhookUrl}
+                    onChange={(e) =>
+                      setSetting({ ...setting, googleSheetsWebhookUrl: e.target.value })
+                    }
+                    placeholder="https://script.google.com/macros/s/.../exec"
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <details className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3 text-xs">
+                <summary className="cursor-pointer font-hud font-bold text-cyan-300">
+                  Xem code Google Apps Script (copy dán vào Google Sheets trong 1 phút)
+                </summary>
+                <pre className="mt-2 overflow-x-auto rounded bg-black/50 p-3 text-[11px] text-slate-200">
+                  {APPS_SCRIPT_SAMPLE}
+                </pre>
+              </details>
+            </div>
+
+            {/* Thông báo về điện thoại */}
+            <div className="hud-frame hud-chamfer p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-hud text-base font-bold text-cyan-300">
+                  Nhận thông báo khách mua hàng trên điện thoại
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => handleTestIntegration("notify")}
+                  className="rounded-lg border border-cyan-400/50 bg-cyan-500/15 px-3 py-1.5 font-hud text-xs text-cyan-300"
+                >
+                  Gửi tin nhắn Test về điện thoại
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Telegram Bot Token (tùy chọn)
+                  </label>
+                  <input
+                    type="text"
+                    value={setting.telegramBotToken}
+                    onChange={(e) =>
+                      setSetting({ ...setting, telegramBotToken: e.target.value })
+                    }
+                    placeholder="123456:ABC-DEF..."
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Telegram Chat ID (tùy chọn)
+                  </label>
+                  <input
+                    type="text"
+                    value={setting.telegramChatId}
+                    onChange={(e) =>
+                      setSetting({ ...setting, telegramChatId: e.target.value })
+                    }
+                    placeholder="-100... hoặc ID cá nhân"
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    ntfy Topic (cài app ntfy trên iOS/Android, không cần tạo Bot)
+                  </label>
+                  <input
+                    type="text"
+                    value={setting.ntfyTopic}
+                    onChange={(e) =>
+                      setSetting({ ...setting, ntfyTopic: e.target.value })
+                    }
+                    placeholder="vd: laptop-tan-binh-orders-0817762211"
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    CDN Lưu Ảnh
+                  </label>
+                  <select
+                    value={setting.cdnProvider}
+                    onChange={(e) =>
+                      setSetting({ ...setting, cdnProvider: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  >
+                    <option value="local">Local Server (/uploads)</option>
+                    <option value="r2">Cloudflare R2 (cấu hình key trong .env)</option>
+                    <option value="cloudinary">Cloudinary (cấu hình key trong .env)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Cấu hình VietQR Động cho thanh toán */}
+            <div className="hud-frame hud-chamfer p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <QrCode className="h-5 w-5 text-emerald-400" />
+                <h2 className="font-hud text-base font-bold text-emerald-300">
+                  Cấu hình Tài Khoản Ngân Hàng VietQR Động (NEW-04)
+                </h2>
+              </div>
+              <p className="text-xs text-[var(--muted)]">
+                Khi khách chọn Chuyển khoản ngân hàng ở trang /thanh-toan, hệ thống tự động tạo mã QR VietQR chứa sẵn số tiền và mã đơn hàng.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Mã Ngân Hàng (VietQR Bank ID)
+                  </label>
+                  <input
+                    type="text"
+                    value={setting.bankId || ""}
+                    onChange={(e) =>
+                      setSetting({ ...setting, bankId: e.target.value })
+                    }
+                    placeholder="MB, VCB, TCB, ACB, TPB..."
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Số tài khoản nhận tiền
+                  </label>
+                  <input
+                    type="text"
+                    value={setting.bankAccountNo || ""}
+                    onChange={(e) =>
+                      setSetting({ ...setting, bankAccountNo: e.target.value })
+                    }
+                    placeholder="Ví dụ: 0817762211"
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Tên chủ tài khoản (Không dấu)
+                  </label>
+                  <input
+                    type="text"
+                    value={setting.bankAccountName || ""}
+                    onChange={(e) =>
+                      setSetting({ ...setting, bankAccountName: e.target.value })
+                    }
+                    placeholder="NGUYEN VAN A"
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Mức đặt cọc giao hàng COD (VNĐ — 0 để tắt)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={50000}
+                    value={setting.codDepositAmount ?? 300000}
+                    onChange={(e) =>
+                      setSetting({
+                        ...setting,
+                        codDepositAmount: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    placeholder="300000"
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-6 py-3 font-hud text-sm uppercase"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              Lưu Tất Cả Cấu Hình
+            </button>
+          </form>
+        )}
+        </main>
+      </div>
+
+      {/* LAPTOP CREATE/EDIT MODAL (Wide 2-Column Workspace) */}
+      {editorOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 sm:p-4 lg:p-6 backdrop-blur-sm">
+          <div className="flex max-h-[94vh] w-full max-w-[96vw] xl:max-w-[1380px] flex-col hud-frame hud-chamfer overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-2)] px-5 py-3.5 shrink-0">
+              <div className="flex items-center gap-3">
+                <h2 className="font-hud text-base font-bold text-[var(--amber)]">
+                  {editingId ? "Cập Nhật Bài Viết Laptop" : "Đăng Bài Viết Laptop Mới"}
+                </h2>
+                <span className="hidden sm:inline-block rounded border border-cyan-400/40 bg-cyan-500/10 px-2 py-0.5 font-hud text-[10px] text-cyan-300">
+                  Giao diện 2 cột mở rộng
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditorOpen(false)}
+                className="rounded p-1 text-[var(--muted)] hover:text-[var(--text)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSaveLaptop}
+              className="flex flex-1 flex-col min-h-0"
+            >
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  {/* LEFT COLUMN (7 cols): Content + AI Autofill FIRST -> Basic Info -> Specs -> Summary & Gifts */}
+                  <div className="lg:col-span-7 space-y-5">
+                    {/* 1. Nội dung chi tiết & AI Autofill FIRST */}
+                    <div className="rounded-xl border border-purple-400/45 bg-gradient-to-br from-purple-500/10 via-[var(--surface-2)]/60 to-cyan-500/5 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="font-hud text-xs font-bold uppercase tracking-wider text-purple-300">
+                            1. Nội dung bài viết chi tiết & Tự điền bằng AI
+                          </div>
+                          <p className="text-[11px] text-[var(--muted)] mt-0.5">
+                            Dán mô tả, cấu hình, giá bán... vào ô dưới đây rồi bấm nút để AI tự điền toàn bộ Tiêu đề, Thông số, Tóm tắt và SEO.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={autoFillingContent}
+                          onClick={handleAutoFillFromContent}
+                          className="hud-btn-purple hud-chamfer-sm inline-flex items-center gap-1.5 px-3.5 py-2 font-hud text-[11px] font-bold uppercase disabled:opacity-60"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          {autoFillingContent
+                            ? "AI đang phân tích..."
+                            : "Tạo toàn bộ trường bằng AI"}
+                        </button>
+                      </div>
+                      <RhfTextArea
+                        control={laptopHookForm.control}
+                        name="content"
+                        label="Nội dung bài viết chi tiết"
+                        required
+                        rows={7}
+                        placeholder="Dán thông tin máy, cấu hình (CPU, RAM, SSD, màn hình, giá bán, tình trạng, bảo hành...) vào đây rồi bấm 'Tạo toàn bộ trường bằng AI'"
+                      />
+                    </div>
+
+                    {/* 2. Basic Info & Price */}
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-4 space-y-4">
+                      <div className="font-hud text-xs font-bold uppercase tracking-wider text-[var(--amber)]">
+                        2. Thông tin cơ bản & Giá bán
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="title"
+                          label="Tiêu đề bài viết (Tên laptop + Cấu hình nổi bật)"
+                          required
+                          className="sm:col-span-2 lg:col-span-4"
+                        />
+
+                        <RhfSelect
+                          control={laptopHookForm.control}
+                          name="categoryId"
+                          label="Danh mục"
+                          required
+                          options={categories.map((c) => ({
+                            value: c.id,
+                            label: c.name,
+                          }))}
+                        />
+
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="brand"
+                          label="Hãng"
+                          required
+                        />
+
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="modelCode"
+                          label="Dòng máy (Model)"
+                          placeholder="vd: Latitude 7420"
+                        />
+
+                        <RhfSelect
+                          control={laptopHookForm.control}
+                          name="status"
+                          label="Trạng thái"
+                          options={[
+                            { value: "AVAILABLE", label: "Còn hàng" },
+                            { value: "SOLD", label: "Đã bán" },
+                            { value: "PREORDER", label: "Đặt trước" },
+                            { value: "HIDDEN", label: "Ẩn bài" },
+                          ]}
+                        />
+
+                        <RhfNumber
+                          control={laptopHookForm.control}
+                          name="price"
+                          label="Giá bán (VNĐ)"
+                          required
+                          step={100000}
+                        />
+
+                        <RhfNumber
+                          control={laptopHookForm.control}
+                          name="originalPrice"
+                          label="Giá gốc (tùy chọn - chỉ hiện khi nhập)"
+                          step={100000}
+                        />
+
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="badgeText"
+                          label="Nhãn nổi bật trên thẻ (Badge)"
+                          placeholder="vd: BÁN CHẠY, RTX 3060, RAM 16GB"
+                          className="sm:col-span-2"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 3. Technical Specs (3-column compact grid) */}
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-4 space-y-3">
+                      <div className="font-hud text-xs font-bold uppercase tracking-wider text-cyan-300">
+                        3. Thông số kỹ thuật chi tiết
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="cpu"
+                          label="CPU"
+                          required
+                        />
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="ram"
+                          label="RAM"
+                          required
+                        />
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="ssd"
+                          label="SSD"
+                          required
+                        />
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="gpu"
+                          label="Card đồ họa (GPU)"
+                        />
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="screen"
+                          label="Màn hình"
+                          required
+                        />
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="battery"
+                          label="Pin"
+                          placeholder="vd: 63Wh (5-7 giờ)"
+                        />
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="weight"
+                          label="Trọng lượng"
+                          placeholder="vd: 1.22 kg"
+                        />
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="os"
+                          label="Hệ điều hành"
+                        />
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="condition"
+                          label="Tình trạng máy"
+                          placeholder="vd: Like New 99%"
+                        />
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="ports"
+                          label="Cổng kết nối"
+                          placeholder="vd: 2x Thunderbolt 4, USB-A, HDMI, Jack 3.5mm"
+                          className="sm:col-span-2 lg:col-span-2"
+                        />
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="warranty"
+                          label="Chế độ bảo hành"
+                          placeholder="vd: 12 tháng phần cứng"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 4. Summary & Gifts */}
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-4 space-y-3">
+                      <div className="font-hud text-xs font-bold uppercase tracking-wider text-[var(--amber)]">
+                        4. Tóm tắt ngắn & Quà tặng kèm theo
+                      </div>
+                      <RhfTextArea
+                        control={laptopHookForm.control}
+                        name="shortSummary"
+                        label="Tóm tắt ngắn (SEO & mô tả nhanh)"
+                        required
+                        rows={2}
+                      />
+                      <RhfInput
+                        control={laptopHookForm.control}
+                        name="gifts"
+                        label="Quà tặng & Ưu đãi kèm theo máy"
+                        placeholder="vd: Balo chống sốc, Chuột không dây, Cài phần mềm trọn đời"
+                      />
+                    </div>
+                  </div>
+
+                  {/* RIGHT COLUMN (5 cols): Media + FAQ + SEO + Featured */}
+                  <div className="lg:col-span-5 space-y-5">
+                    {/* Cover Image + Gallery */}
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-hud text-xs font-bold uppercase text-cyan-300">
+                          Ảnh bìa & Album chi tiết
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {COLOR_PRESETS.map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() =>
+                                laptopHookForm.setValue("placeholderColor", c)
+                              }
+                              style={{ backgroundColor: c }}
+                              className={`h-5 w-5 rounded-full border-2 ${
+                                watchedColor === c
+                                  ? "border-[var(--amber)]"
+                                  : "border-white/20"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row items-center gap-4">
+                        <div className="w-44 aspect-video overflow-hidden rounded-lg border border-[var(--border)] shrink-0">
+                          <SmartMedia
+                            src={watchedCover || null}
+                            alt="Preview"
+                            placeholderColor={watchedColor}
+                            compact
+                            className="h-full w-full"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="hud-btn-purple hud-chamfer-sm cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 font-hud text-xs">
+                            <Upload className="h-3.5 w-3.5" />{" "}
+                            {uploadingImage ? "Đang tải..." : "Upload Ảnh Bìa"}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) return;
+                                const asset = await uploadFile(f);
+                                if (asset) {
+                                  laptopHookForm.setValue("coverImageUrl", asset.url);
+                                }
+                              }}
+                            />
+                          </label>
+                          {watchedCover && (
+                            <button
+                              type="button"
+                              onClick={() => laptopHookForm.setValue("coverImageUrl", "")}
+                              className="rounded border border-[var(--red)]/50 px-3 py-2 font-hud text-xs text-[var(--red)]"
+                            >
+                              Xóa ảnh bìa
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Gallery Images */}
+                      <div className="border-t border-[var(--border)] pt-3 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-hud text-xs text-[var(--muted)]">
+                            Album ảnh chi tiết ({watchedGallery.length} ảnh)
+                          </span>
+                          <label className="cursor-pointer rounded border border-cyan-400/50 bg-cyan-500/10 px-2.5 py-1 font-hud text-[11px] text-cyan-300 hover:bg-cyan-500/20">
+                            + Thêm ảnh album
+                            <input
+                              type="file"
+                              accept="image/*"
+                              multiple
+                              className="hidden"
+                              onChange={async (e) => {
+                                const files = Array.from(e.target.files || []);
+                                for (const f of files) {
+                                  const asset = await uploadFile(f);
+                                  if (asset) {
+                                    const current =
+                                      laptopHookForm.getValues("galleryImages") || [];
+                                    laptopHookForm.setValue("galleryImages", [
+                                      ...current,
+                                      asset.url,
+                                    ]);
+                                  }
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
+                        {watchedGallery.length > 0 && (
+                          <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                            {watchedGallery.map((url, idx) => (
+                              <div
+                                key={idx}
+                                className="relative aspect-video overflow-hidden rounded border border-[var(--border)]"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={url} alt="" className="h-full w-full object-cover" />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const current =
+                                      laptopHookForm.getValues("galleryImages") || [];
+                                    laptopHookForm.setValue(
+                                      "galleryImages",
+                                      current.filter((_, i) => i !== idx)
+                                    );
+                                  }}
+                                  className="absolute right-0.5 top-0.5 rounded bg-black/80 px-1 text-[10px] text-[var(--red)]"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* FAQ Editor (useFieldArray) */}
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-hud text-xs font-bold uppercase text-cyan-300">
+                          Hỏi đáp (FAQ) ({faqFieldArray.fields.length})
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              faqFieldArray.replace(DEFAULT_LAPTOP_FAQS);
+                              toast.success("Đã nạp bộ 4 câu hỏi FAQ mặc định!");
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-[var(--amber)]/50 bg-[var(--amber)]/10 px-2.5 py-1 font-hud text-[11px] text-[var(--amber)] hover:bg-[var(--amber)]/20"
+                          >
+                            Nạp bộ FAQ mẫu
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              faqFieldArray.append({ question: "", answer: "" })
+                            }
+                            className="inline-flex items-center gap-1 rounded border border-cyan-400/50 bg-cyan-500/10 px-2.5 py-1 font-hud text-[11px] text-cyan-300"
+                          >
+                            <Plus className="h-3 w-3" /> Thêm câu hỏi
+                          </button>
+                        </div>
+                      </div>
+                      <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                        {faqFieldArray.fields.map((fieldItem, idx) => (
+                          <div
+                            key={fieldItem.id}
+                            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5 space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <RhfInput
+                                control={laptopHookForm.control}
+                                name={`faqs.${idx}.question`}
+                                placeholder={`Câu hỏi #${idx + 1}`}
+                                className="flex-1"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => faqFieldArray.remove(idx)}
+                                className="rounded p-1 text-[var(--red)] hover:bg-[var(--red)]/10"
+                                title="Xóa câu hỏi"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                            <RhfTextArea
+                              control={laptopHookForm.control}
+                              name={`faqs.${idx}.answer`}
+                              placeholder="Câu trả lời..."
+                              rows={2}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* SEO Metadata & Featured */}
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-hud text-xs font-bold uppercase text-[var(--amber)]">
+                          SEO & Hiển thị nổi bật
+                        </div>
+                        <span className="font-hud text-[10px] text-cyan-400">
+                          Tự động điền từ nút AI ở mục 1
+                        </span>
+                      </div>
+                      <div className="space-y-3">
+                        <RhfInput
+                          control={laptopHookForm.control}
+                          name="slug"
+                          label="Đường dẫn URL (Slug - để trống sẽ tự tạo)"
+                          placeholder="vd: dell-latitude-7420-i7"
+                        />
+                        <div>
+                          <RhfInput
+                            control={laptopHookForm.control}
+                            name="metaTitle"
+                            label="SEO Title (Meta Title)"
+                            placeholder="Tiêu đề hiển thị trên Google"
+                          />
+                          <div className="mt-1 flex justify-end font-hud text-[10px]">
+                            <span
+                              className={
+                                watchedMetaTitle.length > 65
+                                  ? "text-[var(--amber)]"
+                                  : watchedMetaTitle.length >= 40
+                                  ? "text-[var(--teal)]"
+                                  : "text-[var(--muted)]"
+                              }
+                            >
+                              {watchedMetaTitle.length} / 60 ký tự khuyến nghị
+                            </span>
+                          </div>
+                        </div>
+                        <div>
+                          <RhfTextArea
+                            control={laptopHookForm.control}
+                            name="metaDescription"
+                            label="SEO Description (Meta Description)"
+                            placeholder="Mô tả ngắn hiển thị dưới kết quả tìm kiếm Google..."
+                            rows={2}
+                          />
+                          <div className="mt-1 flex justify-end font-hud text-[10px]">
+                            <span
+                              className={
+                                watchedMetaDescription.length > 160
+                                  ? "text-[var(--amber)]"
+                                  : watchedMetaDescription.length >= 110
+                                  ? "text-[var(--teal)]"
+                                  : "text-[var(--muted)]"
+                              }
+                            >
+                              {watchedMetaDescription.length} / 155 ký tự khuyến nghị
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Live Google Search Snippet Preview */}
+                        {(watchedMetaTitle || watchedTitle || watchedMetaDescription) && (
+                          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 space-y-1">
+                            <div className="font-hud text-[10px] uppercase tracking-wider text-[var(--muted)]">
+                              Xem trước trên Google
+                            </div>
+                            <div className="text-[11px] text-[var(--teal)] truncate">
+                              laptoptanbinh.vn/laptop/{watchedSlug || "tu-dong-tao-slug"}
+                            </div>
+                            <div className="text-sm font-semibold text-cyan-300 line-clamp-1">
+                              {watchedMetaTitle || `${watchedTitle} | Laptop Tân Bình`}
+                            </div>
+                            <div className="text-xs text-[var(--muted)] line-clamp-2">
+                              {watchedMetaDescription ||
+                                "Sẽ được AI tự động tạo khi bấm 'Tạo toàn bộ trường bằng AI' ở mục 1."}
+                            </div>
+                          </div>
+                        )}
+
+                        <Controller
+                          control={laptopHookForm.control}
+                          name="featured"
+                          render={({ field }) => (
+                            <Checkbox
+                              checked={field.value}
+                              onChange={(e) => field.onChange(e.target.checked)}
+                            >
+                              <span className="font-hud text-xs text-[var(--text)]">
+                                Ghim máy này lên Carousel nổi bật trang chủ
+                              </span>
+                            </Checkbox>
+                          )}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sticky Footer Action Bar */}
+              <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface-2)] px-5 py-3.5 shrink-0">
+                <span className="hidden sm:inline text-xs text-[var(--muted)]">
+                  Các trường đánh dấu <strong className="text-[var(--amber)]">*</strong> là bắt buộc
+                </span>
+                <div className="flex items-center gap-3 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setEditorOpen(false)}
+                    className="rounded-lg border border-[var(--border)] px-4 py-2 font-hud text-xs text-[var(--muted)] hover:text-[var(--text)]"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={laptopHookForm.formState.isSubmitting}
+                    className="hud-btn-gold hud-chamfer-sm px-6 py-2.5 font-hud text-xs uppercase"
+                  >
+                    {laptopHookForm.formState.isSubmitting
+                      ? "Đang lưu..."
+                      : "Lưu Bài Viết"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* CATEGORY CREATE/EDIT MODAL */}
+      {catEditorOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg hud-frame hud-chamfer overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-2)] px-5 py-3.5">
+              <h2 className="font-hud text-base font-bold text-[var(--amber)]">
+                {editingCatId ? "Cập Nhật Danh Mục" : "Thêm Danh Mục Mới"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCatEditorOpen(false)}
+                className="rounded p-1 text-[var(--muted)] hover:text-[var(--text)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCategory} className="p-5 space-y-4">
+              <RhfInput
+                control={categoryHookForm.control}
+                name="name"
+                label="Tên danh mục"
+                required
+                placeholder="vd: Laptop Workstation & Kỹ Thuật"
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <RhfInput
+                  control={categoryHookForm.control}
+                  name="badgeLabel"
+                  label="Nhãn Badge"
+                  required
+                  placeholder="vd: WORKSTATION"
+                />
+                <RhfNumber
+                  control={categoryHookForm.control}
+                  name="sortOrder"
+                  label="Thứ tự hiển thị"
+                />
+              </div>
+
+              <RhfInput
+                control={categoryHookForm.control}
+                name="slug"
+                label="Slug URL (để trống sẽ tự tạo)"
+                placeholder="vd: laptop-workstation"
+              />
+
+              <RhfTextArea
+                control={categoryHookForm.control}
+                name="description"
+                label="Mô tả ngắn"
+                placeholder="Mô tả ngắn gọn về nhóm laptop này..."
+                rows={2}
+              />
+
+              <div className="flex items-center justify-end gap-3 border-t border-[var(--border)] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setCatEditorOpen(false)}
+                  className="rounded-lg border border-[var(--border)] px-4 py-2 font-hud text-xs text-[var(--muted)]"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={categoryHookForm.formState.isSubmitting}
+                  className="hud-btn-gold hud-chamfer-sm px-5 py-2.5 font-hud text-xs uppercase"
+                >
+                  {categoryHookForm.formState.isSubmitting
+                    ? "Đang lưu..."
+                    : "Lưu Danh Mục"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* SIDEBAR & MENU MANAGER MODAL */}
+      {sidebarSettingsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-sm"
+          onClick={() => setSidebarSettingsOpen(false)}
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-2xl flex-col hud-frame hud-chamfer overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-2)] px-5 py-3.5 shrink-0">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-[var(--amber)]" />
+                <h2 className="font-hud text-base font-bold text-[var(--amber)]">
+                  Cài đặt & Quản lý Menu Sidebar
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSidebarSettingsOpen(false)}
+                className="rounded p-1 text-[var(--muted)] hover:text-[var(--text)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-6">
+              {/* Layout Settings */}
+              <div className="space-y-4">
+                <div className="font-hud text-xs font-bold uppercase tracking-wider text-cyan-300">
+                  1. Tùy chỉnh giao diện Sidebar
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="mb-1.5 block font-hud text-xs text-[var(--muted)]">
+                      Chế độ hiển thị
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSidebarPrefs((p) => ({ ...p, collapsed: false }))
+                        }
+                        className={`rounded-lg border px-2 py-2 font-hud text-xs font-semibold ${
+                          !sidebarPrefs.collapsed
+                            ? "border-[var(--amber)] bg-[var(--amber)]/15 text-[var(--amber)]"
+                            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                        }`}
+                      >
+                        Mở rộng
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSidebarPrefs((p) => ({ ...p, collapsed: true }))
+                        }
+                        className={`rounded-lg border px-2 py-2 font-hud text-xs font-semibold ${
+                          sidebarPrefs.collapsed
+                            ? "border-[var(--amber)] bg-[var(--amber)]/15 text-[var(--amber)]"
+                            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                        }`}
+                      >
+                        Thu gọn
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block font-hud text-xs text-[var(--muted)]">
+                      Vị trí Sidebar
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSidebarPrefs((p) => ({ ...p, position: "left" }))
+                        }
+                        className={`rounded-lg border px-2 py-2 font-hud text-xs font-semibold ${
+                          sidebarPrefs.position === "left"
+                            ? "border-cyan-400 bg-cyan-500/15 text-cyan-300"
+                            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                        }`}
+                      >
+                        Bên trái
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSidebarPrefs((p) => ({ ...p, position: "right" }))
+                        }
+                        className={`rounded-lg border px-2 py-2 font-hud text-xs font-semibold ${
+                          sidebarPrefs.position === "right"
+                            ? "border-cyan-400 bg-cyan-500/15 text-cyan-300"
+                            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                        }`}
+                      >
+                        Bên phải
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block font-hud text-xs text-[var(--muted)]">
+                      Độ rộng Sidebar
+                    </label>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[
+                        { val: "220px" as const, label: "Gọn" },
+                        { val: "256px" as const, label: "Chuẩn" },
+                        { val: "296px" as const, label: "Rộng" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          onClick={() =>
+                            setSidebarPrefs((p) => ({ ...p, width: opt.val }))
+                          }
+                          className={`rounded-lg border px-2 py-2 font-hud text-xs font-semibold ${
+                            sidebarPrefs.width === opt.val
+                              ? "border-[var(--amber)] bg-[var(--amber)]/15 text-[var(--amber)]"
+                              : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 px-3.5 py-2.5 cursor-pointer">
+                  <div>
+                    <div className="font-hud text-xs font-bold text-[var(--text)]">
+                      Hiển thị badge số lượng trên menu
+                    </div>
+                    <div className="text-[11px] text-[var(--muted)]">
+                      Hiện tổng số laptop, danh mục, ảnh và đơn hàng cạnh tên mục
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={sidebarPrefs.showBadges}
+                    onChange={(e) =>
+                      setSidebarPrefs((p) => ({
+                        ...p,
+                        showBadges: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 accent-[var(--amber)]"
+                  />
+                </label>
+              </div>
+
+              {/* Menu Manager */}
+              <div className="space-y-3 border-t border-[var(--border)] pt-4">
+                <div className="flex items-center justify-between">
+                  <div className="font-hud text-xs font-bold uppercase tracking-wider text-cyan-300">
+                    2. Quản lý Menu Sidebar (Sắp xếp & Đổi tên / Ẩn hiện)
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {orderedMenuItems.map((item, idx) => {
+                    const Icon = item.icon;
+                    const isOverview = item.key === "overview";
+                    return (
+                      <div
+                        key={item.key}
+                        className={`flex flex-wrap sm:flex-nowrap items-center gap-2.5 rounded-xl border px-3 py-2.5 transition-colors ${
+                          item.visible
+                            ? "border-[var(--border)] bg-[var(--surface-2)]/70"
+                            : "border-[var(--border)]/50 bg-[var(--surface-2)]/25 opacity-60"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0 text-cyan-300" />
+                        <input
+                          type="text"
+                          value={item.customLabel}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSidebarPrefs((prev) => ({
+                              ...prev,
+                              menuConfig: prev.menuConfig.map((m) =>
+                                m.key === item.key ? { ...m, customLabel: val } : m
+                              ),
+                            }));
+                          }}
+                          placeholder={item.defaultLabel}
+                          aria-label={`Tên hiển thị cho ${item.defaultLabel}`}
+                          className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
+                        />
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => moveMenuItem(idx, -1)}
+                            title="Di chuyển lên"
+                            aria-label="Di chuyển lên"
+                            className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-cyan-400 disabled:opacity-30"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === orderedMenuItems.length - 1}
+                            onClick={() => moveMenuItem(idx, 1)}
+                            title="Di chuyển xuống"
+                            aria-label="Di chuyển xuống"
+                            className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-cyan-400 disabled:opacity-30"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isOverview}
+                            onClick={() => {
+                              if (isOverview) return;
+                              setSidebarPrefs((prev) => {
+                                const nextMenu = prev.menuConfig.map((m) =>
+                                  m.key === item.key
+                                    ? { ...m, visible: !m.visible }
+                                    : m
+                                );
+                                return { ...prev, menuConfig: nextMenu };
+                              });
+                              if (tab === item.key && item.visible) {
+                                setTab("overview");
+                              }
+                            }}
+                            title={
+                              isOverview
+                                ? "Mục Tổng quan luôn hiển thị"
+                                : item.visible
+                                ? "Ẩn mục này"
+                                : "Hiện mục này"
+                            }
+                            className={`flex h-7 items-center gap-1 rounded border px-2 font-hud text-[11px] ${
+                              item.visible
+                                ? "border-[var(--teal)]/50 bg-[var(--teal)]/15 text-[var(--teal)]"
+                                : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"
+                            } disabled:opacity-40`}
+                          >
+                            {item.visible ? (
+                              <Eye className="h-3.5 w-3.5" />
+                            ) : (
+                              <EyeOff className="h-3.5 w-3.5" />
+                            )}
+                            <span>{item.visible ? "Hiện" : "Ẩn"}</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface-2)] px-5 py-3.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarPrefs(DEFAULT_SIDEBAR_PREFS);
+                  notify("ok", "Đã khôi phục cài đặt & menu sidebar mặc định.");
+                }}
+                className="rounded-lg border border-[var(--border)] px-3.5 py-2 font-hud text-xs text-[var(--muted)] hover:text-[var(--text)]"
+              >
+                Khôi phục mặc định
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarSettingsOpen(false)}
+                className="hud-btn-gold hud-chamfer-sm px-5 py-2 font-hud text-xs uppercase"
+              >
+                Xong
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Delete Confirmation Modal */}
+      <DeleteConfirmModal
+        open={Boolean(deleteTarget)}
+        title={deleteTarget?.title || "Xác nhận xóa"}
+        description={deleteTarget?.description || ""}
+        loading={deletingItem}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={executeDeleteTarget}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,191 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { getAdminSession } from "@/lib/auth";
+import { slugifyVi, sanitizeStringsDeep, truncateSafe } from "@/lib/format";
+import { resolveUniqueSlug } from "@/lib/slug";
+import { buildLaptopQueryArgs } from "@/lib/laptop-filter";
+import { invalidateStoreShellCache } from "@/lib/store-data";
+
+const laptopInputSchema = z.object({
+  title: z.string().min(3).max(200),
+  slug: z.string().optional(),
+  brand: z.string().min(1).max(60),
+  modelCode: z.string().max(80).default(""),
+  categoryId: z.string().min(1),
+  price: z.number().int().min(0),
+  originalPrice: z.number().int().min(0).nullable().optional(),
+  status: z.enum(["AVAILABLE", "SOLD", "PREORDER", "HIDDEN"]).default("AVAILABLE"),
+  featured: z.boolean().default(false),
+  condition: z.string().min(1).max(100).default("Like New 99%"),
+  warranty: z.string().min(1).max(100).default("12 tháng phần cứng"),
+  badgeText: z.string().max(30).default("BẢO HÀNH 12T"),
+  cpu: z.string().min(1),
+  ram: z.string().min(1),
+  ssd: z.string().min(1),
+  gpu: z.string().default("Onboard"),
+  screen: z.string().min(1),
+  battery: z.string().default("Tốt (3-5 giờ)"),
+  weight: z.string().default("~1.4 kg"),
+  ports: z.string().default("USB-C, USB-A, HDMI"),
+  os: z.string().default("Windows 11 Pro"),
+  shortSummary: z.string().min(5),
+  content: z.string().min(10),
+  faqs: z
+    .array(z.object({ question: z.string(), answer: z.string() }))
+    .optional(),
+  gifts: z.string().default("Balo chống sốc, Chuột không dây"),
+  upgradeOptions: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        price: z.number().int().min(0),
+      })
+    )
+    .optional(),
+  coverImageUrl: z.string().nullable().optional(),
+  galleryImages: z.array(z.string()).optional(),
+  placeholderColor: z.string().default("#112847"),
+  metaTitle: z.string().nullable().optional(),
+  metaDescription: z.string().nullable().optional(),
+});
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const category = searchParams.get("category");
+  const brand = searchParams.get("brand");
+  const q = searchParams.get("q")?.trim();
+  const status = searchParams.get("status");
+  const inStock = searchParams.get("inStock") === "1";
+  const includeHidden = searchParams.get("includeHidden") === "1";
+  const featured = searchParams.get("featured");
+  const minPriceRaw = searchParams.get("minPrice");
+  const maxPriceRaw = searchParams.get("maxPrice");
+  const ram = searchParams.get("ram")?.trim();
+  const gpu = searchParams.get("gpu")?.trim();
+  const sort = searchParams.get("sort") || "newest";
+  const pageParam = Number(searchParams.get("page") || "1");
+  const page = Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
+  const limitParam = Number(searchParams.get("limit") || "50");
+  const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 100) : 50;
+
+  let canViewHidden = false;
+  if (includeHidden) {
+    const session = await getAdminSession();
+    canViewHidden = Boolean(session);
+  }
+
+  const minPrice = minPriceRaw && Number.isFinite(Number(minPriceRaw)) ? Number(minPriceRaw) : null;
+  const maxPrice = maxPriceRaw && Number.isFinite(Number(maxPriceRaw)) ? Number(maxPriceRaw) : null;
+
+  const { where, orderBy } = buildLaptopQueryArgs({
+    category,
+    brand,
+    q,
+    status,
+    inStock,
+    featured: featured === "1" || featured === "true",
+    minPrice,
+    maxPrice,
+    ram,
+    gpu,
+    sort,
+    canViewHidden,
+  });
+
+  const [total, laptops] = await Promise.all([
+    prisma.laptopPost.count({ where }),
+    prisma.laptopPost.findMany({
+      where,
+      include: { category: true },
+      orderBy,
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+  ]);
+
+  return NextResponse.json({
+    laptops,
+    total,
+    page,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+  });
+}
+
+export async function POST(req: NextRequest) {
+  const session = await getAdminSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const body = await req.json().catch(() => null);
+  const parsed = laptopInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Dữ liệu bài viết laptop không hợp lệ", issues: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const data = sanitizeStringsDeep(parsed.data);
+  const slugRes = await resolveUniqueSlug({
+    model: "laptop",
+    rawSlug: data.slug,
+    fallbackText: data.title,
+  });
+  if ("error" in slugRes) {
+    return NextResponse.json({ error: slugRes.error }, { status: slugRes.status });
+  }
+  const finalSlug = slugRes.slug;
+
+  try {
+    const laptop = await prisma.laptopPost.create({
+      data: {
+        title: data.title,
+        slug: finalSlug,
+        brand: data.brand,
+        modelCode: data.modelCode,
+        categoryId: data.categoryId,
+        price: data.price,
+        originalPrice:
+          data.originalPrice && data.originalPrice > 0
+            ? data.originalPrice
+            : null,
+        status: data.status,
+        featured: data.featured,
+        condition: data.condition,
+        warranty: data.warranty,
+        badgeText: data.badgeText,
+        cpu: data.cpu,
+        ram: data.ram,
+        ssd: data.ssd,
+        gpu: data.gpu,
+        screen: data.screen,
+        battery: data.battery,
+        weight: data.weight,
+        ports: data.ports,
+        os: data.os,
+        shortSummary: data.shortSummary,
+        content: data.content,
+        faqs: JSON.stringify(data.faqs ?? []),
+        gifts: data.gifts,
+        upgradeOptions: JSON.stringify(data.upgradeOptions ?? []),
+        coverImageUrl: data.coverImageUrl || null,
+        galleryImages: JSON.stringify(data.galleryImages ?? []),
+        placeholderColor: data.placeholderColor,
+        metaTitle: data.metaTitle || `${data.title} | Laptop Tân Bình`,
+        metaDescription:
+          data.metaDescription || truncateSafe(data.shortSummary, 155),
+      },
+      include: { category: true },
+    });
+
+    invalidateStoreShellCache();
+    return NextResponse.json({ laptop }, { status: 201 });
+  } catch (err) {
+    console.error("POST /api/laptops error:", err);
+    return NextResponse.json(
+      { error: "Không thể lưu bài viết laptop vào cơ sở dữ liệu." },
+      { status: 500 }
+    );
+  }
+}

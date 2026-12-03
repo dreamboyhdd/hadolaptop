@@ -1,0 +1,375 @@
+import React from "react";
+import Link from "next/link";
+import { MapPin, Phone, Trophy, Eye, ShieldCheck, RefreshCw, CheckCircle2, SlidersHorizontal } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { getStoreShellData, LAPTOP_SUMMARY_SELECT } from "@/lib/store-data";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
+import { HeroShowcase } from "@/components/HeroShowcase";
+import { FlashSaleBanner } from "@/components/FlashSaleBanner";
+import { CategoryShelf } from "@/components/CategoryShelf";
+import { SmartMedia } from "@/components/SmartMedia";
+import {
+  CyberReveal,
+  CyberStaggerGrid,
+  CyberStaggerItem,
+  NeonPulseBeacon,
+} from "@/components/CyberMotion";
+import { buildGoogleMapEmbedUrl, formatVnd } from "@/lib/format";
+
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const [{ setting, slotMap, categories, recentLaptops }, allLaptops] = await Promise.all([
+    getStoreShellData(),
+    prisma.laptopPost.findMany({
+      where: { status: { not: "HIDDEN" } },
+      select: LAPTOP_SUMMARY_SELECT,
+      orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+    }),
+  ]);
+
+  const logoSlot = slotMap.get("store_logo");
+  const heroSlot = slotMap.get("hero_banner");
+  const promoSlot = slotMap.get("promo_banner");
+
+  const availableCount = allLaptops.filter((l) => l.status === "AVAILABLE").length;
+  const totalViews = allLaptops.reduce((sum, l) => sum + l.views, 0);
+  const totalOrders = allLaptops.reduce((sum, l) => sum + l.ordersCount, 0);
+
+  const pinnedLaptops = allLaptops.filter((l) => l.featured);
+  const featuredLaptops = pinnedLaptops.length > 0 ? pinnedLaptops : allLaptops;
+
+  const newestAvailable = allLaptops
+    .filter((l) => l.status === "AVAILABLE")
+    .slice(0, 5);
+  const topViews = [...allLaptops].sort((a, b) => b.views - a.views).slice(0, 5);
+
+  const nowDate = new Date();
+  const flashSaleItems = allLaptops
+    .filter(
+      (l) =>
+        l.status === "AVAILABLE" &&
+        l.flashSalePrice != null &&
+        l.flashSalePrice > 0 &&
+        l.flashSaleEndsAt != null &&
+        l.flashSaleEndsAt > nowDate
+    )
+    .map((l) => ({
+      id: l.id,
+      title: l.title,
+      slug: l.slug,
+      price: l.price,
+      flashSalePrice: l.flashSalePrice as number,
+      flashSaleEndsAt: (l.flashSaleEndsAt as Date).toISOString(),
+      cpu: l.cpu,
+      ram: l.ram,
+      ssd: l.ssd,
+      coverImageUrl: l.coverImageUrl,
+      placeholderColor: l.placeholderColor,
+    }));
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const localBusinessJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ComputerStore",
+    name: setting.storeName,
+    description: setting.tagline,
+    url: siteUrl,
+    telephone: setting.phone,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: "30/7 Nguyễn Hiến Lê, Phường 13",
+      addressLocality: "Quận Tân Bình",
+      addressRegion: "TP. Hồ Chí Minh",
+      addressCountry: "VN",
+    },
+    hasMap: setting.googleMapUrl,
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd) }}
+      />
+
+      <SiteHeader
+        setting={setting}
+        logoUrl={logoSlot?.imageUrl || null}
+        logoColor={logoSlot?.placeholderColor || "#142747"}
+        categories={categories}
+        recentLaptops={recentLaptops}
+      />
+
+      <main className="flex-1">
+        {/* Hero HUD Section */}
+        <HeroShowcase
+          setting={setting}
+          heroImageUrl={heroSlot?.imageUrl || null}
+          heroPlaceholderColor={heroSlot?.placeholderColor || "#172554"}
+          categories={categories}
+          featuredLaptops={featuredLaptops}
+          stats={{
+            totalLaptops: allLaptops.length,
+            availableCount,
+            totalViews,
+            totalOrders,
+          }}
+        />
+
+        {/* Trust Bar + Quick Budget & Specs Strip */}
+        <section className="mx-auto max-w-7xl px-3 sm:px-6 mt-5 space-y-4">
+          <CyberStaggerGrid className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {[
+              { icon: CheckCircle2, title: "Máy nguyên zin 100%", sub: "Kiểm tra kỹ 15 bước", color: "text-[var(--teal)]" },
+              { icon: RefreshCw, title: "Bao test 7 ngày", sub: "Lỗi đổi máy hoặc hoàn tiền", color: "text-cyan-400" },
+              { icon: ShieldCheck, title: "Bảo hành 12 tháng", sub: "Hỗ trợ phần mềm trọn đời", color: "text-[var(--amber)]" },
+              { icon: MapPin, title: "Xem máy trực tiếp", sub: "30/7 Nguyễn Hiến Lê, Tân Bình", color: "text-purple-400" },
+            ].map((trust) => {
+              const Icon = trust.icon;
+              return (
+                <CyberStaggerItem key={trust.title}>
+                  <div className="group flex h-full items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 hover:border-cyan-400/70 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_var(--neon-shadow)] transition-all duration-200">
+                    <Icon className={`h-5 w-5 shrink-0 ${trust.color} group-hover:scale-110 transition-transform`} />
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-[13px] font-bold text-[var(--text)] truncate">
+                        {trust.title}
+                      </div>
+                      <div className="text-[11px] text-[var(--muted)] truncate">
+                        {trust.sub}
+                      </div>
+                    </div>
+                  </div>
+                </CyberStaggerItem>
+              );
+            })}
+          </CyberStaggerGrid>
+
+          <CyberReveal delay={0.05}>
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 px-0.5">
+              <span className="inline-flex shrink-0 items-center gap-1.5 font-hud text-xs font-bold text-[var(--amber)]">
+                <SlidersHorizontal className="h-3.5 w-3.5" /> Chọn nhanh:
+              </span>
+              {[
+                { label: "Dưới 10 triệu", href: "/laptop?maxPrice=10000000" },
+                { label: "10 – 15 triệu", href: "/laptop?minPrice=10000000&maxPrice=15000000" },
+                { label: "15 – 20 triệu", href: "/laptop?minPrice=15000000&maxPrice=20000000" },
+                { label: "Trên 20 triệu", href: "/laptop?minPrice=20000000" },
+                { label: "RAM 16GB+", href: "/laptop?ram=16GB" },
+                { label: "Card rời RTX", href: "/laptop?gpu=RTX" },
+                { label: "Chỉ xem còn hàng", href: "/laptop?inStock=1" },
+              ].map((chip) => (
+                <Link
+                  key={chip.label}
+                  href={chip.href}
+                  className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 font-hud text-xs font-medium text-[var(--text)] hover:border-[var(--cyan)] hover:bg-[var(--cyan-soft)] hover:text-[var(--cyan)] transition-colors duration-200"
+                >
+                  {chip.label}
+                </Link>
+              ))}
+            </div>
+          </CyberReveal>
+        </section>
+
+        {/* Flash Sale Countdown Banner */}
+        <FlashSaleBanner items={flashSaleItems} />
+
+        {/* Dedicated Category HUD Shelves (vhcatteam.com style) */}
+        {categories.map((cat) => {
+          const catLaptops = allLaptops.filter((l) => l.category.slug === cat.slug);
+          return (
+            <CategoryShelf
+              key={cat.id}
+              title={cat.name}
+              badgeLabel="MÁY"
+              count={catLaptops.length}
+              categorySlug={cat.slug}
+              laptops={catLaptops}
+            />
+          );
+        })}
+
+        {/* Bảng Xếp Hạng / Khám Phá Nhanh */}
+        <CyberReveal className="mx-auto max-w-7xl px-3 sm:px-6 mt-10">
+          <section>
+            <div className="hud-frame hud-chamfer p-4 sm:p-6 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                <div className="flex items-center gap-2">
+                  <Trophy className="h-5 w-5 text-[var(--amber)]" />
+                  <h2 className="font-hud text-base sm:text-lg font-bold text-[var(--text)]">
+                    KHÁM PHÁ NHANH — TOP LAPTOP ĐƯỢC QUAN TÂM
+                  </h2>
+                </div>
+                <Link
+                  href="/laptop"
+                  className="font-hud text-xs font-bold text-cyan-300 hover:underline"
+                >
+                  Xem toàn bộ kho máy →
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                {/* Máy mới lên kệ & Sẵn kho */}
+                <div className="space-y-3">
+                  <h3 className="font-hud text-xs font-bold uppercase tracking-wider text-[var(--amber)]">
+                    ✦ MÁY MỚI LÊN KỆ & SẴN KHO
+                  </h3>
+                  <CyberStaggerGrid className="space-y-2.5" stagger={0.05}>
+                    {newestAvailable.map((item, idx) => (
+                      <CyberStaggerItem key={item.id}>
+                        <Link
+                          href={`/laptop/${item.slug}`}
+                          className="group flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/80 p-2.5 hover:border-[var(--amber)] hover:translate-x-1 hover:shadow-[0_4px_16px_rgba(242,177,52,0.16)] transition-all duration-200"
+                        >
+                          <span
+                            className={`hud-chamfer-sm flex h-8 w-8 shrink-0 items-center justify-center font-hud text-xs font-extrabold ${
+                              idx === 0
+                                ? "bg-[var(--amber)] text-black shadow-[0_0_12px_rgba(242,177,52,0.5)]"
+                                : idx === 1
+                                ? "bg-slate-300 text-black"
+                                : idx === 2
+                                ? "bg-amber-700 text-white"
+                                : "bg-[var(--surface)] text-[var(--muted)] border border-[var(--border)]"
+                            }`}
+                          >
+                            #{idx + 1}
+                          </span>
+                          <SmartMedia
+                            src={item.coverImageUrl}
+                            alt={item.title}
+                            placeholderColor={item.placeholderColor}
+                            compact
+                            className="h-12 w-20 shrink-0 rounded"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="font-hud text-xs font-bold text-[var(--text)] line-clamp-1 group-hover:text-[var(--amber)] transition-colors">
+                              {item.title}
+                            </div>
+                            <div className="mt-1 flex items-center gap-3 text-[11px] text-[var(--muted)]">
+                              <span className="font-hud font-bold text-[var(--amber)]">
+                                {formatVnd(item.price)}
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[var(--teal)]">
+                                <CheckCircle2 className="h-3 w-3" />
+                                Sẵn kho
+                              </span>
+                            </div>
+                          </div>
+                        </Link>
+                      </CyberStaggerItem>
+                    ))}
+                  </CyberStaggerGrid>
+                </div>
+
+                {/* Top Xem Nhiều */}
+                <div className="space-y-3">
+                  <h3 className="font-hud text-xs font-bold uppercase tracking-wider text-cyan-300">
+                    ✦ XEM NHIỀU NHẤT TUẦN
+                  </h3>
+                  <CyberStaggerGrid className="space-y-2.5" stagger={0.05}>
+                    {topViews.map((item, idx) => (
+                      <CyberStaggerItem key={item.id}>
+                        <Link
+                          href={`/laptop/${item.slug}`}
+                          className="group flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/80 p-2.5 hover:border-cyan-400 hover:translate-x-1 hover:shadow-[0_4px_16px_var(--neon-shadow)] transition-all duration-200"
+                        >
+                          <span className="hud-chamfer-sm flex h-8 w-8 shrink-0 items-center justify-center border border-cyan-400/40 bg-[var(--surface)] font-hud text-xs font-bold text-cyan-300">
+                            0{idx + 1}
+                          </span>
+                          <SmartMedia
+                            src={item.coverImageUrl}
+                            alt={item.title}
+                            placeholderColor={item.placeholderColor}
+                            compact
+                            className="h-12 w-20 shrink-0 rounded"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="font-hud text-xs font-bold text-[var(--text)] line-clamp-1 group-hover:text-cyan-300 transition-colors">
+                              {item.title}
+                            </div>
+                            <div className="mt-1 flex items-center gap-3 text-[11px] text-[var(--muted)]">
+                              <span className="font-hud font-bold text-[var(--amber)]">
+                                {formatVnd(item.price)}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Eye className="h-3 w-3 text-cyan-400" />
+                                {item.views} lượt xem
+                              </span>
+                            </div>
+                          </div>
+                        </Link>
+                      </CyberStaggerItem>
+                    ))}
+                  </CyberStaggerGrid>
+                </div>
+              </div>
+            </div>
+          </section>
+        </CyberReveal>
+
+        {/* Promo / Store Visit Banner */}
+        <CyberReveal className="mx-auto max-w-7xl px-3 sm:px-6 mt-10">
+          <section>
+            <div className="hud-frame hud-chamfer overflow-hidden">
+              <div className="grid grid-cols-1 lg:grid-cols-12">
+                <div className="lg:col-span-5 min-h-[200px] hud-scanline">
+                  <SmartMedia
+                    src={promoSlot?.imageUrl || null}
+                    alt={`Cửa hàng ${setting.storeName}`}
+                    placeholderColor={promoSlot?.placeholderColor || "#1e1b4b"}
+                    placeholderLabel="Ảnh Cửa Hàng / Ưu Đãi • Cập nhật trong Admin"
+                    className="h-full w-full min-h-[200px]"
+                  />
+                </div>
+                <div className="lg:col-span-7 hud-hex-bg p-5 sm:p-8 flex flex-col justify-center space-y-4">
+                  <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--teal)]/50 bg-[var(--teal)]/15 px-3 py-1 font-hud text-xs text-[var(--teal)]">
+                    <NeonPulseBeacon />
+                    <ShieldCheck className="h-4 w-4" />
+                    ĐẾN TRẢI NGHIỆM MÁY TRỰC TIẾP TẠI TÂN BÌNH
+                  </div>
+                  <h2 className="font-hud text-xl sm:text-2xl font-bold text-[var(--text)]">
+                    {setting.address}
+                  </h2>
+                  <p className="text-sm text-[var(--muted)] leading-relaxed">
+                    Khách ghé cửa hàng được test máy thoải mái, kiểm tra cấu hình thực tế, vệ sinh
+                    máy & cài phần mềm miễn phí. Giờ mở cửa: <strong className="text-[var(--text)]">{setting.workingHours}</strong>.
+                  </p>
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    <a
+                      href={`tel:${setting.phone}`}
+                      className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-5 py-2.5 font-hud text-xs uppercase"
+                    >
+                      <Phone className="h-4 w-4" />
+                      Gọi {setting.phone}
+                    </a>
+                    <a
+                      href={setting.googleMapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hud-btn-purple hud-chamfer-sm inline-flex items-center gap-2 px-5 py-2.5 font-hud text-xs uppercase"
+                    >
+                      <MapPin className="h-4 w-4" />
+                      Mở Google Map
+                    </a>
+                  </div>
+                </div>
+              </div>
+              <div className="border-t border-[var(--border)] bg-[var(--surface-2)]">
+                <iframe
+                  title={`Bản đồ cửa hàng ${setting.storeName}`}
+                  src={buildGoogleMapEmbedUrl(setting.googleMapUrl, setting.address)}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  className="h-80 sm:h-96 lg:h-[420px] w-full border-0"
+                />
+              </div>
+            </div>
+          </section>
+        </CyberReveal>
+      </main>
+
+      <SiteFooter setting={setting} categories={categories} recentLaptops={recentLaptops} />
+    </div>
+  );
+}

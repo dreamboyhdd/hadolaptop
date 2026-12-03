@@ -1,0 +1,180 @@
+import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import crypto from "crypto";
+import fs from "fs/promises";
+import path from "path";
+
+export type CdnProviderType = "local" | "r2" | "cloudinary";
+
+export interface UploadResult {
+  url: string;
+  key: string;
+  provider: CdnProviderType;
+}
+
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "image/gif",
+]);
+
+const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8MB
+
+function getExtension(filename: string, mimeType: string): string {
+  const extFromName = path.extname(filename).toLowerCase().replace(/[^a-z0-9.]/g, "");
+  if (extFromName && extFromName.length <= 6) return extFromName;
+  switch (mimeType) {
+    case "image/png":
+      return ".png";
+    case "image/webp":
+      return ".webp";
+    case "image/avif":
+      return ".avif";
+    case "image/gif":
+      return ".gif";
+    default:
+      return ".jpg";
+  }
+}
+
+export function resolveCdnProvider(preferred?: string | null): CdnProviderType {
+  const raw = (preferred || process.env.CDN_PROVIDER || "local").toLowerCase();
+  if (raw === "r2" && process.env.R2_ACCESS_KEY_ID && process.env.R2_BUCKET_NAME) {
+    return "r2";
+  }
+  if (raw === "cloudinary" && process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY) {
+    return "cloudinary";
+  }
+  return "local";
+}
+
+export async function uploadImageToCdn(
+  file: File,
+  preferredProvider?: string | null
+): Promise<UploadResult> {
+  if (!ALLOWED_MIME_TYPES.has(file.type)) {
+    throw new Error("Định dạng ảnh không hợp lệ. Chỉ hỗ trợ JPG, PNG, WebP, AVIF, GIF.");
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    throw new Error("Dung lượng ảnh vượt quá giới hạn 8MB.");
+  }
+
+  const provider = resolveCdnProvider(preferredProvider);
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const now = new Date();
+  const folder = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const uniqueName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}${getExtension(
+    file.name,
+    file.type
+  )}`;
+  const objectKey = `laptops/${folder}/${uniqueName}`;
+
+  if (provider === "r2") {
+    const accountId = process.env.R2_ACCOUNT_ID!;
+    const bucket = process.env.R2_BUCKET_NAME!;
+    const publicBase = (process.env.R2_PUBLIC_URL || "").replace(/\/+$/, "");
+    if (!accountId || !publicBase) {
+      throw new Error("Thiếu cấu hình R2_ACCOUNT_ID hoặc R2_PUBLIC_URL.");
+    }
+
+    const client = new S3Client({
+      region: "auto",
+      endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: process.env.R2_ACCESS_KEY_ID!,
+        secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
+      },
+    });
+
+    await client.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: objectKey,
+        Body: buffer,
+        ContentType: file.type,
+        CacheControl: "public, max-age=31536000, immutable",
+      })
+    );
+
+    return {
+      url: `${publicBase}/${objectKey}`,
+      key: objectKey,
+      provider: "r2",
+    };
+  }
+
+  if (provider === "cloudinary") {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME!;
+    const apiKey = process.env.CLOUDINARY_API_KEY!;
+    const apiSecret = process.env.CLOUDINARY_API_SECRET!;
+    const uploadFolder = process.env.CLOUDINARY_UPLOAD_FOLDER || "laptop-store";
+    const timestamp = Math.floor(Date.now() / 1000);
+    const paramsToSign = `folder=${uploadFolder}&timestamp=${timestamp}${apiSecret}`;
+    const signature = crypto.createHash("sha1").update(paramsToSign).digest("hex");
+
+    const formData = new FormData();
+    formData.append("file", new Blob([buffer], { type: file.type }), file.name);
+    formData.append("api_key", apiKey);
+    formData.append("timestamp", String(timestamp));
+    formData.append("folder", uploadFolder);
+    formData.append("signature", signature);
+
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+      method: "POST",
+      body: formData,
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Cloudinary upload failed: ${errText}`);
+    }
+    const data = (await res.json()) as { secure_url: string; public_id: string };
+    // Chèn f_auto,q_auto để CDN Cloudinary tự nén ảnh tối ưu cho mobile
+    const optimizedUrl = data.secure_url.replace("/upload/", "/upload/f_auto,q_auto/");
+    return {
+      url: optimizedUrl,
+      key: data.public_id,
+      provider: "cloudinary",
+    };
+  }
+
+  // Local fallback storage (phục vụ ngay lập tức khi dev/self-host)
+  const uploadDir = path.join(process.cwd(), "public", "uploads", folder);
+  await fs.mkdir(uploadDir, { recursive: true });
+  const diskPath = path.join(uploadDir, uniqueName);
+  await fs.writeFile(diskPath, buffer);
+
+  return {
+    url: `/uploads/${folder}/${uniqueName}`,
+    key: `${folder}/${uniqueName}`,
+    provider: "local",
+  };
+}
+
+export async function deleteImageFromCdn(key: string, provider: string): Promise<void> {
+  if (provider === "local") {
+    const safeRel = path.normalize(key).replace(/^(\.\.[/\\])+/, "");
+    const target = path.join(process.cwd(), "public", "uploads", safeRel);
+    await fs.unlink(target).catch(() => undefined);
+    return;
+  }
+
+  if (provider === "r2" && process.env.R2_ACCOUNT_ID && process.env.R2_BUCKET_NAME) {
+    const client = new S3Client({
+      region: "auto",
+      endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: process.env.R2_ACCESS_KEY_ID || "",
+        secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
+      },
+    });
+    await client
+      .send(
+        new DeleteObjectCommand({
+          Bucket: process.env.R2_BUCKET_NAME,
+          Key: key,
+        })
+      )
+      .catch(() => undefined);
+  }
+}
