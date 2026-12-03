@@ -5,6 +5,7 @@ build
 .env
 *.db
 *.db-journal
+*.tsbuildinfo
 public/uploads/*
 !public/uploads/.gitkeep
 .DS_Store
