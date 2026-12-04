@@ -5,6 +5,7 @@ build
 .env
 *.db
 *.db-journal
+prisma/backups/
 *.tsbuildinfo
 public/uploads/*
 !public/uploads/.gitkeep
