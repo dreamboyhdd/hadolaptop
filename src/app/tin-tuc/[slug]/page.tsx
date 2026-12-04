@@ -1,4 +1,4 @@
-import React from "react";
+import React, { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,13 +6,23 @@ import { ArrowLeft, Calendar, Eye, Tag } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getStoreShellData } from "@/lib/store-data";
 import { formatDateTimeVi, parseJsonSafe } from "@/lib/format";
+import {
+  buildBlogPostingJsonLd,
+  buildBreadcrumbJsonLd,
+  toAbsoluteUrl,
+} from "@/lib/seo";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SmartMedia } from "@/components/SmartMedia";
 import { LaptopCard } from "@/components/LaptopCard";
 import { BlogArticleContent } from "@/components/BlogArticleContent";
+import { JsonLd } from "@/components/JsonLd";
 
 export const dynamic = "force-dynamic";
+
+const getBlogPostBySlug = cache(async (slug: string) => {
+  return prisma.blogPost.findUnique({ where: { slug } });
+});
 
 export async function generateMetadata({
   params,
@@ -20,15 +30,27 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const post = await prisma.blogPost.findUnique({ where: { slug } });
+  const post = await getBlogPostBySlug(slug);
   if (!post || !post.published) return { title: "Không tìm thấy bài viết" };
+  const title = post.metaTitle || post.title;
+  const description = post.metaDescription || post.excerpt;
+  const canonicalPath = `/tin-tuc/${post.slug}`;
+  const ogImage = toAbsoluteUrl(post.coverImageUrl);
+
   return {
-    title: post.metaTitle || post.title,
-    description: post.metaDescription || post.excerpt,
+    title,
+    description,
+    alternates: {
+      canonical: canonicalPath,
+    },
     openGraph: {
-      title: post.metaTitle || post.title,
-      description: post.metaDescription || post.excerpt,
-      images: post.coverImageUrl ? [post.coverImageUrl] : undefined,
+      title,
+      description,
+      type: "article",
+      url: toAbsoluteUrl(canonicalPath),
+      publishedTime: post.createdAt.toISOString(),
+      modifiedTime: post.updatedAt.toISOString(),
+      images: ogImage ? [ogImage] : undefined,
     },
   };
 }
@@ -41,7 +63,7 @@ export default async function BlogDetailPage({
   const { slug } = await params;
   const [shell, post] = await Promise.all([
     getStoreShellData(),
-    prisma.blogPost.findUnique({ where: { slug } }),
+    getBlogPostBySlug(slug),
   ]);
 
   if (!post || !post.published) notFound();
@@ -65,8 +87,28 @@ export default async function BlogDetailPage({
     .map((t) => t.trim())
     .filter(Boolean);
 
+  const blogJsonLd = buildBlogPostingJsonLd({
+    title: post.title,
+    slug: post.slug,
+    description: post.metaDescription || post.excerpt || post.title,
+    coverImageUrl: post.coverImageUrl,
+    tags,
+    createdAt: post.createdAt,
+    updatedAt: post.updatedAt,
+    storeName: shell.setting.storeName,
+    logoUrl: logoSlot?.imageUrl,
+  });
+
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Trang chủ", path: "/" },
+    { name: "Tin tức & Cẩm nang", path: "/tin-tuc" },
+    { name: post.title, path: `/tin-tuc/${post.slug}` },
+  ]);
+
   return (
     <div className="min-h-screen flex flex-col hud-hex-bg">
+      <JsonLd data={blogJsonLd} />
+      <JsonLd data={breadcrumbJsonLd} />
       <SiteHeader
         setting={shell.setting}
         logoUrl={logoSlot?.imageUrl || null}

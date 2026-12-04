@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { MapPin, Phone, Trophy, Eye, ShieldCheck, RefreshCw, CheckCircle2, SlidersHorizontal } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,7 @@ import { HeroShowcase } from "@/components/HeroShowcase";
 import { FlashSaleBanner } from "@/components/FlashSaleBanner";
 import { CategoryShelf } from "@/components/CategoryShelf";
 import { SmartMedia } from "@/components/SmartMedia";
+import { JsonLd } from "@/components/JsonLd";
 import {
   CyberReveal,
   CyberStaggerGrid,
@@ -16,8 +18,15 @@ import {
   NeonPulseBeacon,
 } from "@/components/CyberMotion";
 import { buildGoogleMapEmbedUrl, formatVnd } from "@/lib/format";
+import { buildComputerStoreJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export default async function HomePage() {
   const [{ setting, slotMap, categories, recentLaptops }, allLaptops] = await Promise.all([
@@ -69,30 +78,16 @@ export default async function HomePage() {
       placeholderColor: l.placeholderColor,
     }));
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-  const localBusinessJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "ComputerStore",
-    name: setting.storeName,
-    description: setting.tagline,
-    url: siteUrl,
-    telephone: setting.phone,
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: "30/7 Nguyễn Hiến Lê, Phường 13",
-      addressLocality: "Quận Tân Bình",
-      addressRegion: "TP. Hồ Chí Minh",
-      addressCountry: "VN",
-    },
-    hasMap: setting.googleMapUrl,
-  };
+  const storeJsonLd = buildComputerStoreJsonLd(setting, {
+    logoUrl: logoSlot?.imageUrl,
+    heroImageUrl: heroSlot?.imageUrl,
+  });
+  const webSiteJsonLd = buildWebSiteJsonLd(setting);
 
   return (
     <div className="min-h-screen flex flex-col">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd) }}
-      />
+      <JsonLd data={storeJsonLd} />
+      <JsonLd data={webSiteJsonLd} />
 
       <SiteHeader
         setting={setting}

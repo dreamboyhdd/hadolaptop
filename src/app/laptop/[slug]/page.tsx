@@ -15,11 +15,18 @@ import {
   LaptopFaqAccordion,
 } from "@/components/LaptopDetailClient";
 import { LaptopReviewsSection } from "@/components/LaptopReviewsSection";
+import { JsonLd } from "@/components/JsonLd";
 import {
   CyberReveal,
   CyberStaggerGrid,
   CyberStaggerItem,
 } from "@/components/CyberMotion";
+import {
+  buildBreadcrumbJsonLd,
+  buildFaqJsonLd,
+  buildProductJsonLd,
+  toAbsoluteUrl,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -42,15 +49,21 @@ export async function generateMetadata({
   }
   const title = laptop.metaTitle || `${laptop.title} | Laptop Tân Bình`;
   const description = laptop.metaDescription || laptop.shortSummary;
+  const canonicalPath = `/laptop/${laptop.slug}`;
+  const ogImage = toAbsoluteUrl(laptop.coverImageUrl);
 
   return {
     title,
     description,
+    alternates: {
+      canonical: canonicalPath,
+    },
     openGraph: {
       title,
       description,
-      type: "article",
-      images: laptop.coverImageUrl ? [laptop.coverImageUrl] : undefined,
+      type: "website",
+      url: toAbsoluteUrl(canonicalPath),
+      images: ogImage ? [ogImage] : undefined,
     },
   };
 }
@@ -102,30 +115,41 @@ export default async function LaptopDetailPage({
           { id: "ssd-1tb", label: "Nâng cấp SSD NVMe 1TB", price: 950000 },
           { id: "mouse-pro", label: "Kèm Chuột không dây + Túi chống sốc cao cấp", price: 250000 },
         ];
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const productJsonLd = buildProductJsonLd({
+    id: laptop.id,
+    title: laptop.title,
+    slug: laptop.slug,
+    brand: laptop.brand,
+    modelCode: laptop.modelCode,
+    categoryName: laptop.category.name,
+    price: laptop.price,
+    flashSalePrice: laptop.flashSalePrice,
+    flashSaleEndsAt: laptop.flashSaleEndsAt,
+    status: laptop.status,
+    condition: laptop.condition,
+    warranty: laptop.warranty,
+    shortSummary: laptop.shortSummary,
+    cpu: laptop.cpu,
+    ram: laptop.ram,
+    ssd: laptop.ssd,
+    gpu: laptop.gpu,
+    screen: laptop.screen,
+    coverImageUrl: laptop.coverImageUrl,
+    galleryImages,
+    storeName: setting.storeName,
+    reviews,
+  });
 
-  const productJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: laptop.title,
-    description: laptop.shortSummary,
-    brand: { "@type": "Brand", name: laptop.brand },
-    image: laptop.coverImageUrl ? [laptop.coverImageUrl] : undefined,
-    offers: {
-      "@type": "Offer",
-      url: `${siteUrl}/laptop/${laptop.slug}`,
-      priceCurrency: "VND",
-      price: laptop.price,
-      availability:
-        laptop.status === "SOLD"
-          ? "https://schema.org/OutOfStock"
-          : "https://schema.org/InStock",
-      seller: {
-        "@type": "Organization",
-        name: setting.storeName,
-      },
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Trang chủ", path: "/" },
+    {
+      name: laptop.category.name,
+      path: `/laptop?category=${laptop.category.slug}`,
     },
-  };
+    { name: laptop.title, path: `/laptop/${laptop.slug}` },
+  ]);
+
+  const faqJsonLd = buildFaqJsonLd(faqs);
 
   const clientLaptop = {
     id: laptop.id,
@@ -181,10 +205,9 @@ export default async function LaptopDetailPage({
 
   return (
     <div className="min-h-screen flex flex-col">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
-      />
+      <JsonLd data={productJsonLd} />
+      <JsonLd data={breadcrumbJsonLd} />
+      <JsonLd data={faqJsonLd} />
 
       <SiteHeader
         setting={setting}

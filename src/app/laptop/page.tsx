@@ -14,19 +14,56 @@ import { buildLaptopQueryArgs } from "@/lib/laptop-filter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LaptopCard } from "@/components/LaptopCard";
+import { JsonLd } from "@/components/JsonLd";
 import {
   CyberReveal,
   CyberStaggerGrid,
   CyberStaggerItem,
 } from "@/components/CyberMotion";
+import { buildBreadcrumbJsonLd, buildCatalogItemListJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Kho Laptop Đang Bán",
-  description:
-    "Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.",
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<CatalogParams>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const activeCat = params.category?.trim() || "";
+  if (activeCat) {
+    const category = await prisma.category.findUnique({
+      where: { slug: activeCat },
+      select: { name: true, description: true, slug: true },
+    });
+    if (category) {
+      const title = `${category.name} Tuyển Chọn Giá Tốt`;
+      const description =
+        category.description ||
+        `Danh sách ${category.name} kiểm tra kỹ 15 bước, bảo hành đến 12 tháng tại Laptop Tân Bình.`;
+      return {
+        title,
+        description,
+        alternates: {
+          canonical: `/laptop?category=${category.slug}`,
+        },
+        openGraph: {
+          title,
+          description,
+        },
+      };
+    }
+  }
+
+  return {
+    title: "Kho Laptop Đang Bán",
+    description:
+      "Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.",
+    alternates: {
+      canonical: "/laptop",
+    },
+  };
+}
 
 interface CatalogParams {
   category?: string;
@@ -181,8 +218,35 @@ export default async function CatalogPage({
   const startIdx = totalCount === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
   const endIdx = Math.min(currentPage * PAGE_SIZE, totalCount);
 
+  const activeCategoryObj = categories.find((c) => c.slug === activeCat);
+  const catalogPath = activeCategoryObj
+    ? `/laptop?category=${activeCategoryObj.slug}`
+    : "/laptop";
+  const catalogTitle = activeCategoryObj
+    ? `${activeCategoryObj.name} - Laptop Tân Bình`
+    : "Kho Laptop Đang Bán";
+  const catalogDescription = activeCategoryObj
+    ? `Danh sách ${activeCategoryObj.name} kiểm tra kỹ 15 bước, bảo hành đến 12 tháng tại Laptop Tân Bình.`
+    : "Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.";
+
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Trang chủ", path: "/" },
+    { name: "Kho Laptop", path: "/laptop" },
+    ...(activeCategoryObj
+      ? [{ name: activeCategoryObj.name, path: `/laptop?category=${activeCategoryObj.slug}` }]
+      : []),
+  ]);
+  const catalogJsonLd = buildCatalogItemListJsonLd({
+    pageTitle: catalogTitle,
+    pageDescription: catalogDescription,
+    pagePath: catalogPath,
+    items: laptops,
+  });
+
   return (
     <div className="min-h-screen flex flex-col">
+      <JsonLd data={breadcrumbJsonLd} />
+      <JsonLd data={catalogJsonLd} />
       <SiteHeader
         setting={setting}
         logoUrl={logoSlot?.imageUrl || null}

@@ -8,6 +8,8 @@ import { formatDateTimeVi } from "@/lib/format";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SmartMedia } from "@/components/SmartMedia";
+import { JsonLd } from "@/components/JsonLd";
+import { buildBreadcrumbJsonLd, getSiteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,9 @@ export const metadata: Metadata = {
   title: "Tin tức & Cẩm nang chọn Laptop",
   description:
     "Kinh nghiệm chọn mua laptop, đánh giá chi tiết, hướng dẫn tối ưu pin và hiệu năng từ đội ngũ kỹ thuật Laptop Tân Bình.",
+  alternates: {
+    canonical: "/tin-tuc",
+  },
 };
 
 export default async function BlogListPage() {
@@ -27,9 +32,34 @@ export default async function BlogListPage() {
     }),
   ]);
   const logoSlot = shell.slotMap.get("store_logo");
+  const siteUrl = getSiteUrl();
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Trang chủ", path: "/" },
+    { name: "Tin tức & Cẩm nang", path: "/tin-tuc" },
+  ]);
+  const blogCollectionJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Tin tức & Cẩm nang chọn Laptop",
+    description:
+      "Kinh nghiệm chọn mua laptop, đánh giá chi tiết, hướng dẫn tối ưu pin và hiệu năng.",
+    url: `${siteUrl}/tin-tuc`,
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: posts.length,
+      itemListElement: posts.map((post, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        url: `${siteUrl}/tin-tuc/${post.slug}`,
+        name: post.title,
+      })),
+    },
+  };
 
   return (
     <div className="min-h-screen flex flex-col hud-hex-bg">
+      <JsonLd data={breadcrumbJsonLd} />
+      <JsonLd data={blogCollectionJsonLd} />
       <SiteHeader
         setting={shell.setting}
         logoUrl={logoSlot?.imageUrl || null}
