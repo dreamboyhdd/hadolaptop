@@ -185,7 +185,8 @@ h3 {
     rgba(37, 244, 238, 0.72) 100%
   );
   background-size: 220% 220%;
-  animation: cyber-border-shimmer 9s ease infinite;
+  opacity: 0.44;
+  animation: cyber-border-shimmer 11s ease infinite;
   clip-path: polygon(
     50% 0,
     100% 0,
@@ -214,7 +215,19 @@ h3 {
     rgba(2, 132, 199, 0.55) 100%
   );
   background-size: 220% 220%;
-  animation: cyber-border-shimmer 11s ease infinite;
+  opacity: 0.52;
+  animation: cyber-border-shimmer 12s ease infinite;
+}
+
+.hud-focal.hud-chamfer::after {
+  opacity: 0.94;
+}
+
+@media (max-width: 767px) {
+  .hud-chamfer::after,
+  .hud-card::after {
+    animation: none;
+  }
 }
 
 .hud-chamfer-sm {
@@ -456,12 +469,12 @@ h3 {
     rgba(37, 244, 238, 0.72) 100%
   );
   background-size: 220% 220%;
-  animation: cyber-border-shimmer 9s ease infinite;
+  animation: cyber-border-shimmer 11s ease infinite;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
-  opacity: 0.78;
+  opacity: 0.48;
   transition: opacity 0.24s ease;
 }
 
@@ -474,7 +487,7 @@ h3 {
   );
   background-size: 220% 220%;
   animation: cyber-border-shimmer 11s ease infinite;
-  opacity: 0.82;
+  opacity: 0.55;
 }
 
 .hud-card:hover::after {

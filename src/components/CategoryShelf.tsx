@@ -137,16 +137,21 @@ export function CategoryShelf({
               preventClicks
               preventClicksPropagation
               breakpointsBase="container"
-              slidesPerView={1}
+              slidesPerView={1.15}
               slidesPerGroup={1}
               spaceBetween={12}
               breakpoints={{
-                500: {
+                480: {
+                  slidesPerView: 1.45,
+                  slidesPerGroup: 1,
+                  spaceBetween: 12,
+                },
+                560: {
                   slidesPerView: 2,
                   slidesPerGroup: 2,
                   spaceBetween: 14,
                 },
-                800: {
+                820: {
                   slidesPerView: 3,
                   slidesPerGroup: 3,
                   spaceBetween: 16,

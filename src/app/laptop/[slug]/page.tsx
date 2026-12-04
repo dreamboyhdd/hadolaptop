@@ -217,7 +217,7 @@ export default async function LaptopDetailPage({
         recentLaptops={recentLaptops}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 pt-4 sm:pt-6 space-y-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-8 space-y-6">
         {/* Compact Product Header (Breadcrumb + Title + Subtle Meta) */}
         <header className="border-b border-[var(--border)] pb-4 space-y-2">
           <nav

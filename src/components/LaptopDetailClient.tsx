@@ -751,26 +751,53 @@ export function LaptopActionBox({
         {/* Bottom: CTAs & Store Assurance */}
         <div className="space-y-3">
           <div className="space-y-2">
-            <button
-              type="button"
-              disabled={isSold}
-              onClick={() =>
-                buyNow({
-                  laptopId: laptop.id,
-                  title: laptop.title,
-                  slug: laptop.slug,
-                  price: effectiveBasePrice,
-                  placeholderColor: laptop.placeholderColor,
-                  coverImageUrl: laptop.coverImageUrl,
-                  selectedUpgrades: chosenUpgrades,
-                  unitExtraPrice: extraUpgradeCost,
-                })
-              }
-              className="hud-btn-gold hud-chamfer-sm flex w-full items-center justify-center gap-2 py-3 text-sm uppercase tracking-wider disabled:opacity-50"
-            >
-              <Sparkles className="h-4 w-4" />
-              {isSold ? "Máy Đã Bán (Đặt Máy Tương Tự)" : "Đặt Mua Ngay (30 Giây)"}
-            </button>
+            {isSold ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <Link
+                  href={`/laptop?category=${encodeURIComponent(laptop.category.slug)}&inStock=1`}
+                  className="hud-btn-gold hud-chamfer-sm flex items-center justify-center gap-2 py-3 px-4 text-xs uppercase tracking-wider"
+                >
+                  <Sparkles className="h-4 w-4 shrink-0" />
+                  Xem Máy Tương Tự Còn Hàng
+                </Link>
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent("tb-open-chat", {
+                        detail: {
+                          draft: `Mình thấy mẫu ${laptop.title} đã bán, shop tư vấn giúp mình mẫu cấu hình tương tự còn hàng nhé.`,
+                        },
+                      })
+                    )
+                  }
+                  className="flex items-center justify-center gap-2 rounded-lg border border-cyan-400/50 bg-cyan-500/15 py-3 px-4 font-hud text-xs font-bold uppercase tracking-wider text-cyan-300 hover:bg-cyan-500/25 transition-colors"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" />
+                  Nhờ Shop Tìm Máy Này
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  buyNow({
+                    laptopId: laptop.id,
+                    title: laptop.title,
+                    slug: laptop.slug,
+                    price: effectiveBasePrice,
+                    placeholderColor: laptop.placeholderColor,
+                    coverImageUrl: laptop.coverImageUrl,
+                    selectedUpgrades: chosenUpgrades,
+                    unitExtraPrice: extraUpgradeCost,
+                  })
+                }
+                className="hud-btn-gold hud-chamfer-sm flex w-full items-center justify-center gap-2 py-3 text-sm uppercase tracking-wider"
+              >
+                <Sparkles className="h-4 w-4" />
+                Đặt Mua Ngay (30 Giây)
+              </button>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {!isSold && (
@@ -833,9 +860,17 @@ export function LaptopActionBox({
 
           {/* Store Assurance & Pickup */}
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 p-3 space-y-2 text-xs text-[var(--muted)]">
-            <div className="flex items-center gap-1.5">
-              <RefreshCw className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
-              <span>Bao test 7 ngày đổi trả</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <RefreshCw className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                <span>Bao test 7 ngày đổi trả</span>
+              </div>
+              <Link
+                href="/quy-trinh-test"
+                className="font-hud text-[11px] font-bold text-[var(--teal)] hover:underline"
+              >
+                Xem quy trình test 15 bước →
+              </Link>
             </div>
             <div className="flex items-start justify-between gap-2 border-t border-[var(--border)]/70 pt-2">
               <div className="flex items-start gap-1.5 min-w-0">
@@ -867,10 +902,16 @@ export function LaptopActionBox({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="font-hud text-base font-extrabold text-[var(--amber)] leading-tight">
-                {formatVnd(laptop.price)}
+                {formatVnd(finalUnitPrice)}
               </div>
               <div className="text-[11px] text-[var(--muted)] truncate">
-                {isSold ? "Đã bán" : laptop.condition}
+                {isSold
+                  ? "Đã bán • Sẵn máy tương tự"
+                  : chosenUpgrades.length > 0
+                  ? `Gồm ${chosenUpgrades.length} nâng cấp (+${formatVnd(extraUpgradeCost)})`
+                  : isFlashSaleActive
+                  ? "Giá Flash Sale đang áp dụng"
+                  : laptop.condition}
               </div>
             </div>
 
@@ -891,23 +932,33 @@ export function LaptopActionBox({
               >
                 <MessageCircle className="h-4 w-4" />
               </a>
-              <button
-                type="button"
-                disabled={isSold}
-                onClick={() =>
-                  buyNow({
-                    laptopId: laptop.id,
-                    title: laptop.title,
-                    slug: laptop.slug,
-                    price: laptop.price,
-                    placeholderColor: laptop.placeholderColor,
-                    coverImageUrl: laptop.coverImageUrl,
-                  })
-                }
-                className="hud-btn-gold h-11 rounded-lg px-4 font-hud text-xs uppercase tracking-wide disabled:opacity-50"
-              >
-                {isSold ? "Đã Bán" : "Đặt Mua"}
-              </button>
+              {isSold ? (
+                <Link
+                  href={`/laptop?category=${encodeURIComponent(laptop.category.slug)}&inStock=1`}
+                  className="hud-btn-gold flex h-11 items-center justify-center rounded-lg px-3.5 font-hud text-[11px] uppercase tracking-wide"
+                >
+                  Tìm Máy Khác
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    buyNow({
+                      laptopId: laptop.id,
+                      title: laptop.title,
+                      slug: laptop.slug,
+                      price: effectiveBasePrice,
+                      placeholderColor: laptop.placeholderColor,
+                      coverImageUrl: laptop.coverImageUrl,
+                      selectedUpgrades: chosenUpgrades,
+                      unitExtraPrice: extraUpgradeCost,
+                    })
+                  }
+                  className="hud-btn-gold h-11 rounded-lg px-4 font-hud text-xs uppercase tracking-wide"
+                >
+                  Đặt Mua
+                </button>
+              )}
             </div>
           </div>
         </div>

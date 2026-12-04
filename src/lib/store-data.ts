@@ -22,6 +22,7 @@ export const LAPTOP_SUMMARY_SELECT = {
   ssd: true,
   gpu: true,
   screen: true,
+  weight: true,
   coverImageUrl: true,
   placeholderColor: true,
   views: true,

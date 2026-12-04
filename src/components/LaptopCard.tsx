@@ -171,26 +171,19 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
         <span className="pointer-events-none absolute left-2 bottom-2 h-2.5 w-2.5 border-l-2 border-b-2 border-fuchsia-400/0 transition-all duration-300 group-hover:border-fuchsia-400/80" />
         <span className="pointer-events-none absolute right-2 bottom-2 h-2.5 w-2.5 border-r-2 border-b-2 border-[var(--amber)]/0 transition-all duration-300 group-hover:border-[var(--amber)]/90" />
 
-        {/* Minimal Media Badges */}
-        <div className="absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
-          {discountPct > 0 ? (
-            <span className="hud-chamfer-sm bg-[var(--red)] px-2 py-0.5 font-hud text-[10px] font-extrabold text-white shadow-[0_0_12px_rgba(230,83,60,0.5)]">
-              -{discountPct}%
-            </span>
-          ) : (
-            <span />
-          )}
-          {laptop.badgeText && (
-            <span className="hud-chamfer-sm border border-cyan-400/45 bg-black/75 px-2 py-0.5 font-hud text-[10px] font-bold tracking-wide text-[var(--amber)] backdrop-blur-md">
+        {/* Minimal Media Badge */}
+        {laptop.badgeText && (
+          <div className="absolute right-2.5 top-2.5">
+            <span className="hud-chamfer-sm border border-cyan-400/35 bg-black/70 px-2 py-0.5 font-hud text-[10px] font-bold tracking-wide text-[var(--amber)] backdrop-blur-md">
               {laptop.badgeText}
             </span>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Bottom Condition + Hover Quick View Hint */}
         <div className="absolute bottom-2 inset-x-3 flex items-center justify-between gap-2 text-[11px]">
           {laptop.condition ? (
-            <span className="truncate rounded border border-white/15 bg-black/65 px-2 py-0.5 text-slate-100 backdrop-blur-md">
+            <span className="truncate rounded bg-black/60 px-2 py-0.5 text-slate-100 backdrop-blur-md">
               {laptop.condition}
             </span>
           ) : (
@@ -227,14 +220,14 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
             </h3>
           </Link>
 
-          {/* Cyber 2x2 Spec Matrix */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5">
+          {/* Cyber 2x2 Spec Matrix (Borderless pills for cleaner visual hierarchy) */}
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5">
             {specRows.map((spec, idx) => {
               const Icon = spec.icon;
               return (
                 <div
                   key={idx}
-                  className="hud-chamfer-sm flex items-center gap-1.5 border border-[var(--border)]/75 bg-[var(--surface-2)]/65 px-2 py-1 font-hud text-[10.5px] text-[var(--muted)] group-hover:border-cyan-400/35 group-hover:text-[var(--text)] transition-colors min-w-0"
+                  className="hud-chamfer-sm flex items-center gap-1.5 bg-[var(--surface-2)]/75 px-2 py-1 font-hud text-[10.5px] text-[var(--muted)] group-hover:text-[var(--text)] transition-colors min-w-0"
                 >
                   <Icon className="h-3 w-3 shrink-0 text-[var(--cyan)]" />
                   <span className="truncate">{spec.value}</span>
@@ -244,11 +237,11 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
           </div>
 
           {/* Cyberpunk Left-Accented Price Module */}
-          <div className="mt-3.5 border-l-2 border-[var(--amber)] pl-2.5">
+          <div className="mt-3 border-l-2 border-[var(--amber)] pl-2.5">
             <div className="font-hud text-[9px] uppercase tracking-widest text-[var(--muted)]">
               Giá bán
             </div>
-            <div className="flex items-baseline gap-2">
+            <div className="flex flex-wrap items-baseline gap-1.5">
               <div className="font-hud text-xl font-extrabold tracking-tight text-[var(--amber)] drop-shadow-[0_0_10px_rgba(242,177,52,0.28)]">
                 {formatVnd(laptop.price)}
               </div>
@@ -256,6 +249,11 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
                 <div className="font-hud text-[11px] text-[var(--muted)] line-through">
                   {formatVnd(laptop.originalPrice)}
                 </div>
+              )}
+              {discountPct > 0 && (
+                <span className="rounded bg-[var(--red)]/20 px-1.5 py-0.5 font-hud text-[10px] font-bold text-[var(--red)]">
+                  -{discountPct}%
+                </span>
               )}
             </div>
           </div>

@@ -532,6 +532,12 @@ export function SiteHeader({
                 Tra cứu đơn hàng
               </Link>
               <Link
+                href="/quy-trinh-test"
+                className="font-hud font-medium text-[var(--teal)] hover:text-cyan-300 transition-colors"
+              >
+                Test 15 bước
+              </Link>
+              <Link
                 href="/tin-tuc"
                 className="font-hud font-medium text-[var(--muted)] hover:text-cyan-400 transition-colors"
               >
@@ -542,6 +548,51 @@ export function SiteHeader({
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--teal)] animate-pulse" />
               <span>{setting.workingHours}</span>
             </div>
+          </div>
+        </nav>
+
+        {/* Mobile Quick-Service Strip (high-intent links visible without opening drawer) */}
+        <nav
+          aria-label="Dịch vụ nhanh trên điện thoại"
+          className="md:hidden border-t border-[var(--border)]/50 bg-[var(--surface)]/80"
+        >
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-3 py-1.5 text-[11px]">
+            <Link
+              href="/laptop"
+              className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud font-semibold text-[var(--text)]"
+            >
+              Kho máy
+            </Link>
+            <Link
+              href="/thu-cu-doi-moi"
+              className="shrink-0 rounded-full border border-amber-400/45 bg-amber-500/12 px-2.5 py-1 font-hud font-bold text-[var(--amber)]"
+            >
+              Thu cũ đổi mới
+            </Link>
+            <Link
+              href="/dat-lich"
+              className="shrink-0 rounded-full border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-1 font-hud font-semibold text-[var(--cyan)]"
+            >
+              Đặt lịch xem máy
+            </Link>
+            <Link
+              href="/quy-trinh-test"
+              className="shrink-0 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1 font-hud font-semibold text-[var(--teal)]"
+            >
+              Test 15 bước
+            </Link>
+            <Link
+              href="/tra-cuu-don-hang"
+              className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud text-[var(--muted)]"
+            >
+              Tra cứu đơn
+            </Link>
+            <Link
+              href="/tin-tuc"
+              className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud text-[var(--muted)]"
+            >
+              Cẩm nang
+            </Link>
           </div>
         </nav>
 
@@ -605,6 +656,13 @@ export function SiteHeader({
                     className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-center font-hud text-xs text-[var(--text)]"
                   >
                     Blog & Cẩm nang
+                  </Link>
+                  <Link
+                    href="/quy-trinh-test"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="col-span-2 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-3 py-2 text-center font-hud text-xs font-semibold text-[var(--teal)]"
+                  >
+                    Quy trình kiểm định 15 bước
                   </Link>
                 </div>
                 <div className="my-2 border-t border-[var(--border)] pt-2 flex flex-col gap-2">

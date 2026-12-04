@@ -52,7 +52,7 @@ export function FlashSaleBanner({ items }: { items: FlashSaleItemData[] }) {
 
   return (
     <section className="mx-auto max-w-7xl px-3 sm:px-6 mt-8">
-      <div className="hud-frame hud-chamfer relative overflow-hidden border border-red-500/45 bg-gradient-to-br from-red-500/10 via-[var(--surface)] to-[var(--surface-2)] p-4 sm:p-6 shadow-[0_0_30px_rgba(230,83,60,0.12)]">
+      <div className="hud-frame hud-chamfer hud-focal relative overflow-hidden border border-red-500/45 bg-gradient-to-br from-red-500/10 via-[var(--surface)] to-[var(--surface-2)] p-4 sm:p-6 shadow-[0_0_30px_rgba(230,83,60,0.12)]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-red-500/25 pb-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/20 text-red-400 border border-red-500/40">

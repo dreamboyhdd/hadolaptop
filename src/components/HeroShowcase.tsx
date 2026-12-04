@@ -94,7 +94,7 @@ export function HeroShowcase({
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: EASE_CYBER }}
-        className="hud-frame hud-chamfer hud-hex-bg relative overflow-hidden p-5 sm:p-7 lg:p-9 shadow-[0_0_45px_rgba(37,244,238,0.08)]"
+        className="hud-frame hud-chamfer hud-focal hud-hex-bg relative overflow-hidden p-4 sm:p-7 lg:p-9 shadow-[0_0_45px_rgba(37,244,238,0.08)]"
       >
         {/* Ambient Cyberpunk Neon Glows */}
         <div
@@ -302,12 +302,15 @@ export function HeroShowcase({
                       {String(showcaseList.length).padStart(2, "0")}
                     </strong>
                   </span>
-                  <span className="text-[10px] font-hud text-[var(--muted)]">
+                  <span className="text-[10px] font-hud text-[var(--muted)] sm:hidden">
+                    Vuốt chọn máy →
+                  </span>
+                  <span className="hidden sm:inline text-[10px] font-hud text-[var(--muted)]">
                     Bấm để xem nhanh
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2 pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible sm:gap-1.5 sm:pb-0">
                   {showcaseList.map((item, idx) => {
                     const isActive = idx === safeIdx;
                     return (
@@ -316,7 +319,7 @@ export function HeroShowcase({
                         type="button"
                         onClick={() => setActiveIdx(idx)}
                         title={item.title}
-                        className={`group flex items-center gap-2 hud-chamfer-sm border px-2 py-1.5 text-left transition-all duration-200 min-w-0 ${
+                        className={`group w-[172px] shrink-0 snap-start sm:w-auto flex items-center gap-2 hud-chamfer-sm border px-2 py-1.5 text-left transition-all duration-200 min-w-0 ${
                           isActive
                             ? "border-[var(--amber)] bg-[var(--amber)]/12 shadow-[0_0_12px_rgba(242,177,52,0.25)]"
                             : "border-[var(--border)] bg-[var(--surface)]/75 opacity-85 hover:opacity-100 hover:border-cyan-400/70 hover:bg-cyan-500/10"

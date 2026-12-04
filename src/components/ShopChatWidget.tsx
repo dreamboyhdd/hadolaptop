@@ -82,6 +82,23 @@ export function ShopChatWidget() {
     pathname?.startsWith("/tai-khoan/dang-nhap") ||
     pathname?.startsWith("/tai-khoan/dang-ky");
 
+  const isProductDetailRoute = Boolean(
+    pathname && pathname.startsWith("/laptop/") && pathname !== "/laptop"
+  );
+
+  useEffect(() => {
+    const handleOpenChat = (event: Event) => {
+      const customEvent = event as CustomEvent<{ draft?: string }>;
+      setOpen(true);
+      setHasNewReply(false);
+      if (customEvent.detail?.draft) {
+        setDraft(customEvent.detail.draft);
+      }
+    };
+    window.addEventListener("tb-open-chat", handleOpenChat);
+    return () => window.removeEventListener("tb-open-chat", handleOpenChat);
+  }, []);
+
   useEffect(() => {
     const token = getOrCreateVisitorToken();
     setVisitorToken(token);
@@ -459,7 +476,13 @@ export function ShopChatWidget() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-3">
+    <div
+      className={`fixed z-40 flex flex-col items-end gap-3 transition-all ${
+        isProductDetailRoute && !open
+          ? "bottom-[76px] right-3 sm:bottom-6 sm:right-6"
+          : "bottom-4 right-4 sm:bottom-6 sm:right-6"
+      }`}
+    >
       <AnimatePresence>
         {open && (
           <motion.div
@@ -718,7 +741,11 @@ export function ShopChatWidget() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Mở khung chat ngay với shop"
-        className="group relative flex items-center gap-2.5 hud-chamfer-sm border border-cyan-400/65 bg-[var(--surface)]/95 px-4 py-2.5 font-hud text-xs font-extrabold uppercase tracking-wider text-[var(--cyan)] shadow-[0_0_24px_rgba(37,244,238,0.28)] backdrop-blur-md hover:bg-cyan-400 hover:text-slate-950 hover:shadow-[0_0_28px_rgba(37,244,238,0.55)] active:scale-[0.98] transition-all duration-200"
+        className={`group relative flex items-center hud-chamfer-sm border border-cyan-400/65 bg-[var(--surface)]/95 font-hud font-extrabold uppercase tracking-wider text-[var(--cyan)] shadow-[0_0_24px_rgba(37,244,238,0.28)] backdrop-blur-md hover:bg-cyan-400 hover:text-slate-950 hover:shadow-[0_0_28px_rgba(37,244,238,0.55)] active:scale-[0.98] transition-all duration-200 ${
+          isProductDetailRoute
+            ? "gap-2 px-3 py-2 text-[11px] sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-xs"
+            : "gap-2.5 px-4 py-2.5 text-xs"
+        }`}
       >
         <span className="relative flex h-2.5 w-2.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />

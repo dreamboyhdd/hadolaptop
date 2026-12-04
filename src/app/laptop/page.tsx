@@ -10,7 +10,15 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getStoreShellData, LAPTOP_SUMMARY_SELECT } from "@/lib/store-data";
-import { buildLaptopQueryArgs } from "@/lib/laptop-filter";
+import {
+  buildLaptopQueryArgs,
+  filterLaptopsBySpecs,
+  hasAdvancedPostFilter,
+  PANEL_OPTIONS,
+  SCREEN_SIZE_OPTIONS,
+  USE_CASE_OPTIONS,
+  WEIGHT_OPTIONS,
+} from "@/lib/laptop-filter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LaptopCard } from "@/components/LaptopCard";
@@ -31,6 +39,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const params = await searchParams;
   const activeCat = params.category?.trim() || "";
+  const activeUseCase = params.useCase?.trim() || "";
+
   if (activeCat) {
     const category = await prisma.category.findUnique({
       where: { slug: activeCat },
@@ -55,6 +65,22 @@ export async function generateMetadata({
     }
   }
 
+  const useCaseObj = USE_CASE_OPTIONS.find((u) => u.key === activeUseCase);
+  if (useCaseObj) {
+    const title = `Laptop ${useCaseObj.label} Tuyển Chọn`;
+    return {
+      title,
+      description: `${useCaseObj.hint} Kiểm tra kỹ 15 bước tại Laptop Tân Bình.`,
+      alternates: {
+        canonical: `/laptop?useCase=${useCaseObj.key}`,
+      },
+      openGraph: {
+        title,
+        description: useCaseObj.hint,
+      },
+    };
+  }
+
   return {
     title: "Kho Laptop Đang Bán",
     description:
@@ -74,6 +100,10 @@ interface CatalogParams {
   maxPrice?: string;
   ram?: string;
   gpu?: string;
+  useCase?: string;
+  weight?: string;
+  screenSize?: string;
+  panel?: string;
   inStock?: string;
   page?: string;
 }
@@ -101,6 +131,10 @@ export default async function CatalogPage({
   const maxPriceStr = params.maxPrice || "";
   const activeRam = params.ram || "";
   const activeGpu = params.gpu || "";
+  const activeUseCase = params.useCase || "";
+  const activeWeight = params.weight || "";
+  const activeScreenSize = params.screenSize || "";
+  const activePanel = params.panel || "";
   const inStockOnly = params.inStock === "1";
   const rawPage = Number(params.page || "1");
   const requestedPage = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
@@ -117,44 +151,79 @@ export default async function CatalogPage({
     maxPrice,
     ram: activeRam || null,
     gpu: activeGpu || null,
+    useCase: activeUseCase || null,
+    weight: activeWeight || null,
+    screenSize: activeScreenSize || null,
+    panel: activePanel || null,
     inStock: inStockOnly,
   });
 
-  const [
-    { setting, slotMap, categories, recentLaptops },
-    totalCount,
-    brandRows,
-    initialLaptops,
-  ] = await Promise.all([
-    getStoreShellData(),
-    prisma.laptopPost.count({ where }),
-    prisma.laptopPost.findMany({
-      where: { status: { not: "HIDDEN" } },
-      select: { brand: true },
-      distinct: ["brand"],
-    }),
-    prisma.laptopPost.findMany({
+  const useAdvancedSpecs = hasAdvancedPostFilter({
+    useCase: activeUseCase,
+    weight: activeWeight,
+    screenSize: activeScreenSize,
+    panel: activePanel,
+  });
+
+  const [{ setting, slotMap, categories, recentLaptops }, brandRows] =
+    await Promise.all([
+      getStoreShellData(),
+      prisma.laptopPost.findMany({
+        where: { status: { not: "HIDDEN" } },
+        select: { brand: true },
+        distinct: ["brand"],
+      }),
+    ]);
+
+  let totalCount = 0;
+  let currentPage = requestedPage;
+  let laptops: Array<
+    Awaited<ReturnType<typeof prisma.laptopPost.findMany<{ select: typeof LAPTOP_SUMMARY_SELECT }>>>[number]
+  > = [];
+
+  if (useAdvancedSpecs) {
+    const matchedAll = await prisma.laptopPost.findMany({
       where,
       select: LAPTOP_SUMMARY_SELECT,
       orderBy,
-      skip: (requestedPage - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-    }),
-  ]);
+    });
+    const filtered = filterLaptopsBySpecs(matchedAll, {
+      useCase: activeUseCase,
+      weight: activeWeight,
+      screenSize: activeScreenSize,
+      panel: activePanel,
+    });
+    totalCount = filtered.length;
+    const totalPagesCalc = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+    currentPage = Math.min(requestedPage, totalPagesCalc);
+    laptops = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  } else {
+    const [sqlCount, initialLaptops] = await Promise.all([
+      prisma.laptopPost.count({ where }),
+      prisma.laptopPost.findMany({
+        where,
+        select: LAPTOP_SUMMARY_SELECT,
+        orderBy,
+        skip: (requestedPage - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+      }),
+    ]);
+    totalCount = sqlCount;
+    const totalPagesCalc = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+    currentPage = Math.min(requestedPage, totalPagesCalc);
+    laptops =
+      currentPage === requestedPage
+        ? initialLaptops
+        : await prisma.laptopPost.findMany({
+            where,
+            select: LAPTOP_SUMMARY_SELECT,
+            orderBy,
+            skip: (currentPage - 1) * PAGE_SIZE,
+            take: PAGE_SIZE,
+          });
+  }
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  const currentPage = Math.min(requestedPage, totalPages);
-
-  const laptops =
-    currentPage === requestedPage
-      ? initialLaptops
-      : await prisma.laptopPost.findMany({
-          where,
-          select: LAPTOP_SUMMARY_SELECT,
-          orderBy,
-          skip: (currentPage - 1) * PAGE_SIZE,
-          take: PAGE_SIZE,
-        });
 
   const logoSlot = slotMap.get("store_logo");
   // Deduplicate brands case-insensitively (e.g., "ASUS" & "Asus" -> single clean filter option)
@@ -177,6 +246,10 @@ export default async function CatalogPage({
     maxPriceStr,
     activeRam,
     activeGpu,
+    activeUseCase,
+    activeWeight,
+    activeScreenSize,
+    activePanel,
     inStockOnly ? "1" : "0",
     currentPage,
   ].join("|");
@@ -191,6 +264,10 @@ export default async function CatalogPage({
       maxPrice: maxPriceStr,
       ram: activeRam,
       gpu: activeGpu,
+      useCase: activeUseCase,
+      weight: activeWeight,
+      screenSize: activeScreenSize,
+      panel: activePanel,
       inStock: inStockOnly ? "1" : "",
       // Mặc định reset về trang 1 khi đổi bộ lọc trừ khi overrides truyền page
       page: "",
@@ -212,8 +289,66 @@ export default async function CatalogPage({
       maxPriceStr ||
       activeRam ||
       activeGpu ||
+      activeUseCase ||
+      activeWeight ||
+      activeScreenSize ||
+      activePanel ||
       inStockOnly
   );
+
+  const activeUseCaseObj = USE_CASE_OPTIONS.find((u) => u.key === activeUseCase);
+  const activeWeightObj = WEIGHT_OPTIONS.find((w) => w.key === activeWeight);
+  const activeScreenObj = SCREEN_SIZE_OPTIONS.find((s) => s.key === activeScreenSize);
+  const activePanelObj = PANEL_OPTIONS.find((p) => p.key === activePanel);
+
+  const activeChips: Array<{ label: string; clearHref: string }> = [
+    ...(activeUseCaseObj
+      ? [{ label: `Tác vụ: ${activeUseCaseObj.shortLabel}`, clearHref: buildUrl({ useCase: "" }) }]
+      : []),
+    ...(activeCat
+      ? [
+          {
+            label: `Danh mục: ${categories.find((c) => c.slug === activeCat)?.name || activeCat}`,
+            clearHref: buildUrl({ category: "" }),
+          },
+        ]
+      : []),
+    ...(activeBrand
+      ? [{ label: `Hãng: ${activeBrand}`, clearHref: buildUrl({ brand: "" }) }]
+      : []),
+    ...(minPriceStr || maxPriceStr
+      ? [
+          {
+            label: `Giá: ${
+              PRICE_BUCKETS.find((b) => b.min === minPriceStr && b.max === maxPriceStr)
+                ?.label || `${minPriceStr || "0"}–${maxPriceStr || "max"}`
+            }`,
+            clearHref: buildUrl({ minPrice: "", maxPrice: "" }),
+          },
+        ]
+      : []),
+    ...(activeRam
+      ? [{ label: `RAM: ${activeRam}`, clearHref: buildUrl({ ram: "" }) }]
+      : []),
+    ...(activeGpu
+      ? [{ label: `GPU: ${activeGpu}`, clearHref: buildUrl({ gpu: "" }) }]
+      : []),
+    ...(activeWeightObj
+      ? [{ label: `Nặng: ${activeWeightObj.label}`, clearHref: buildUrl({ weight: "" }) }]
+      : []),
+    ...(activeScreenObj
+      ? [{ label: `Màn: ${activeScreenObj.label}`, clearHref: buildUrl({ screenSize: "" }) }]
+      : []),
+    ...(activePanelObj
+      ? [{ label: `Tấm nền: ${activePanelObj.label}`, clearHref: buildUrl({ panel: "" }) }]
+      : []),
+    ...(inStockOnly
+      ? [{ label: "Chỉ xem còn hàng", clearHref: buildUrl({ inStock: "" }) }]
+      : []),
+    ...(query
+      ? [{ label: `Từ khóa: "${query}"`, clearHref: buildUrl({ q: "" }) }]
+      : []),
+  ];
 
   const startIdx = totalCount === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
   const endIdx = Math.min(currentPage * PAGE_SIZE, totalCount);
@@ -276,6 +411,12 @@ export default async function CatalogPage({
               {maxPriceStr && <input type="hidden" name="maxPrice" value={maxPriceStr} />}
               {activeRam && <input type="hidden" name="ram" value={activeRam} />}
               {activeGpu && <input type="hidden" name="gpu" value={activeGpu} />}
+              {activeUseCase && <input type="hidden" name="useCase" value={activeUseCase} />}
+              {activeWeight && <input type="hidden" name="weight" value={activeWeight} />}
+              {activeScreenSize && (
+                <input type="hidden" name="screenSize" value={activeScreenSize} />
+              )}
+              {activePanel && <input type="hidden" name="panel" value={activePanel} />}
               {inStockOnly && <input type="hidden" name="inStock" value="1" />}
               <div className="relative flex-1 sm:w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-cyan-400" />
@@ -297,10 +438,51 @@ export default async function CatalogPage({
             </form>
           </div>
 
+          {/* Gợi ý theo Tác vụ thực tế */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-hud text-xs font-bold text-[var(--cyan)]">
+                <SlidersHorizontal className="h-3.5 w-3.5" /> Gợi ý theo tác vụ thực tế:
+              </span>
+              {activeUseCaseObj && (
+                <span className="hidden sm:inline text-[11px] text-[var(--muted)]">
+                  {activeUseCaseObj.hint}
+                </span>
+              )}
+            </div>
+            <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
+              {USE_CASE_OPTIONS.map((task) => {
+                const selected = activeUseCase === task.key;
+                return (
+                  <Link
+                    key={task.key}
+                    href={buildUrl({ useCase: selected ? "" : task.key })}
+                    className={`w-[210px] sm:w-auto shrink-0 rounded-xl border px-3 py-2 text-left transition-all ${
+                      selected
+                        ? "border-cyan-400 bg-cyan-500/15 shadow-[0_0_16px_rgba(37,244,238,0.16)]"
+                        : "border-[var(--border)] bg-[var(--surface-2)]/70 hover:border-cyan-400/60"
+                    }`}
+                  >
+                    <div
+                      className={`font-hud text-xs font-bold truncate ${
+                        selected ? "text-[var(--cyan)]" : "text-[var(--text)]"
+                      }`}
+                    >
+                      {task.shortLabel}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-[var(--muted)] line-clamp-1">
+                      {task.hint}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Danh mục (cuộn ngang mượt trên Mobile) */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
             <span className="inline-flex shrink-0 items-center gap-1 font-hud text-xs text-[var(--muted)] mr-1">
-              <SlidersHorizontal className="h-3.5 w-3.5" /> Nhu cầu:
+              Danh mục:
             </span>
             <Link
               href={buildUrl({ category: "" })}
@@ -389,6 +571,91 @@ export default async function CatalogPage({
               • Còn hàng
             </Link>
           </div>
+
+          {/* Bộ lọc nâng cao: Trọng lượng, Kích thước màn hình, Tấm nền */}
+          <div className="space-y-2 border-t border-[var(--border)]/60 pt-2.5">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
+              <span className="shrink-0 font-hud text-[11px] text-[var(--muted)]">
+                Trọng lượng:
+              </span>
+              {WEIGHT_OPTIONS.map((opt) => {
+                const selected = activeWeight === opt.key;
+                return (
+                  <Link
+                    key={opt.key}
+                    href={buildUrl({ weight: selected ? "" : opt.key })}
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 font-hud text-[11px] transition-colors ${
+                      selected
+                        ? "border-cyan-400 bg-cyan-500/15 text-cyan-300 font-bold"
+                        : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    {opt.label}
+                  </Link>
+                );
+              })}
+
+              <span className="shrink-0 font-hud text-[11px] text-[var(--muted)] ml-2">
+                Màn hình:
+              </span>
+              {SCREEN_SIZE_OPTIONS.map((opt) => {
+                const selected = activeScreenSize === opt.key;
+                return (
+                  <Link
+                    key={opt.key}
+                    href={buildUrl({ screenSize: selected ? "" : opt.key })}
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 font-hud text-[11px] transition-colors ${
+                      selected
+                        ? "border-cyan-400 bg-cyan-500/15 text-cyan-300 font-bold"
+                        : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    {opt.label}
+                  </Link>
+                );
+              })}
+
+              <span className="shrink-0 font-hud text-[11px] text-[var(--muted)] ml-2">
+                Tấm nền:
+              </span>
+              {PANEL_OPTIONS.map((opt) => {
+                const selected = activePanel === opt.key;
+                return (
+                  <Link
+                    key={opt.key}
+                    href={buildUrl({ panel: selected ? "" : opt.key })}
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 font-hud text-[11px] transition-colors ${
+                      selected
+                        ? "border-purple-400 bg-purple-500/20 text-purple-300 font-bold"
+                        : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    {opt.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          {activeChips.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)]/60 pt-2.5">
+              <span className="font-hud text-[11px] text-[var(--muted)] mr-1">
+                Đang lọc:
+              </span>
+              {activeChips.map((chip) => (
+                <Link
+                  key={chip.label}
+                  href={chip.clearHref}
+                  className="inline-flex items-center gap-1 rounded-full border border-cyan-400/45 bg-cyan-500/12 px-2.5 py-0.5 font-hud text-[11px] text-cyan-300 hover:border-red-400 hover:text-red-300 transition-colors"
+                >
+                  <span>{chip.label}</span>
+                  <span aria-hidden="true" className="font-bold">
+                    ×
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
 
           {/* Hãng & Sắp xếp */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border)]/60">

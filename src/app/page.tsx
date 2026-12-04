@@ -117,25 +117,28 @@ export default async function HomePage() {
         <section className="mx-auto max-w-7xl px-3 sm:px-6 mt-5 space-y-4">
           <CyberStaggerGrid className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             {[
-              { icon: CheckCircle2, title: "Máy nguyên zin 100%", sub: "Kiểm tra kỹ 15 bước", color: "text-[var(--teal)]" },
-              { icon: RefreshCw, title: "Bao test 7 ngày", sub: "Lỗi đổi máy hoặc hoàn tiền", color: "text-cyan-400" },
-              { icon: ShieldCheck, title: "Bảo hành 12 tháng", sub: "Hỗ trợ phần mềm trọn đời", color: "text-[var(--amber)]" },
-              { icon: MapPin, title: "Xem máy trực tiếp", sub: "30/7 Nguyễn Hiến Lê, Tân Bình", color: "text-purple-400" },
+              { icon: CheckCircle2, title: "Máy nguyên zin 100%", sub: "Kiểm tra kỹ 15 bước →", color: "text-[var(--teal)]", href: "/quy-trinh-test" },
+              { icon: RefreshCw, title: "Bao test 7 ngày", sub: "Lỗi đổi máy hoặc hoàn tiền", color: "text-cyan-400", href: "/quy-trinh-test" },
+              { icon: ShieldCheck, title: "Bảo hành 12 tháng", sub: "Hỗ trợ phần mềm trọn đời", color: "text-[var(--amber)]", href: "/quy-trinh-test" },
+              { icon: MapPin, title: "Xem máy trực tiếp", sub: "30/7 Nguyễn Hiến Lê, Tân Bình", color: "text-purple-400", href: "/dat-lich" },
             ].map((trust) => {
               const Icon = trust.icon;
               return (
                 <CyberStaggerItem key={trust.title}>
-                  <div className="group flex h-full items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 hover:border-cyan-400/70 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_var(--neon-shadow)] transition-all duration-200">
+                  <Link
+                    href={trust.href}
+                    className="group flex h-full items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 hover:border-cyan-400/70 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_var(--neon-shadow)] transition-all duration-200"
+                  >
                     <Icon className={`h-5 w-5 shrink-0 ${trust.color} group-hover:scale-110 transition-transform`} />
                     <div className="min-w-0">
-                      <div className="text-xs sm:text-[13px] font-bold text-[var(--text)] truncate">
+                      <div className="text-xs sm:text-[13px] font-bold text-[var(--text)] truncate group-hover:text-[var(--cyan)] transition-colors">
                         {trust.title}
                       </div>
                       <div className="text-[11px] text-[var(--muted)] truncate">
                         {trust.sub}
                       </div>
                     </div>
-                  </div>
+                  </Link>
                 </CyberStaggerItem>
               );
             })}
@@ -147,12 +150,13 @@ export default async function HomePage() {
                 <SlidersHorizontal className="h-3.5 w-3.5" /> Chọn nhanh:
               </span>
               {[
+                { label: "Code / Văn phòng", href: "/laptop?useCase=office" },
+                { label: "Đồ họa 2D-3D", href: "/laptop?useCase=design" },
+                { label: "Gaming / RTX", href: "/laptop?useCase=gaming" },
+                { label: "Mỏng nhẹ < 1.4kg", href: "/laptop?useCase=portable" },
                 { label: "Dưới 10 triệu", href: "/laptop?maxPrice=10000000" },
                 { label: "10 – 15 triệu", href: "/laptop?minPrice=10000000&maxPrice=15000000" },
-                { label: "15 – 20 triệu", href: "/laptop?minPrice=15000000&maxPrice=20000000" },
-                { label: "Trên 20 triệu", href: "/laptop?minPrice=20000000" },
                 { label: "RAM 16GB+", href: "/laptop?ram=16GB" },
-                { label: "Card rời RTX", href: "/laptop?gpu=RTX" },
                 { label: "Chỉ xem còn hàng", href: "/laptop?inStock=1" },
               ].map((chip) => (
                 <Link

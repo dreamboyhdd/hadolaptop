@@ -4,7 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { slugifyVi, sanitizeStringsDeep, truncateSafe } from "@/lib/format";
 import { resolveUniqueSlug } from "@/lib/slug";
-import { buildLaptopQueryArgs } from "@/lib/laptop-filter";
+import {
+  buildLaptopQueryArgs,
+  filterLaptopsBySpecs,
+  hasAdvancedPostFilter,
+} from "@/lib/laptop-filter";
 import { invalidateStoreShellCache } from "@/lib/store-data";
 
 const laptopInputSchema = z.object({
@@ -64,6 +68,10 @@ export async function GET(req: NextRequest) {
   const maxPriceRaw = searchParams.get("maxPrice");
   const ram = searchParams.get("ram")?.trim();
   const gpu = searchParams.get("gpu")?.trim();
+  const useCase = searchParams.get("useCase")?.trim();
+  const weight = searchParams.get("weight")?.trim();
+  const screenSize = searchParams.get("screenSize")?.trim();
+  const panel = searchParams.get("panel")?.trim();
   const sort = searchParams.get("sort") || "newest";
   const pageParam = Number(searchParams.get("page") || "1");
   const page = Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
@@ -93,6 +101,35 @@ export async function GET(req: NextRequest) {
     sort,
     canViewHidden,
   });
+
+  const useAdvancedSpecs = hasAdvancedPostFilter({
+    useCase,
+    weight,
+    screenSize,
+    panel,
+  });
+
+  if (useAdvancedSpecs) {
+    const matchedAll = await prisma.laptopPost.findMany({
+      where,
+      include: { category: true },
+      orderBy,
+    });
+    const filtered = filterLaptopsBySpecs(matchedAll, {
+      useCase,
+      weight,
+      screenSize,
+      panel,
+    });
+    const total = filtered.length;
+    const laptops = filtered.slice((page - 1) * limit, page * limit);
+    return NextResponse.json({
+      laptops,
+      total,
+      page,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    });
+  }
 
   const [total, laptops] = await Promise.all([
     prisma.laptopPost.count({ where }),
