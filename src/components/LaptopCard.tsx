@@ -136,14 +136,8 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
       onMouseMove={handleMouseMove}
       whileHover={{ y: -4 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="group hud-card hud-chamfer-sm relative flex h-full flex-col overflow-hidden border border-cyan-500/25 bg-[var(--surface)]/95 transition-all duration-300 hover:border-cyan-400/75 hover:shadow-[0_14px_36px_rgba(37,244,238,0.16)]"
+      className="group hud-card hud-chamfer-sm relative flex h-full flex-col overflow-hidden bg-[var(--surface)]/95 transition-all duration-300 hover:shadow-[0_14px_36px_rgba(37,244,238,0.16)]"
     >
-      {/* Top Cyberpunk Tri-Neon Laser Hairline */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2px] bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-[var(--amber)] opacity-35 transition-opacity duration-300 group-hover:opacity-100"
-      />
-
       {/* Cursor-Tracking Cyber Spotlight */}
       <span
         aria-hidden="true"

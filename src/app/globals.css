@@ -430,15 +430,55 @@ h3 {
   filter: brightness(1.06);
 }
 
-/* Gaming HUD Product Card with Cursor Spotlight Glow */
+/* Gaming HUD Product Card with Cursor Spotlight Glow & Animated RGB Border */
 .hud-card {
   position: relative;
   background-color: var(--surface);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 0.875rem;
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.24s ease,
     box-shadow 0.24s ease;
+}
+
+.hud-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(
+    135deg,
+    rgba(37, 244, 238, 0.72) 0%,
+    rgba(139, 92, 246, 0.45) 35%,
+    rgba(242, 177, 52, 0.52) 68%,
+    rgba(37, 244, 238, 0.72) 100%
+  );
+  background-size: 220% 220%;
+  animation: cyber-border-shimmer 9s ease infinite;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0.78;
+  transition: opacity 0.24s ease;
+}
+
+[data-theme="light"] .hud-card::after {
+  background: linear-gradient(
+    135deg,
+    rgba(2, 132, 199, 0.55) 0%,
+    rgba(109, 40, 217, 0.38) 50%,
+    rgba(2, 132, 199, 0.55) 100%
+  );
+  background-size: 220% 220%;
+  animation: cyber-border-shimmer 11s ease infinite;
+  opacity: 0.82;
+}
+
+.hud-card:hover::after {
+  opacity: 1;
 }
 
 .hud-card::before {
@@ -548,6 +588,7 @@ h3 {
     scroll-behavior: auto;
   }
   .hud-chamfer::after,
+  .hud-card::after,
   .hud-scanline::before,
   .hud-btn-gold::before,
   .hud-btn-purple::before,
