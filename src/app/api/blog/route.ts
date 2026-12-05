@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep, slugifyVi, truncateSafe } from "@/lib/format";
+import { stripHtmlAndBase64ToText } from "@/lib/html-content";
 
 const blogSchema = z.object({
   title: z.string().trim().min(5, "Tiêu đề bài viết tối thiểu 5 ký tự").max(200),
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
   const posts = await prisma.blogPost.findMany({
     where: showAll ? undefined : { published: true },
     orderBy: { createdAt: "desc" },
-    take: 100,
+    ...(showAll ? {} : { take: 100 }),
   });
   return NextResponse.json({ posts });
 }
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
     data: {
       title: data.title,
       slug,
-      excerpt: data.excerpt || truncateSafe(data.content, 180),
+      excerpt: data.excerpt || truncateSafe(stripHtmlAndBase64ToText(data.content), 180),
       content: data.content,
       coverImageUrl: data.coverImageUrl || null,
       tags: data.tags,

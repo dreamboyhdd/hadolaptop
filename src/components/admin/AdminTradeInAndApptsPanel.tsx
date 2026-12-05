@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { Modal } from "antd";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Input, Modal, Pagination, Select } from "antd";
 import {
   CalendarClock,
   CheckCircle2,
@@ -9,6 +9,7 @@ import {
   Phone,
   RefreshCw,
   Repeat,
+  Search,
   Trash2,
   Wrench,
 } from "lucide-react";
@@ -73,6 +74,62 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
   const [tradeIns, setTradeIns] = useState<TradeInRow[]>([]);
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Filters & Pagination for Trade-in
+  const [tradeSearch, setTradeSearch] = useState("");
+  const [tradeStatusFilter, setTradeStatusFilter] = useState("ALL");
+  const [tradePage, setTradePage] = useState(1);
+  const [tradePageSize, setTradePageSize] = useState(10);
+
+  // Filters & Pagination for Appointments
+  const [apptSearch, setApptSearch] = useState("");
+  const [apptTypeFilter, setApptTypeFilter] = useState("ALL");
+  const [apptStatusFilter, setApptStatusFilter] = useState("ALL");
+  const [apptPage, setApptPage] = useState(1);
+  const [apptPageSize, setApptPageSize] = useState(10);
+
+  const filteredTradeIns = useMemo(() => {
+    const q = tradeSearch.trim().toLowerCase();
+    return tradeIns.filter((item) => {
+      if (tradeStatusFilter !== "ALL" && item.status !== tradeStatusFilter) return false;
+      if (q) {
+        const hay = `${item.customerName} ${item.customerPhone} ${item.deviceBrand} ${item.deviceModel} ${item.cpu}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [tradeIns, tradeSearch, tradeStatusFilter]);
+
+  const safeTradePage = Math.min(
+    tradePage,
+    Math.max(1, Math.ceil(filteredTradeIns.length / tradePageSize))
+  );
+  const paginatedTradeIns = useMemo(() => {
+    const start = (safeTradePage - 1) * tradePageSize;
+    return filteredTradeIns.slice(start, start + tradePageSize);
+  }, [filteredTradeIns, safeTradePage, tradePageSize]);
+
+  const filteredAppointments = useMemo(() => {
+    const q = apptSearch.trim().toLowerCase();
+    return appointments.filter((a) => {
+      if (apptTypeFilter !== "ALL" && a.type !== apptTypeFilter) return false;
+      if (apptStatusFilter !== "ALL" && a.status !== apptStatusFilter) return false;
+      if (q) {
+        const hay = `${a.customerName} ${a.customerPhone} ${a.laptopTitle || ""} ${a.scheduledDate} ${a.note || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [appointments, apptSearch, apptTypeFilter, apptStatusFilter]);
+
+  const safeApptPage = Math.min(
+    apptPage,
+    Math.max(1, Math.ceil(filteredAppointments.length / apptPageSize))
+  );
+  const paginatedAppointments = useMemo(() => {
+    const start = (safeApptPage - 1) * apptPageSize;
+    return filteredAppointments.slice(start, start + apptPageSize);
+  }, [filteredAppointments, safeApptPage, apptPageSize]);
 
   const [editingTrade, setEditingTrade] = useState<TradeInRow | null>(null);
   const [quoteMin, setQuoteMin] = useState<number>(0);
@@ -242,12 +299,46 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
 
       {subTab === "tradein" && (
         <div className="space-y-3">
-          {tradeIns.length === 0 ? (
+          <div className="hud-frame rounded-xl p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div className="sm:col-span-7">
+              <Input
+                value={tradeSearch}
+                onChange={(e) => {
+                  setTradeSearch(e.target.value);
+                  setTradePage(1);
+                }}
+                prefix={<Search className="h-3.5 w-3.5 text-[var(--muted)]" />}
+                placeholder="Tìm tên khách, SĐT, dòng máy cũ, CPU..."
+                allowClear
+              />
+            </div>
+            <div className="sm:col-span-5">
+              <Select
+                value={tradeStatusFilter}
+                onChange={(val) => {
+                  setTradeStatusFilter(val);
+                  setTradePage(1);
+                }}
+                className="!w-full"
+                options={[
+                  { value: "ALL", label: "Trạng thái: Tất cả" },
+                  ...TRADE_STATUS_OPTIONS,
+                ]}
+              />
+            </div>
+          </div>
+
+          {filteredTradeIns.length === 0 ? (
             <div className="hud-frame p-8 text-center text-sm text-[var(--muted)]">
-              {loading ? "Đang tải..." : "Chưa có yêu cầu định giá thu cũ nào."}
+              {loading
+                ? "Đang tải..."
+                : tradeIns.length === 0
+                  ? "Chưa có yêu cầu định giá thu cũ nào."
+                  : "Không có yêu cầu thu cũ nào khớp bộ lọc."}
             </div>
           ) : (
-            tradeIns.map((item) => {
+            <>
+              {paginatedTradeIns.map((item) => {
               const photos = parseJsonSafe<string[]>(item.imageUrls, []);
               return (
                 <div
@@ -366,19 +457,96 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
                   </div>
                 </div>
               );
-            })
+            })}
+
+              <div className="hud-frame rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span className="font-hud text-xs text-[var(--muted)]">
+                  Hiển thị{" "}
+                  <strong className="text-[var(--text)]">
+                    {(safeTradePage - 1) * tradePageSize + 1}–
+                    {Math.min(safeTradePage * tradePageSize, filteredTradeIns.length)}
+                  </strong>{" "}
+                  trong{" "}
+                  <strong className="text-[var(--amber)]">{filteredTradeIns.length}</strong>{" "}
+                  yêu cầu
+                </span>
+                <Pagination
+                  current={safeTradePage}
+                  pageSize={tradePageSize}
+                  total={filteredTradeIns.length}
+                  showSizeChanger
+                  pageSizeOptions={["10", "20", "50"]}
+                  onChange={(page, size) => {
+                    setTradePage(page);
+                    if (size && size !== tradePageSize) {
+                      setTradePageSize(size);
+                      setTradePage(1);
+                    }
+                  }}
+                />
+              </div>
+            </>
           )}
         </div>
       )}
 
       {subTab === "appointments" && (
         <div className="space-y-3">
-          {appointments.length === 0 ? (
+          <div className="hud-frame rounded-xl p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div className="sm:col-span-5">
+              <Input
+                value={apptSearch}
+                onChange={(e) => {
+                  setApptSearch(e.target.value);
+                  setApptPage(1);
+                }}
+                prefix={<Search className="h-3.5 w-3.5 text-[var(--muted)]" />}
+                placeholder="Tìm tên khách, SĐT, máy đặt xem..."
+                allowClear
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <Select
+                value={apptTypeFilter}
+                onChange={(val) => {
+                  setApptTypeFilter(val);
+                  setApptPage(1);
+                }}
+                className="!w-full"
+                options={[
+                  { value: "ALL", label: "Loại lịch: Tất cả" },
+                  { value: "VIEW_LAPTOP", label: "Xem & Test máy" },
+                  { value: "REPAIR_SERVICE", label: "Vệ sinh / Nâng cấp" },
+                ]}
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <Select
+                value={apptStatusFilter}
+                onChange={(val) => {
+                  setApptStatusFilter(val);
+                  setApptPage(1);
+                }}
+                className="!w-full"
+                options={[
+                  { value: "ALL", label: "Trạng thái: Tất cả" },
+                  ...APPT_STATUS_OPTIONS,
+                ]}
+              />
+            </div>
+          </div>
+
+          {filteredAppointments.length === 0 ? (
             <div className="hud-frame p-8 text-center text-sm text-[var(--muted)]">
-              {loading ? "Đang tải..." : "Chưa có lịch hẹn nào."}
+              {loading
+                ? "Đang tải..."
+                : appointments.length === 0
+                  ? "Chưa có lịch hẹn nào."
+                  : "Không có lịch hẹn nào khớp bộ lọc."}
             </div>
           ) : (
-            appointments.map((appt) => (
+            <>
+              {paginatedAppointments.map((appt) => (
               <div
                 key={appt.id}
                 className="hud-frame p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -462,7 +630,35 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
                   </button>
                 </div>
               </div>
-            ))
+            ))}
+
+              <div className="hud-frame rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span className="font-hud text-xs text-[var(--muted)]">
+                  Hiển thị{" "}
+                  <strong className="text-[var(--text)]">
+                    {(safeApptPage - 1) * apptPageSize + 1}–
+                    {Math.min(safeApptPage * apptPageSize, filteredAppointments.length)}
+                  </strong>{" "}
+                  trong{" "}
+                  <strong className="text-[var(--amber)]">{filteredAppointments.length}</strong>{" "}
+                  lịch hẹn
+                </span>
+                <Pagination
+                  current={safeApptPage}
+                  pageSize={apptPageSize}
+                  total={filteredAppointments.length}
+                  showSizeChanger
+                  pageSizeOptions={["10", "20", "50"]}
+                  onChange={(page, size) => {
+                    setApptPage(page);
+                    if (size && size !== apptPageSize) {
+                      setApptPageSize(size);
+                      setApptPage(1);
+                    }
+                  }}
+                />
+              </div>
+            </>
           )}
         </div>
       )}

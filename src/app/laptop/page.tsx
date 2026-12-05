@@ -22,6 +22,7 @@ import {
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LaptopCard } from "@/components/LaptopCard";
+import { CatalogMobileFilterWrapper } from "@/components/CatalogMobileFilterWrapper";
 import { JsonLd } from "@/components/JsonLd";
 import {
   CyberReveal,
@@ -29,6 +30,10 @@ import {
   CyberStaggerItem,
 } from "@/components/CyberMotion";
 import { buildBreadcrumbJsonLd, buildCatalogItemListJsonLd } from "@/lib/seo";
+import {
+  buildCatalogCustomFilterHref,
+  parseCatalogFiltersConfig,
+} from "@/lib/storefront-config";
 
 export const dynamic = "force-dynamic";
 
@@ -301,6 +306,12 @@ export default async function CatalogPage({
   const activeScreenObj = SCREEN_SIZE_OPTIONS.find((s) => s.key === activeScreenSize);
   const activePanelObj = PANEL_OPTIONS.find((p) => p.key === activePanel);
 
+  const catalogFiltersCfg = parseCatalogFiltersConfig(
+    (setting as { catalogFiltersJson?: string | null })?.catalogFiltersJson
+  );
+  const activePriceBuckets = catalogFiltersCfg.priceBuckets.filter((b) => b.enabled);
+  const activeCustomFilters = catalogFiltersCfg.customFilters.filter((f) => f.enabled);
+
   const activeChips: Array<{ label: string; clearHref: string }> = [
     ...(activeUseCaseObj
       ? [{ label: `Tác vụ: ${activeUseCaseObj.shortLabel}`, clearHref: buildUrl({ useCase: "" }) }]
@@ -320,8 +331,11 @@ export default async function CatalogPage({
       ? [
           {
             label: `Giá: ${
+              activePriceBuckets.find((b) => b.min === minPriceStr && b.max === maxPriceStr)
+                ?.label ||
               PRICE_BUCKETS.find((b) => b.min === minPriceStr && b.max === maxPriceStr)
-                ?.label || `${minPriceStr || "0"}–${maxPriceStr || "max"}`
+                ?.label ||
+              `${minPriceStr || "0"}–${maxPriceStr || "max"}`
             }`,
             clearHref: buildUrl({ minPrice: "", maxPrice: "" }),
           },
@@ -438,6 +452,12 @@ export default async function CatalogPage({
             </form>
           </div>
 
+          <CatalogMobileFilterWrapper
+            activeFilterCount={activeChips.length}
+            inStockOnly={inStockOnly}
+            inStockHref={buildUrl({ inStock: inStockOnly ? "" : "1" })}
+            clearAllHref="/laptop"
+          >
           {/* Gợi ý theo Tác vụ thực tế */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -512,11 +532,11 @@ export default async function CatalogPage({
           {/* Khoảng giá + RAM + RTX + Còn hàng (Mobile 1-tap horizontal strip) */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
             <span className="shrink-0 font-hud text-xs text-[var(--muted)] mr-1">Tầm giá:</span>
-            {PRICE_BUCKETS.map((b) => {
+            {activePriceBuckets.map((b) => {
               const isSelected = minPriceStr === b.min && maxPriceStr === b.max;
               return (
                 <Link
-                  key={b.key}
+                  key={b.id}
                   href={buildUrl({
                     minPrice: isSelected ? "" : b.min,
                     maxPrice: isSelected ? "" : b.max,
@@ -571,6 +591,53 @@ export default async function CatalogPage({
               • Còn hàng
             </Link>
           </div>
+
+          {activeCustomFilters.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
+              <span className="shrink-0 font-hud text-xs text-[var(--cyan)] mr-1">
+                Bộ lọc Shop:
+              </span>
+              {activeCustomFilters.map((cf) => {
+                const isSelected =
+                  (cf.conditionType === "brand" && activeBrand === cf.value) ||
+                  (cf.conditionType === "ram" && activeRam === cf.value) ||
+                  (cf.conditionType === "gpu" && activeGpu === cf.value) ||
+                  (cf.conditionType === "useCase" && activeUseCase === cf.value) ||
+                  (cf.conditionType === "weight" && activeWeight === cf.value) ||
+                  (cf.conditionType === "screenSize" && activeScreenSize === cf.value) ||
+                  (cf.conditionType === "panel" && activePanel === cf.value) ||
+                  (cf.conditionType === "q" && query === cf.value) ||
+                  (cf.conditionType === "inStock" && inStockOnly) ||
+                  (cf.conditionType === "price" &&
+                    minPriceStr === (cf.minPrice || "") &&
+                    maxPriceStr === (cf.maxPrice || ""));
+
+                const toggleHref = isSelected
+                  ? buildUrl(
+                      cf.conditionType === "price"
+                        ? { minPrice: "", maxPrice: "" }
+                        : cf.conditionType === "inStock"
+                          ? { inStock: "" }
+                          : { [cf.conditionType]: "" }
+                    )
+                  : buildCatalogCustomFilterHref(cf, buildUrl);
+
+                return (
+                  <Link
+                    key={cf.id}
+                    href={toggleHref}
+                    className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs ${
+                      isSelected
+                        ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 font-bold"
+                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-emerald-400/60"
+                    }`}
+                  >
+                    {cf.label}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
 
           {/* Bộ lọc nâng cao: Trọng lượng, Kích thước màn hình, Tấm nền */}
           <div className="space-y-2 border-t border-[var(--border)]/60 pt-2.5">
@@ -636,6 +703,7 @@ export default async function CatalogPage({
               })}
             </div>
           </div>
+          </CatalogMobileFilterWrapper>
 
           {activeChips.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)]/60 pt-2.5">

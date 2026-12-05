@@ -667,3 +667,7 @@ select:-webkit-autofill:focus {
     animation: none !important;
   }
 }
+
+.hairline-border {
+  border-color: color-mix(in srgb, var(--border) 55%, transparent);
+}

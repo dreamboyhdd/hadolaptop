@@ -26,7 +26,6 @@ export async function GET() {
   }
   const appointments = await prisma.storeAppointment.findMany({
     orderBy: [{ scheduledDate: "asc" }, { createdAt: "desc" }],
-    take: 100,
   });
   return NextResponse.json({ appointments });
 }

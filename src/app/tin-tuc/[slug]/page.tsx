@@ -16,6 +16,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SmartMedia } from "@/components/SmartMedia";
 import { LaptopCard } from "@/components/LaptopCard";
 import { BlogArticleContent } from "@/components/BlogArticleContent";
+import { BlogReadingProgress } from "@/components/BlogReadingProgress";
 import { JsonLd } from "@/components/JsonLd";
 
 export const dynamic = "force-dynamic";
@@ -107,6 +108,7 @@ export default async function BlogDetailPage({
 
   return (
     <div className="min-h-screen flex flex-col hud-hex-bg">
+      <BlogReadingProgress />
       <JsonLd data={blogJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
       <SiteHeader

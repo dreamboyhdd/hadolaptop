@@ -152,8 +152,11 @@ model SiteSetting {
   bankId                 String   @default("MB")
   bankAccountNo          String   @default("")
   bankAccountName        String   @default("")
-  codDepositAmount       Int      @default(300000)
-  updatedAt              DateTime @updatedAt
+  codDepositAmount          Int      @default(300000)
+  homeQuickPicksJson        String   @default("")
+  homePopularCategoriesJson String   @default("")
+  catalogFiltersJson        String   @default("")
+  updatedAt                 DateTime @updatedAt
 }
 
 model AdminUser {
@@ -331,9 +334,18 @@ model LaptopReview {
   rating       Int        @default(5)
   comment      String
   photoUrls    String     @default("[]")
+  source       String     @default("USER") // USER | AI_SEED
   isVerified   Boolean    @default(true)
   isApproved   Boolean    @default(true)
   createdAt    DateTime   @default(now())
 
   @@index([laptopId, isApproved, createdAt])
+}
+
+model FaqPreset {
+  id        String   @id @default(cuid())
+  name      String
+  faqs      String   @default("[]") // JSON array [{question, answer}]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

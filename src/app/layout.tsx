@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/components/StoreProvider";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { getStoreShellData } from "@/lib/store-data";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
@@ -88,7 +89,10 @@ export default function RootLayout({
   return (
     <html lang="vi" data-theme="dark" suppressHydrationWarning>
       <body className={`${inter.variable} ${jetbrainsMono.variable} antialiased min-h-screen`}>
-        <StoreProvider>{children}</StoreProvider>
+        <StoreProvider>
+          {children}
+          <MobileBottomNav />
+        </StoreProvider>
       </body>
     </html>
   );

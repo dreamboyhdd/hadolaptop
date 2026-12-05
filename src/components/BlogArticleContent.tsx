@@ -1,4 +1,5 @@
 import React from "react";
+import { isHtmlContent, sanitizeRichHtml } from "@/lib/html-content";
 
 function renderInlineBold(text: string): React.ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
@@ -15,6 +16,16 @@ function renderInlineBold(text: string): React.ReactNode[] {
 }
 
 export function BlogArticleContent({ content }: { content: string }) {
+  if (isHtmlContent(content)) {
+    const safeHtml = sanitizeRichHtml(content);
+    return (
+      <div
+        className="space-y-3 text-sm sm:text-[15px] text-[var(--text)] leading-relaxed [&_h2]:pt-3 [&_h2]:font-hud [&_h2]:text-lg [&_h2]:sm:text-xl [&_h2]:font-bold [&_h2]:text-[var(--amber)] [&_h2]:border-b [&_h2]:border-[var(--border)]/60 [&_h2]:pb-1.5 [&_h3]:pt-2 [&_h3]:font-hud [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-[var(--cyan)] [&_p]:leading-relaxed [&_ul]:space-y-1.5 [&_ul]:pl-5 [&_ul]:list-disc [&_ul]:marker:text-[var(--cyan)] [&_ol]:space-y-1.5 [&_ol]:pl-5 [&_ol]:list-decimal [&_ol]:marker:text-[var(--cyan)] [&_strong]:font-bold [&_strong]:text-[var(--text)] [&_a]:text-[var(--cyan)] [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--cyan)] [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-[var(--muted)] [&_img]:my-3 [&_img]:max-h-[480px] [&_img]:w-auto [&_img]:max-w-full [&_img]:mx-auto [&_img]:rounded-xl [&_img]:border [&_img]:border-[var(--border)]"
+        dangerouslySetInnerHTML={{ __html: safeHtml }}
+      />
+    );
+  }
+
   const blocks = content
     .split(/\r?\n\s*\r?\n/)
     .map((b) => b.trim())

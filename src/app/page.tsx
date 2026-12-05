@@ -1,7 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MapPin, Phone, Trophy, Eye, ShieldCheck, RefreshCw, CheckCircle2, SlidersHorizontal } from "lucide-react";
+import { MapPin, Phone, Trophy, Eye, ShieldCheck, RefreshCw, CheckCircle2, SlidersHorizontal, BookOpen } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getStoreShellData, LAPTOP_SUMMARY_SELECT } from "@/lib/store-data";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -9,6 +9,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { HeroShowcase } from "@/components/HeroShowcase";
 import { FlashSaleBanner } from "@/components/FlashSaleBanner";
 import { CategoryShelf } from "@/components/CategoryShelf";
+import { BlogPostCard } from "@/components/BlogPostCard";
 import { SmartMedia } from "@/components/SmartMedia";
 import { JsonLd } from "@/components/JsonLd";
 import {
@@ -18,6 +19,7 @@ import {
   NeonPulseBeacon,
 } from "@/components/CyberMotion";
 import { buildGoogleMapEmbedUrl, formatVnd } from "@/lib/format";
+import { parseHomeQuickPicks } from "@/lib/storefront-config";
 import { buildComputerStoreJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -29,12 +31,28 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [{ setting, slotMap, categories, recentLaptops }, allLaptops] = await Promise.all([
+  const [{ setting, slotMap, categories, recentLaptops }, allLaptops, latestBlogs] = await Promise.all([
     getStoreShellData(),
     prisma.laptopPost.findMany({
       where: { status: { not: "HIDDEN" } },
       select: LAPTOP_SUMMARY_SELECT,
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+    }),
+    prisma.blogPost.findMany({
+      where: { published: true },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        excerpt: true,
+        content: true,
+        coverImageUrl: true,
+        tags: true,
+        views: true,
+        createdAt: true,
+      },
     }),
   ]);
 
@@ -144,31 +162,30 @@ export default async function HomePage() {
             })}
           </CyberStaggerGrid>
 
-          <CyberReveal delay={0.05}>
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 px-0.5">
-              <span className="inline-flex shrink-0 items-center gap-1.5 font-hud text-xs font-bold text-[var(--amber)]">
-                <SlidersHorizontal className="h-3.5 w-3.5" /> Chọn nhanh:
-              </span>
-              {[
-                { label: "Code / Văn phòng", href: "/laptop?useCase=office" },
-                { label: "Đồ họa 2D-3D", href: "/laptop?useCase=design" },
-                { label: "Gaming / RTX", href: "/laptop?useCase=gaming" },
-                { label: "Mỏng nhẹ < 1.4kg", href: "/laptop?useCase=portable" },
-                { label: "Dưới 10 triệu", href: "/laptop?maxPrice=10000000" },
-                { label: "10 – 15 triệu", href: "/laptop?minPrice=10000000&maxPrice=15000000" },
-                { label: "RAM 16GB+", href: "/laptop?ram=16GB" },
-                { label: "Chỉ xem còn hàng", href: "/laptop?inStock=1" },
-              ].map((chip) => (
-                <Link
-                  key={chip.label}
-                  href={chip.href}
-                  className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 font-hud text-xs font-medium text-[var(--text)] hover:border-[var(--cyan)] hover:bg-[var(--cyan-soft)] hover:text-[var(--cyan)] transition-colors duration-200"
-                >
-                  {chip.label}
-                </Link>
-              ))}
-            </div>
-          </CyberReveal>
+          {(() => {
+            const quickPicks = parseHomeQuickPicks(
+              setting?.homeQuickPicksJson
+            ).filter((c) => c.enabled);
+            if (quickPicks.length === 0) return null;
+            return (
+              <CyberReveal delay={0.05}>
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 px-0.5">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 font-hud text-xs font-bold text-[var(--amber)]">
+                    <SlidersHorizontal className="h-3.5 w-3.5" /> Chọn nhanh:
+                  </span>
+                  {quickPicks.map((chip) => (
+                    <Link
+                      key={chip.id || chip.label}
+                      href={chip.href}
+                      className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 font-hud text-xs font-medium text-[var(--text)] hover:border-[var(--cyan)] hover:bg-[var(--cyan-soft)] hover:text-[var(--cyan)] transition-colors duration-200"
+                    >
+                      {chip.label}
+                    </Link>
+                  ))}
+                </div>
+              </CyberReveal>
+            );
+          })()}
         </section>
 
         {/* Flash Sale Countdown Banner */}
@@ -306,6 +323,34 @@ export default async function HomePage() {
             </div>
           </section>
         </CyberReveal>
+
+        {/* Latest Blog & Review Showcase */}
+        {latestBlogs.length > 0 && (
+          <CyberReveal className="mx-auto max-w-7xl px-3 sm:px-6 mt-8 sm:mt-10">
+            <section className="hud-frame hud-chamfer p-4 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5 text-[var(--cyan)]" />
+                  <h2 className="font-hud text-base sm:text-lg font-bold text-[var(--text)]">
+                    CẨM NANG &amp; REVIEW LAPTOP MỚI NHẤT
+                  </h2>
+                </div>
+                <Link
+                  href="/tin-tuc"
+                  className="font-hud text-xs font-bold text-[var(--amber)] hover:underline"
+                >
+                  Xem tất cả bài viết →
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {latestBlogs.map((post) => (
+                  <BlogPostCard key={post.id} post={post} />
+                ))}
+              </div>
+            </section>
+          </CyberReveal>
+        )}
 
         {/* Promo / Store Visit Banner */}
         <CyberReveal className="mx-auto max-w-7xl px-3 sm:px-6 mt-10">

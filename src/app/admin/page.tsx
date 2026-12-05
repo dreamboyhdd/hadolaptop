@@ -43,7 +43,6 @@ export default async function AdminPage() {
     prisma.order.findMany({
       include: { items: true },
       orderBy: { createdAt: "desc" },
-      take: 100,
     }),
     prisma.imageSlot.findMany({
       orderBy: { slotKey: "asc" },

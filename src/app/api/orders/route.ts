@@ -13,9 +13,12 @@ const createOrderSchema = z.object({
     .string()
     .trim()
     .regex(/^(0|\+84)[0-9]{8,10}$/, "Số điện thoại chưa đúng định dạng Việt Nam"),
-  deliveryMethod: z.enum(["SHOP_PICKUP", "DELIVERY"]).default("SHOP_PICKUP"),
+  deliveryMethod: z
+    .enum(["SHOP_PICKUP", "FREE_CITY_20KM", "DELIVERY"])
+    .default("SHOP_PICKUP"),
   shippingAddress: z.string().trim().max(300).default(""),
   paymentMethod: z.enum(["COD", "BANK_TRANSFER"]).default("COD"),
+  optionalDeposit: z.boolean().optional().default(false),
   couponCode: z.string().trim().max(40).optional().default(""),
   note: z.string().trim().max(500).default(""),
   websiteTrap: z.string().optional(), // honeypot chống bot
@@ -41,7 +44,6 @@ export async function GET(req: NextRequest) {
     where: status ? { status } : undefined,
     include: { items: true },
     orderBy: { createdAt: "desc" },
-    take: 100,
   });
 
   return NextResponse.json({ orders });
@@ -71,7 +73,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Yêu cầu bị từ chối." }, { status: 400 });
   }
 
-  if (data.deliveryMethod === "DELIVERY" && data.shippingAddress.length < 5) {
+  if (
+    (data.deliveryMethod === "DELIVERY" || data.deliveryMethod === "FREE_CITY_20KM") &&
+    data.shippingAddress.length < 5
+  ) {
     return NextResponse.json(
       { error: "Vui lòng nhập địa chỉ giao hàng chi tiết." },
       { status: 400 }
@@ -168,10 +173,13 @@ export async function POST(req: NextRequest) {
   const totalAmount = Math.max(0, subtotalAmount - discountAmount);
   const setting = await prisma.siteSetting.findUnique({ where: { id: "default" } });
   const codDepositConfig = setting?.codDepositAmount ?? 300_000;
-  const depositAmount =
-    data.paymentMethod === "COD" && codDepositConfig > 0
-      ? Math.min(totalAmount, codDepositConfig)
-      : 0;
+  const shouldRequireDeposit =
+    data.paymentMethod === "COD" &&
+    codDepositConfig > 0 &&
+    (data.deliveryMethod === "DELIVERY" || data.optionalDeposit);
+  const depositAmount = shouldRequireDeposit
+    ? Math.min(totalAmount, codDepositConfig)
+    : 0;
 
   const now = new Date();
   const datePart = `${String(now.getFullYear()).slice(-2)}${String(now.getMonth() + 1).padStart(

@@ -27,7 +27,6 @@ export async function GET(req: NextRequest) {
     const reviews = await prisma.laptopReview.findMany({
       include: { laptop: { select: { title: true, slug: true } } },
       orderBy: { createdAt: "desc" },
-      take: 100,
     });
     return NextResponse.json({ reviews });
   }

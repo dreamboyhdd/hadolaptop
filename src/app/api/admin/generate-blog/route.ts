@@ -8,12 +8,13 @@ import {
   slugifyVi,
   truncateSafe,
 } from "@/lib/format";
+import { stripHtmlAndBase64ToText } from "@/lib/html-content";
 
 const generateBlogSchema = z.object({
   mode: z.enum(["generate", "check"]).optional().default("generate"),
   seedContent: z.string().trim().max(6000).optional().default(""),
   title: z.string().trim().max(300).optional().default(""),
-  content: z.string().trim().max(20000).optional().default(""),
+  content: z.string().trim().max(500000).optional().default(""),
   laptopIds: z.array(z.string()).max(10).optional().default([]),
   excludeBlogId: z.string().trim().optional().default(""),
 });
@@ -56,7 +57,7 @@ interface GeneratedBlogPayload {
 }
 
 function normalizeWords(text: string): string[] {
-  return text
+  return stripHtmlAndBase64ToText(text)
     .toLowerCase()
     .replace(/[#*_`>\[\]().,!?:;"'\/\\\-–—+]/g, " ")
     .split(/\s+/)

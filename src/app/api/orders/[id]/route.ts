@@ -7,7 +7,7 @@ import { sendPhoneNotification, syncOrderToGoogleSheets } from "@/lib/integratio
 const patchOrderSchema = z.object({
   status: z.enum(["NEW", "CONFIRMED", "SHIPPING", "COMPLETED", "CANCELLED"]).optional(),
   paymentStatus: z
-    .enum(["UNPAID", "CUSTOMER_REPORTED", "DEPOSIT_PAID", "PAID"])
+    .enum(["UNPAID", "CUSTOMER_REPORTED", "DEPOSIT_PAID", "PAID", "PAYMENT_ISSUE"])
     .optional(),
   action: z.enum(["retry_sheets", "retry_notify"]).optional(),
 });

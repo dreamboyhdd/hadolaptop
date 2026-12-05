@@ -146,7 +146,9 @@ const ORDER_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
 };
 
 const DELIVERY_METHOD_LABELS: Record<string, string> = {
-  DELIVERY: "Giao tận nơi",
+  DELIVERY: "Giao tận nơi (COD toàn quốc)",
+  FREE_CITY_20KM: "Giao miễn phí nội thành (≤20km)",
+  SHOP_PICKUP: "Nhận tại cửa hàng",
   PICKUP: "Nhận tại cửa hàng",
 };
 

@@ -7,7 +7,8 @@ import { Sidebar, Menu, MenuItem } from "react-pro-sidebar";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Checkbox, Input, Pagination, Select } from "antd";
+import { Checkbox, Input, Pagination, Select, Table, Tag, Tooltip } from "antd";
+import type { ColumnsType } from "antd/es/table";
 import { toast } from "sonner";
 import {
   RhfInput,
@@ -53,16 +54,24 @@ import {
   Moon,
   Images,
   Search,
+  LayoutGrid,
+  Table2,
+  FolderCog,
+  BookOpen,
 } from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { SmartMedia } from "./SmartMedia";
 import { AdminLiveChatPanel } from "./admin/AdminLiveChatPanel";
 import { AdminTradeInAndApptsPanel } from "./admin/AdminTradeInAndApptsPanel";
 import { AdminMarketingAndReviewsPanel } from "./admin/AdminMarketingAndReviewsPanel";
+import { AdminOperationsDocsPanel } from "./admin/AdminOperationsDocsPanel";
+import { AdminStorefrontConfigPanel } from "./admin/AdminStorefrontConfigPanel";
+import { BulkSelectionBar } from "./admin/BulkSelectionBar";
 import { DeleteConfirmModal } from "./admin/DeleteConfirmModal";
+import { FaqPresetModal } from "./admin/FaqPresetModal";
 import { formatDateTimeVi, formatVnd, parseJsonSafe } from "@/lib/format";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
-import { getPaymentStatusMeta } from "@/lib/payment";
+import { getDeliveryMethodLabel, getPaymentStatusMeta } from "@/lib/payment";
 import { playNotificationChime } from "@/lib/sound";
 
 type TabKey =
@@ -77,7 +86,8 @@ type TabKey =
   | "blog"
   | "reviews"
   | "chat"
-  | "settings";
+  | "settings"
+  | "docs";
 
 interface CategoryRow {
   id: string;
@@ -194,6 +204,9 @@ interface SettingRow {
   ntfyServerUrl: string;
   ntfyTopic: string;
   cdnProvider: string;
+  homeQuickPicksJson?: string;
+  homePopularCategoriesJson?: string;
+  catalogFiltersJson?: string;
   bankId?: string;
   bankAccountNo?: string;
   bankAccountName?: string;
@@ -323,6 +336,7 @@ const DEFAULT_MENU_CONFIG: SidebarMenuItemConfig[] = [
   { key: "reviews", visible: true, customLabel: "" },
   { key: "chat", visible: true, customLabel: "" },
   { key: "settings", visible: true, customLabel: "" },
+  { key: "docs", visible: true, customLabel: "" },
 ];
 
 const DEFAULT_SIDEBAR_PREFS: SidebarPrefs = {
@@ -349,11 +363,16 @@ export function AdminDashboardClient({
   const [tab, setTab] = useState<TabKey>("overview");
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<{
-    type: "laptop" | "asset" | "category";
+    type: "laptop" | "laptops_bulk" | "asset" | "assets_bulk" | "category";
     id: string;
+    ids?: string[];
     title: string;
     description: string;
   } | null>(null);
+  const [selectedLaptopIds, setSelectedLaptopIds] = useState<string[]>([]);
+  const [selectedCdnIds, setSelectedCdnIds] = useState<string[]>([]);
+  const [cdnViewMode, setCdnViewMode] = useState<"table" | "grid">("table");
+  const [faqPresetModalOpen, setFaqPresetModalOpen] = useState(false);
   const [deletingItem, setDeletingItem] = useState(false);
   const [sidebarPrefs, setSidebarPrefs] = useState<SidebarPrefs>(DEFAULT_SIDEBAR_PREFS);
   const [sidebarSettingsOpen, setSidebarSettingsOpen] = useState(false);
@@ -459,6 +478,7 @@ export function AdminDashboardClient({
   const [laptops, setLaptops] = useState<LaptopRow[]>(initialLaptops);
   const [categories, setCategories] = useState<CategoryRow[]>(initialCategories);
   const [orders, setOrders] = useState<OrderRow[]>(initialOrders);
+  const [reloadingOrders, setReloadingOrders] = useState(false);
 
   // Laptops Tab Filter & Pagination State
   const [laptopSearch, setLaptopSearch] = useState("");
@@ -563,6 +583,63 @@ export function AdminDashboardClient({
   const [cdnSearch, setCdnSearch] = useState("");
   const [cdnPage, setCdnPage] = useState(1);
   const [cdnPageSize, setCdnPageSize] = useState(15);
+
+  // Orders Tab Filter & Pagination State
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState<string>("ALL");
+  const [orderPaymentFilter, setOrderPaymentFilter] = useState<string>("ALL");
+  const [orderMethodFilter, setOrderMethodFilter] = useState<string>("ALL");
+  const [orderPage, setOrderPage] = useState(1);
+  const [orderPageSize, setOrderPageSize] = useState(10);
+
+  const filteredOrders = useMemo(() => {
+    const q = orderSearch.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (orderStatusFilter !== "ALL" && o.status !== orderStatusFilter) return false;
+      if (
+        orderPaymentFilter !== "ALL" &&
+        (o.paymentStatus || "UNPAID") !== orderPaymentFilter
+      ) {
+        return false;
+      }
+      if (orderMethodFilter !== "ALL" && o.paymentMethod !== orderMethodFilter) {
+        return false;
+      }
+      if (q) {
+        const itemsText = o.items.map((i) => i.titleSnapshot).join(" ");
+        const hay = `${o.orderCode} ${o.customerName} ${o.customerPhone} ${o.shippingAddress} ${itemsText}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [
+    orders,
+    orderSearch,
+    orderStatusFilter,
+    orderPaymentFilter,
+    orderMethodFilter,
+  ]);
+
+  const totalOrderPages = Math.max(1, Math.ceil(filteredOrders.length / orderPageSize));
+  const safeOrderPage = Math.min(orderPage, totalOrderPages);
+  const paginatedOrders = useMemo(() => {
+    const start = (safeOrderPage - 1) * orderPageSize;
+    return filteredOrders.slice(start, start + orderPageSize);
+  }, [filteredOrders, safeOrderPage, orderPageSize]);
+
+  const hasOrderFilter =
+    Boolean(orderSearch.trim()) ||
+    orderStatusFilter !== "ALL" ||
+    orderPaymentFilter !== "ALL" ||
+    orderMethodFilter !== "ALL";
+
+  const resetOrderFilters = () => {
+    setOrderSearch("");
+    setOrderStatusFilter("ALL");
+    setOrderPaymentFilter("ALL");
+    setOrderMethodFilter("ALL");
+    setOrderPage(1);
+  };
 
   const filteredAssets = useMemo(() => {
     const q = cdnSearch.trim().toLowerCase();
@@ -922,6 +999,24 @@ export function AdminDashboardClient({
     });
   };
 
+  const handleReloadOrders = async () => {
+    setReloadingOrders(true);
+    try {
+      const res = await fetch("/api/orders", { cache: "no-store" });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.orders)) {
+        setOrders(data.orders);
+        notify("ok", `Đã tải lại ${data.orders.length} đơn hàng mới nhất!`);
+      } else {
+        notify("err", data.error || "Không thể tải lại danh sách đơn hàng");
+      }
+    } catch {
+      notify("err", "Lỗi kết nối khi tải lại đơn hàng");
+    } finally {
+      setReloadingOrders(false);
+    }
+  };
+
   const handleOrderAction = async (
     orderId: string,
     payload: {
@@ -1053,6 +1148,28 @@ export function AdminDashboardClient({
     });
   };
 
+  const handleBulkDeleteLaptops = () => {
+    if (selectedLaptopIds.length === 0) return;
+    setDeleteTarget({
+      type: "laptops_bulk",
+      id: "bulk-laptops",
+      ids: selectedLaptopIds,
+      title: `Xóa ${selectedLaptopIds.length} bài viết laptop`,
+      description: `Bạn có chắc muốn xóa ${selectedLaptopIds.length} bài viết laptop đã chọn? Hành động này không thể hoàn tác.`,
+    });
+  };
+
+  const handleBulkDeleteAssets = () => {
+    if (selectedCdnIds.length === 0) return;
+    setDeleteTarget({
+      type: "assets_bulk",
+      id: "bulk-assets",
+      ids: selectedCdnIds,
+      title: `Xóa ${selectedCdnIds.length} ảnh khỏi CDN`,
+      description: `Bạn có chắc muốn xóa ${selectedCdnIds.length} ảnh đã chọn khỏi thư viện CDN? Nếu ảnh đang gắn trên web, vị trí đó sẽ trở về ảnh mặc định.`,
+    });
+  };
+
   const executeDeleteTarget = async () => {
     if (!deleteTarget) return;
     setDeletingItem(true);
@@ -1063,19 +1180,69 @@ export function AdminDashboardClient({
         });
         if (res.ok) {
           setLaptops((prev) => prev.filter((l) => l.id !== deleteTarget.id));
+          setSelectedLaptopIds((prev) => prev.filter((id) => id !== deleteTarget.id));
           notify("ok", "Đã xóa bài viết.");
         } else {
           notify("err", "Không thể xóa bài viết.");
+        }
+      } else if (deleteTarget.type === "laptops_bulk" && deleteTarget.ids?.length) {
+        const idsToDelete = deleteTarget.ids;
+        const res = await fetch("/api/laptops/bulk-delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: idsToDelete }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          const idSet = new Set(idsToDelete);
+          setLaptops((prev) => prev.filter((l) => !idSet.has(l.id)));
+          setSelectedLaptopIds([]);
+          notify("ok", `Đã xóa ${data.deletedCount ?? idsToDelete.length} bài viết laptop.`);
+        } else {
+          notify("err", data.error || "Không thể xóa hàng loạt bài viết.");
         }
       } else if (deleteTarget.type === "asset") {
         const res = await fetch(`/api/media/${deleteTarget.id}`, {
           method: "DELETE",
         });
         if (res.ok) {
+          const removed = assets.find((a) => a.id === deleteTarget.id);
           setAssets((prev) => prev.filter((a) => a.id !== deleteTarget.id));
+          setSelectedCdnIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+          if (removed?.url) {
+            setSlots((prev) =>
+              prev.map((s) => (s.imageUrl === removed.url ? { ...s, imageUrl: null } : s))
+            );
+          }
           notify("ok", "Đã xóa ảnh khỏi thư viện.");
         } else {
           notify("err", "Không thể xóa ảnh.");
+        }
+      } else if (deleteTarget.type === "assets_bulk" && deleteTarget.ids?.length) {
+        const idsToDelete = deleteTarget.ids;
+        const res = await fetch("/api/media/bulk-delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: idsToDelete }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          const idSet = new Set(idsToDelete);
+          const clearedSet = new Set<string>(
+            Array.isArray(data.clearedUrls) ? data.clearedUrls : []
+          );
+          setAssets((prev) => prev.filter((a) => !idSet.has(a.id)));
+          setSelectedCdnIds([]);
+          if (clearedSet.size > 0) {
+            setSlots((prev) =>
+              prev.map((s) =>
+                s.imageUrl && clearedSet.has(s.imageUrl) ? { ...s, imageUrl: null } : s
+              )
+            );
+          }
+          notify("ok", `Đã xóa ${data.deletedCount ?? idsToDelete.length} ảnh khỏi CDN.`);
+        } else {
+          notify("err", data.error || "Không thể xóa hàng loạt ảnh CDN.");
         }
       } else if (deleteTarget.type === "category") {
         const res = await fetch(`/api/categories/${deleteTarget.id}`, {
@@ -1096,6 +1263,235 @@ export function AdminDashboardClient({
       setDeletingItem(false);
     }
   };
+
+  const formatBytes = (bytes: number): string => {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  };
+
+  const laptopColumns: ColumnsType<LaptopRow> = [
+    {
+      title: "Sản phẩm",
+      dataIndex: "title",
+      key: "title",
+      render: (_, l) => (
+        <div className="flex items-center gap-3 min-w-[240px]">
+          <SmartMedia
+            src={l.coverImageUrl}
+            alt={l.title}
+            placeholderColor={l.placeholderColor}
+            compact
+            className="h-12 w-20 shrink-0 rounded-lg border border-[var(--border)]"
+          />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Tag color="cyan" className="!m-0 !text-[10px]">
+                {l.category.badgeLabel}
+              </Tag>
+              {l.featured && (
+                <Tag color="gold" className="!m-0 !text-[10px]">
+                  NỔI BẬT
+                </Tag>
+              )}
+              <span className="text-[11px] text-[var(--muted)]">{l.brand}</span>
+            </div>
+            <div className="mt-1 font-hud text-xs sm:text-sm font-bold text-[var(--text)] line-clamp-1">
+              {l.title}
+            </div>
+            <div className="text-[11px] text-[var(--muted)] truncate">
+              {[l.cpu?.split("(")[0].trim(), l.ram?.split("(")[0].trim(), l.ssd?.split("(")[0].trim()]
+                .filter(Boolean)
+                .join(" • ")}
+            </div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "Giá bán",
+      dataIndex: "price",
+      key: "price",
+      width: 145,
+      sorter: (a, b) => a.price - b.price,
+      render: (_, l) => (
+        <div>
+          <div className="font-hud text-xs sm:text-sm font-bold text-[var(--amber)]">
+            {formatVnd(l.price)}
+          </div>
+          {l.originalPrice && l.originalPrice > l.price && (
+            <div className="text-[11px] text-[var(--muted)] line-through">
+              {formatVnd(l.originalPrice)}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: "Trạng thái",
+      dataIndex: "status",
+      key: "status",
+      width: 120,
+      render: (status: string) => {
+        const color =
+          status === "AVAILABLE"
+            ? "green"
+            : status === "SOLD"
+            ? "red"
+            : status === "PREORDER"
+            ? "gold"
+            : "default";
+        return <Tag color={color}>{status}</Tag>;
+      },
+    },
+    {
+      title: "Lượt xem",
+      dataIndex: "views",
+      key: "views",
+      width: 105,
+      sorter: (a, b) => a.views - b.views,
+      render: (views: number) => (
+        <span className="font-hud text-xs text-[var(--muted)]">{views}</span>
+      ),
+    },
+    {
+      title: "Thao tác",
+      key: "actions",
+      width: 185,
+      fixed: "right",
+      render: (_, l) => (
+        <div className="flex items-center gap-1.5">
+          <Link
+            href={`/laptop/${l.slug}`}
+            target="_blank"
+            className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud text-[11px] text-[var(--cyan)] hover:border-cyan-400"
+          >
+            Xem
+          </Link>
+          <button
+            type="button"
+            onClick={() => openEditLaptop(l)}
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--amber)]/50 bg-[var(--amber)]/10 px-2.5 py-1 font-hud text-[11px] text-[var(--amber)]"
+          >
+            <Edit3 className="h-3 w-3" /> Sửa
+          </button>
+          <button
+            type="button"
+            onClick={() => handleDeleteLaptop(l.id)}
+            aria-label={`Xóa ${l.title}`}
+            className="inline-flex items-center justify-center rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 p-1.5 text-[var(--red)] hover:bg-[var(--red)]/20"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  const cdnColumns: ColumnsType<MediaAssetRow> = [
+    {
+      title: "Ảnh",
+      dataIndex: "url",
+      key: "preview",
+      width: 96,
+      render: (_, a) => (
+        <div className="h-12 w-20 overflow-hidden rounded border border-[var(--border)] bg-black/40">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={a.url}
+            alt={a.altText}
+            loading="lazy"
+            className="h-full w-full object-cover"
+          />
+        </div>
+      ),
+    },
+    {
+      title: "Tên file & Alt",
+      dataIndex: "filename",
+      key: "filename",
+      render: (_, a) => (
+        <div className="min-w-[180px] max-w-[320px]">
+          <Tooltip title={a.filename}>
+            <div className="truncate font-hud text-xs font-bold text-[var(--text)]">
+              {a.filename}
+            </div>
+          </Tooltip>
+          <div className="truncate text-[11px] text-[var(--muted)]">
+            {a.altText || a.url}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "Nguồn",
+      dataIndex: "provider",
+      key: "provider",
+      width: 115,
+      render: (provider: string, a) => (
+        <div>
+          <Tag color="cyan" className="!m-0 uppercase">
+            {provider}
+          </Tag>
+          <div className="mt-0.5 text-[10px] text-[var(--muted)]">{a.mimeType}</div>
+        </div>
+      ),
+    },
+    {
+      title: "Dung lượng",
+      dataIndex: "sizeBytes",
+      key: "sizeBytes",
+      width: 115,
+      sorter: (a, b) => a.sizeBytes - b.sizeBytes,
+      render: (sizeBytes: number) => (
+        <span className="font-mono text-xs text-[var(--muted)]">
+          {formatBytes(sizeBytes)}
+        </span>
+      ),
+    },
+    {
+      title: "Ngày tải lên",
+      dataIndex: "createdAt",
+      key: "createdAt",
+      width: 155,
+      sorter: (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      render: (createdAt: Date | string) => (
+        <span className="text-xs text-[var(--muted)]">
+          {formatDateTimeVi(createdAt)}
+        </span>
+      ),
+    },
+    {
+      title: "Thao tác",
+      key: "actions",
+      width: 145,
+      fixed: "right",
+      render: (_, a) => (
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText(a.url);
+              notify("ok", "Đã copy link ảnh!");
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-[11px] text-[var(--cyan)] hover:border-cyan-400"
+          >
+            <Copy className="h-3 w-3" /> Copy
+          </button>
+          <button
+            type="button"
+            onClick={() => handleDeleteAsset(a.id)}
+            aria-label={`Xóa ${a.filename}`}
+            className="inline-flex items-center justify-center rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 p-1.5 text-[var(--red)] hover:bg-[var(--red)]/20"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ),
+    },
+  ];
 
   const availableCount = laptops.filter((l) => l.status === "AVAILABLE").length;
   const newOrderCount = orders.filter((o) => o.status === "NEW").length;
@@ -1120,6 +1516,7 @@ export function AdminDashboardClient({
     reviews: { defaultLabel: "Đánh giá khách", icon: Star },
     chat: { defaultLabel: "Live Chat", icon: MessageCircle, badge: chatUnreadCount },
     settings: { defaultLabel: "Cài đặt & Tích hợp", icon: Settings },
+    docs: { defaultLabel: "Tài liệu vận hành", icon: BookOpen },
   };
 
   const orderedMenuItems = sidebarPrefs.menuConfig.map((cfg) => ({
@@ -1531,7 +1928,15 @@ export function AdminDashboardClient({
               )}
             </div>
 
-            {paginatedLaptops.length === 0 ? (
+            <BulkSelectionBar
+              selectedCount={selectedLaptopIds.length}
+              itemLabel="bài viết laptop"
+              onClear={() => setSelectedLaptopIds([])}
+              onBulkDelete={handleBulkDeleteLaptops}
+              deleting={deletingItem}
+            />
+
+            {filteredLaptops.length === 0 ? (
               <div className="hud-frame rounded-xl p-8 text-center space-y-3">
                 <p className="text-sm text-[var(--muted)]">
                   Không có bài viết laptop nào khớp bộ lọc hiện tại.
@@ -1547,105 +1952,33 @@ export function AdminDashboardClient({
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3">
-                {paginatedLaptops.map((l) => (
-                  <div
-                    key={l.id}
-                    className="hud-frame rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <SmartMedia
-                        src={l.coverImageUrl}
-                        alt={l.title}
-                        placeholderColor={l.placeholderColor}
-                        compact
-                        className="h-16 w-24 shrink-0 rounded-lg border border-[var(--border)]"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded bg-cyan-500/15 px-2 py-0.5 font-hud text-[10px] text-cyan-300">
-                            {l.category.badgeLabel}
-                          </span>
-                          <span
-                            className={`rounded px-2 py-0.5 font-hud text-[10px] font-bold ${
-                              l.status === "AVAILABLE"
-                                ? "bg-[var(--teal)]/20 text-[var(--teal)]"
-                                : "bg-[var(--red)]/20 text-[var(--red)]"
-                            }`}
-                          >
-                            {l.status}
-                          </span>
-                          {l.featured && (
-                            <span className="rounded bg-[var(--amber)]/20 px-2 py-0.5 font-hud text-[10px] font-bold text-[var(--amber)]">
-                              NỔI BẬT
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="mt-1 font-hud text-sm font-bold text-[var(--text)] line-clamp-1">
-                          {l.title}
-                        </h3>
-                        <div className="mt-0.5 text-xs text-[var(--muted)]">
-                          <span className="font-hud font-bold text-[var(--amber)]">
-                            {formatVnd(l.price)}
-                          </span>{" "}
-                          • {l.brand} • {l.views} xem
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Link
-                        href={`/laptop/${l.slug}`}
-                        target="_blank"
-                        className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 font-hud text-xs text-cyan-300 hover:border-cyan-400"
-                      >
-                        Xem
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => openEditLaptop(l)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--amber)]/50 bg-[var(--amber)]/10 px-3 py-1.5 font-hud text-xs text-[var(--amber)]"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" /> Sửa
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteLaptop(l.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 px-2.5 py-1.5 font-hud text-xs text-[var(--red)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Pagination Bar (Ant Design) */}
-            {filteredLaptops.length > 0 && (
-              <div className="hud-frame rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <span className="font-hud text-xs text-[var(--muted)]">
-                  Hiển thị{" "}
-                  <strong className="text-[var(--text)]">
-                    {(safeLaptopPage - 1) * laptopPageSize + 1}–
-                    {Math.min(safeLaptopPage * laptopPageSize, filteredLaptops.length)}
-                  </strong>{" "}
-                  trong{" "}
-                  <strong className="text-[var(--amber)]">{filteredLaptops.length}</strong>{" "}
-                  bài viết
-                </span>
-                <Pagination
-                  current={safeLaptopPage}
-                  pageSize={laptopPageSize}
-                  total={filteredLaptops.length}
-                  showSizeChanger
-                  pageSizeOptions={["10", "20", "50"]}
-                  onChange={(page, size) => {
-                    setLaptopPage(page);
-                    if (size && size !== laptopPageSize) {
-                      setLaptopPageSize(size);
-                      setLaptopPage(1);
-                    }
+              <div className="hud-frame rounded-xl overflow-hidden p-2 sm:p-3">
+                <Table<LaptopRow>
+                  rowKey="id"
+                  size="middle"
+                  columns={laptopColumns}
+                  dataSource={filteredLaptops}
+                  scroll={{ x: 860 }}
+                  rowSelection={{
+                    selectedRowKeys: selectedLaptopIds,
+                    preserveSelectedRowKeys: true,
+                    onChange: (keys) => setSelectedLaptopIds(keys.map(String)),
+                  }}
+                  pagination={{
+                    current: safeLaptopPage,
+                    pageSize: laptopPageSize,
+                    total: filteredLaptops.length,
+                    showSizeChanger: true,
+                    pageSizeOptions: ["10", "20", "50"],
+                    showTotal: (total, range) =>
+                      `Hiển thị ${range[0]}–${range[1]} trong ${total} bài viết`,
+                    onChange: (page, size) => {
+                      setLaptopPage(page);
+                      if (size && size !== laptopPageSize) {
+                        setLaptopPageSize(size);
+                        setLaptopPage(1);
+                      }
+                    },
                   }}
                 />
               </div>
@@ -1842,7 +2175,7 @@ export function AdminDashboardClient({
           </div>
         )}
 
-        {/* TAB 3B: CDN MEDIA LIBRARY WITH PAGINATION */}
+        {/* TAB 3B: CDN MEDIA LIBRARY WITH TABLE/GRID VIEW, MULTI-SELECT & PAGINATION */}
         {tab === "cdn" && (
           <div className="space-y-4">
             <div className="hud-frame hud-chamfer p-4 sm:p-5 space-y-4">
@@ -1858,7 +2191,7 @@ export function AdminDashboardClient({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative w-56 sm:w-64">
+                  <div className="relative w-52 sm:w-60">
                     <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--muted)]" />
                     <input
                       type="text"
@@ -1870,6 +2203,34 @@ export function AdminDashboardClient({
                       placeholder="Tìm tên ảnh, alt, provider..."
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] pl-8 pr-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
                     />
+                  </div>
+
+                  {/* View Mode Switcher: Table (AntD) vs Grid */}
+                  <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setCdnViewMode("table")}
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-hud text-[11px] font-semibold transition-colors ${
+                        cdnViewMode === "table"
+                          ? "bg-cyan-500/20 text-[var(--cyan)]"
+                          : "text-[var(--muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      <Table2 className="h-3.5 w-3.5" />
+                      Bảng
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCdnViewMode("grid")}
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-hud text-[11px] font-semibold transition-colors ${
+                        cdnViewMode === "grid"
+                          ? "bg-cyan-500/20 text-[var(--cyan)]"
+                          : "text-[var(--muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" />
+                      Lưới
+                    </button>
                   </div>
 
                   <label className="hud-btn-purple hud-chamfer-sm cursor-pointer inline-flex items-center gap-2 px-4 py-2 font-hud text-xs">
@@ -1888,61 +2249,143 @@ export function AdminDashboardClient({
                 </div>
               </div>
 
+              <BulkSelectionBar
+                selectedCount={selectedCdnIds.length}
+                itemLabel="ảnh CDN"
+                onClear={() => setSelectedCdnIds([])}
+                onBulkDelete={handleBulkDeleteAssets}
+                deleting={deletingItem}
+              />
+
               {filteredAssets.length === 0 ? (
                 <p className="py-10 text-center text-xs text-[var(--muted)]">
                   {assets.length === 0
                     ? "Chưa có ảnh nào được upload. Bạn có thể upload ảnh sản phẩm hoặc banner bất kỳ lúc nào."
                     : "Không có ảnh nào khớp từ khóa tìm kiếm."}
                 </p>
+              ) : cdnViewMode === "table" ? (
+                <Table<MediaAssetRow>
+                  rowKey="id"
+                  size="middle"
+                  columns={cdnColumns}
+                  dataSource={filteredAssets}
+                  scroll={{ x: 820 }}
+                  rowSelection={{
+                    selectedRowKeys: selectedCdnIds,
+                    preserveSelectedRowKeys: true,
+                    onChange: (keys) => setSelectedCdnIds(keys.map(String)),
+                  }}
+                  pagination={{
+                    current: safeCdnPage,
+                    pageSize: cdnPageSize,
+                    total: filteredAssets.length,
+                    showSizeChanger: true,
+                    pageSizeOptions: ["10", "15", "20", "30"],
+                    showTotal: (total, range) =>
+                      `Hiển thị ${range[0]}–${range[1]} trong ${total} ảnh CDN`,
+                    onChange: (page, size) => {
+                      setCdnPage(page);
+                      if (size && size !== cdnPageSize) {
+                        setCdnPageSize(size);
+                        setCdnPage(1);
+                      }
+                    },
+                  }}
+                />
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  {paginatedAssets.map((a) => (
-                    <div
-                      key={a.id}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2 space-y-2"
+                <>
+                  <div className="flex items-center justify-between text-xs text-[var(--muted)]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const pageIds = paginatedAssets.map((a) => a.id);
+                        const allSelectedOnPage = pageIds.every((id) =>
+                          selectedCdnIds.includes(id)
+                        );
+                        setSelectedCdnIds((prev) =>
+                          allSelectedOnPage
+                            ? prev.filter((id) => !pageIds.includes(id))
+                            : Array.from(new Set([...prev, ...pageIds]))
+                        );
+                      }}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1 font-hud text-[11px] font-semibold text-[var(--cyan)] hover:border-cyan-400"
                     >
-                      <div className="relative aspect-video overflow-hidden rounded bg-black/40">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={a.url}
-                          alt={a.altText}
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                        <span className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 font-hud text-[9px] uppercase text-cyan-300">
-                          {a.provider}
-                        </span>
-                      </div>
-                      <div className="truncate text-[11px] font-medium text-[var(--text)]" title={a.filename}>
-                        {a.filename}
-                      </div>
-                      <div className="flex items-center justify-between gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(a.url);
-                            notify("ok", "Đã copy link ảnh!");
-                          }}
-                          className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-1 text-[10px] text-[var(--cyan)] hover:border-cyan-400"
+                      {paginatedAssets.every((a) => selectedCdnIds.includes(a.id))
+                        ? "Bỏ chọn trang này"
+                        : "Chọn tất cả trang này"}
+                    </button>
+                    <span>Trang {safeCdnPage}/{totalCdnPages}</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                    {paginatedAssets.map((a) => {
+                      const isSelected = selectedCdnIds.includes(a.id);
+                      return (
+                        <div
+                          key={a.id}
+                          className={`rounded-lg border p-2 space-y-2 transition-colors ${
+                            isSelected
+                              ? "border-[var(--amber)] bg-amber-500/10"
+                              : "border-[var(--border)] bg-[var(--surface-2)]"
+                          }`}
                         >
-                          <Copy className="h-3 w-3" /> Copy URL
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteAsset(a.id)}
-                          aria-label={`Xóa ${a.filename}`}
-                          className="rounded p-1 text-[var(--red)] hover:bg-[var(--red)]/10"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                          <div className="relative aspect-video overflow-hidden rounded bg-black/40">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={a.url}
+                              alt={a.altText}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                            <div className="absolute left-1.5 top-1.5 rounded bg-black/65 p-0.5 leading-none">
+                              <Checkbox
+                                checked={isSelected}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setSelectedCdnIds((prev) =>
+                                    checked
+                                      ? Array.from(new Set([...prev, a.id]))
+                                      : prev.filter((id) => id !== a.id)
+                                  );
+                                }}
+                              />
+                            </div>
+                            <span className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 font-hud text-[9px] uppercase text-cyan-300">
+                              {a.provider}
+                            </span>
+                          </div>
+                          <div className="truncate text-[11px] font-medium text-[var(--text)]" title={a.filename}>
+                            {a.filename}
+                          </div>
+                          <div className="flex items-center justify-between gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(a.url);
+                                notify("ok", "Đã copy link ảnh!");
+                              }}
+                              className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-1 text-[10px] text-[var(--cyan)] hover:border-cyan-400"
+                            >
+                              <Copy className="h-3 w-3" /> Copy URL
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteAsset(a.id)}
+                              aria-label={`Xóa ${a.filename}`}
+                              className="rounded p-1 text-[var(--red)] hover:bg-[var(--red)]/10"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </div>
 
-            {filteredAssets.length > 0 && (
+            {cdnViewMode === "grid" && filteredAssets.length > 0 && (
               <div className="hud-frame rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <span className="font-hud text-xs text-[var(--muted)]">
                   Hiển thị{" "}
@@ -1976,17 +2419,143 @@ export function AdminDashboardClient({
         {/* TAB 4: ORDERS */}
         {tab === "orders" && (
           <div className="space-y-4">
-            <h2 className="font-hud text-lg font-bold text-[var(--text)]">
-              Đơn hàng khách đặt ({orders.length})
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="font-hud text-lg font-bold text-[var(--text)]">
+                  Đơn hàng khách đặt ({orders.length})
+                </h2>
+                {hasOrderFilter && (
+                  <span className="text-xs text-[var(--muted)]">
+                    Đang khớp:{" "}
+                    <strong className="text-[var(--amber)]">
+                      {filteredOrders.length}
+                    </strong>{" "}
+                    đơn hàng
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleReloadOrders}
+                disabled={reloadingOrders}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/45 bg-cyan-500/12 px-3 py-1.5 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20 disabled:opacity-60 transition-colors"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${reloadingOrders ? "animate-spin" : ""}`}
+                />
+                {reloadingOrders ? "Đang tải..." : "Tải lại"}
+              </button>
+            </div>
 
-            {orders.length === 0 ? (
-              <div className="hud-frame hud-chamfer p-8 text-center text-sm text-[var(--muted)]">
-                Chưa có đơn hàng nào. Khi khách bấm đặt mua, đơn sẽ hiện ở đây và tự đẩy sang Google Sheets + báo điện thoại.
+            {/* Orders Filter Toolbar */}
+            <div className="hud-frame rounded-xl p-3.5 space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+                <div className="lg:col-span-4">
+                  <Input
+                    value={orderSearch}
+                    onChange={(e) => {
+                      setOrderSearch(e.target.value);
+                      setOrderPage(1);
+                    }}
+                    prefix={<Search className="h-3.5 w-3.5 text-[var(--muted)]" />}
+                    placeholder="Tìm mã đơn, tên khách, SĐT, tên máy..."
+                    allowClear
+                  />
+                </div>
+                <div className="lg:col-span-3">
+                  <Select
+                    value={orderStatusFilter}
+                    onChange={(val) => {
+                      setOrderStatusFilter(val);
+                      setOrderPage(1);
+                    }}
+                    className="!w-full"
+                    options={[
+                      { value: "ALL", label: "Tiến độ: Tất cả" },
+                      { value: "NEW", label: "Mới đặt" },
+                      { value: "CONFIRMED", label: "Đã xác nhận" },
+                      { value: "SHIPPING", label: "Đang giao" },
+                      { value: "COMPLETED", label: "Hoàn thành" },
+                      { value: "CANCELLED", label: "Đã hủy" },
+                    ]}
+                  />
+                </div>
+                <div className="lg:col-span-3">
+                  <Select
+                    value={orderPaymentFilter}
+                    onChange={(val) => {
+                      setOrderPaymentFilter(val);
+                      setOrderPage(1);
+                    }}
+                    className="!w-full"
+                    options={[
+                      { value: "ALL", label: "Thanh toán: Tất cả" },
+                      { value: "UNPAID", label: "Chờ thanh toán" },
+                      { value: "CUSTOMER_REPORTED", label: "Khách báo đã CK" },
+                      { value: "PAYMENT_ISSUE", label: "Chưa nhận được tiền / Lỗi CK" },
+                      { value: "DEPOSIT_PAID", label: "Đã nhận cọc COD" },
+                      { value: "PAID", label: "Đã thanh toán đủ" },
+                    ]}
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <Select
+                    value={orderMethodFilter}
+                    onChange={(val) => {
+                      setOrderMethodFilter(val);
+                      setOrderPage(1);
+                    }}
+                    className="!w-full"
+                    options={[
+                      { value: "ALL", label: "Mọi PT" },
+                      { value: "COD", label: "COD" },
+                      { value: "BANK_TRANSFER", label: "VietQR CK" },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {hasOrderFilter && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)]/60 pt-2 text-xs">
+                  <span className="text-[var(--muted)]">
+                    Tìm thấy{" "}
+                    <strong className="text-[var(--amber)]">
+                      {filteredOrders.length}
+                    </strong>{" "}
+                    đơn hàng phù hợp
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetOrderFilters}
+                    className="rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 px-2.5 py-1 font-hud text-[11px] text-[var(--red)] hover:bg-[var(--red)]/20"
+                  >
+                    Xóa bộ lọc
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {filteredOrders.length === 0 ? (
+              <div className="hud-frame hud-chamfer p-8 text-center space-y-3 text-sm text-[var(--muted)]">
+                <p>
+                  {orders.length === 0
+                    ? "Chưa có đơn hàng nào. Khi khách bấm đặt mua, đơn sẽ hiện ở đây và tự đẩy sang Google Sheets + báo điện thoại."
+                    : "Không có đơn hàng nào khớp bộ lọc hiện tại."}
+                </p>
+                {hasOrderFilter && (
+                  <button
+                    type="button"
+                    onClick={resetOrderFilters}
+                    className="hud-btn-gold hud-chamfer-sm px-4 py-2 font-hud text-xs uppercase"
+                  >
+                    Xem lại tất cả
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="space-y-3">
-                {orders.map((o) => (
+              <>
+                <div className="space-y-3">
+                  {paginatedOrders.map((o) => (
                   <div
                     key={o.id}
                     className="hud-frame rounded-xl p-4 space-y-3"
@@ -2009,19 +2578,22 @@ export function AdminDashboardClient({
                         >
                           {getPaymentStatusMeta(o.paymentStatus).label}
                         </span>
-                        <select
+                        <Select
+                          size="small"
                           value={o.paymentStatus || "UNPAID"}
-                          onChange={(e) =>
-                            handleOrderAction(o.id, { paymentStatus: e.target.value })
+                          onChange={(val) =>
+                            handleOrderAction(o.id, { paymentStatus: val })
                           }
                           aria-label="Trạng thái thanh toán"
-                          className="rounded-lg border border-cyan-400/40 bg-[var(--surface-2)] px-2.5 py-1 font-hud text-xs text-cyan-300"
-                        >
-                          <option value="UNPAID">TT: Chờ thanh toán</option>
-                          <option value="CUSTOMER_REPORTED">TT: Khách báo đã CK</option>
-                          <option value="DEPOSIT_PAID">TT: Đã nhận cọc COD</option>
-                          <option value="PAID">TT: Đã thanh toán đủ</option>
-                        </select>
+                          className="!min-w-[205px]"
+                          options={[
+                            { value: "UNPAID", label: "TT: Chờ thanh toán" },
+                            { value: "CUSTOMER_REPORTED", label: "TT: Khách báo đã CK" },
+                            { value: "PAYMENT_ISSUE", label: "TT: Chưa nhận tiền / Lỗi CK" },
+                            { value: "DEPOSIT_PAID", label: "TT: Đã nhận cọc COD" },
+                            { value: "PAID", label: "TT: Đã thanh toán đủ" },
+                          ]}
+                        />
                         <select
                           value={o.status}
                           onChange={(e) =>
@@ -2054,7 +2626,7 @@ export function AdminDashboardClient({
                         <div className="text-[var(--muted)]">
                           {o.deliveryMethod === "SHOP_PICKUP"
                             ? "Nhận tại shop"
-                            : `Giao đến: ${o.shippingAddress}`}
+                            : `${getDeliveryMethodLabel(o.deliveryMethod)}: ${o.shippingAddress}`}
                         </div>
                         {o.note && (
                           <div className="text-cyan-300">Ghi chú: {o.note}</div>
@@ -2098,8 +2670,10 @@ export function AdminDashboardClient({
                             </span>
                           )}
                         </div>
-                        {(o.paymentStatus === "UNPAID" ||
-                          o.paymentStatus === "CUSTOMER_REPORTED") && (
+                        {o.status !== "CANCELLED" &&
+                          (o.paymentStatus === "UNPAID" ||
+                            o.paymentStatus === "CUSTOMER_REPORTED" ||
+                            o.paymentStatus === "PAYMENT_ISSUE") && (
                           <div className="flex flex-wrap gap-1.5 pt-1">
                             {(o.paymentMethod === "COD" || (o.depositAmount ?? 0) > 0) && (
                               <button
@@ -2127,6 +2701,19 @@ export function AdminDashboardClient({
                             >
                               ✓ Xác nhận đã thanh toán đủ
                             </button>
+                            {o.paymentStatus === "CUSTOMER_REPORTED" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleOrderAction(o.id, {
+                                    paymentStatus: "PAYMENT_ISSUE",
+                                  })
+                                }
+                                className="rounded border border-red-400/50 bg-red-500/15 px-2 py-1 font-hud text-[11px] font-bold text-red-300 hover:bg-red-500/25"
+                              >
+                                ⚠ Chưa nhận được tiền / Lỗi CK
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -2180,6 +2767,34 @@ export function AdminDashboardClient({
                   </div>
                 ))}
               </div>
+
+              <div className="hud-frame rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span className="font-hud text-xs text-[var(--muted)]">
+                  Hiển thị{" "}
+                  <strong className="text-[var(--text)]">
+                    {(safeOrderPage - 1) * orderPageSize + 1}–
+                    {Math.min(safeOrderPage * orderPageSize, filteredOrders.length)}
+                  </strong>{" "}
+                  trong{" "}
+                  <strong className="text-[var(--amber)]">{filteredOrders.length}</strong>{" "}
+                  đơn hàng
+                </span>
+                <Pagination
+                  current={safeOrderPage}
+                  pageSize={orderPageSize}
+                  total={filteredOrders.length}
+                  showSizeChanger
+                  pageSizeOptions={["10", "20", "50"]}
+                  onChange={(page, size) => {
+                    setOrderPage(page);
+                    if (size && size !== orderPageSize) {
+                      setOrderPageSize(size);
+                      setOrderPage(1);
+                    }
+                  }}
+                />
+              </div>
+            </>
             )}
           </div>
         )}
@@ -2222,6 +2837,7 @@ export function AdminDashboardClient({
 
         {/* TAB 5: SETTINGS & INTEGRATIONS */}
         {tab === "settings" && (
+          <div className="space-y-6">
           <form onSubmit={handleSaveSettings} className="space-y-6">
             <div className="hud-frame hud-chamfer p-5 space-y-4">
               <h2 className="font-hud text-base font-bold text-[var(--amber)]">
@@ -2495,6 +3111,25 @@ export function AdminDashboardClient({
               Lưu Tất Cả Cấu Hình
             </button>
           </form>
+
+          <AdminStorefrontConfigPanel
+            categories={categories}
+            initialHomeQuickPicksJson={setting.homeQuickPicksJson}
+            initialHomePopularCategoriesJson={setting.homePopularCategoriesJson}
+            initialCatalogFiltersJson={setting.catalogFiltersJson}
+            onSaved={(updated) =>
+              setSetting((prev) => ({
+                ...prev,
+                ...updated,
+              }))
+            }
+          />
+          </div>
+        )}
+
+        {/* TAB: OPERATIONS DOCS */}
+        {tab === "docs" && (
+          <AdminOperationsDocsPanel onNavigateTab={(k) => setTab(k as TabKey)} />
         )}
         </main>
       </div>
@@ -2866,7 +3501,14 @@ export function AdminDashboardClient({
                         <span className="font-hud text-xs font-bold uppercase text-cyan-300">
                           Hỏi đáp (FAQ) ({faqFieldArray.fields.length})
                         </span>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setFaqPresetModalOpen(true)}
+                            className="inline-flex items-center gap-1 rounded border border-purple-400/50 bg-purple-500/15 px-2.5 py-1 font-hud text-[11px] text-purple-300 hover:bg-purple-500/25"
+                          >
+                            <FolderCog className="h-3 w-3" /> Quản lý bộ câu hỏi
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -3418,6 +4060,15 @@ export function AdminDashboardClient({
         loading={deletingItem}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={executeDeleteTarget}
+      />
+
+      <FaqPresetModal
+        open={faqPresetModalOpen}
+        onClose={() => setFaqPresetModalOpen(false)}
+        onApplyPreset={(faqs) => {
+          faqFieldArray.replace(faqs);
+          toast.success(`Đã áp dụng bộ ${faqs.length} câu hỏi FAQ!`);
+        }}
       />
     </div>
   );

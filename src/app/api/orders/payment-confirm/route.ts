@@ -57,7 +57,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (parsed.data.action === "report_transferred" && order.paymentStatus === "UNPAID") {
+  if (
+    parsed.data.action === "report_transferred" &&
+    order.status !== "CANCELLED" &&
+    (order.paymentStatus === "UNPAID" || order.paymentStatus === "PAYMENT_ISSUE")
+  ) {
     const updated = await prisma.order.update({
       where: { id: order.id },
       data: { paymentStatus: "CUSTOMER_REPORTED" },

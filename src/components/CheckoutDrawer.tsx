@@ -43,14 +43,19 @@ const checkoutSchema = z
       .string()
       .trim()
       .regex(/^(0|\+84)[0-9]{8,10}$/, "Số điện thoại chưa đúng định dạng Việt Nam"),
-    deliveryMethod: z.enum(["SHOP_PICKUP", "DELIVERY"]).default("SHOP_PICKUP"),
+    deliveryMethod: z
+      .enum(["SHOP_PICKUP", "FREE_CITY_20KM", "DELIVERY"])
+      .default("SHOP_PICKUP"),
     shippingAddress: z.string().trim().max(300).optional().default(""),
     paymentMethod: z.enum(["COD", "BANK_TRANSFER"]).default("COD"),
+    optionalDeposit: z.boolean().optional().default(false),
     note: z.string().trim().max(500).optional().default(""),
     websiteTrap: z.string().optional().default(""),
   })
   .refine(
-    (v) => v.deliveryMethod !== "DELIVERY" || (v.shippingAddress?.trim().length ?? 0) >= 5,
+    (v) =>
+      (v.deliveryMethod !== "DELIVERY" && v.deliveryMethod !== "FREE_CITY_20KM") ||
+      (v.shippingAddress?.trim().length ?? 0) >= 5,
     {
       message: "Vui lòng nhập địa chỉ nhận máy chi tiết",
       path: ["shippingAddress"],
@@ -86,6 +91,7 @@ export function CheckoutDrawer({
       deliveryMethod: "SHOP_PICKUP",
       shippingAddress: "",
       paymentMethod: "COD",
+      optionalDeposit: false,
       note: "",
       websiteTrap: "",
     },
@@ -414,7 +420,7 @@ export function CheckoutDrawer({
                   placeholder="09xx xxx xxx"
                 />
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => form.setValue("deliveryMethod", "SHOP_PICKUP")}
@@ -424,8 +430,20 @@ export function CheckoutDrawer({
                         : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
                     }`}
                   >
-                    <div className="font-hud font-bold">Xem & Lấy Tại Shop</div>
-                    <div className="mt-0.5 text-[11px] opacity-80">30/7 Nguyễn Hiến Lê</div>
+                    <div className="font-hud font-bold">Lấy Tại Shop</div>
+                    <div className="mt-0.5 text-[11px] opacity-80">Không bắt buộc cọc</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => form.setValue("deliveryMethod", "FREE_CITY_20KM")}
+                    className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                      deliveryMethod === "FREE_CITY_20KM"
+                        ? "border-emerald-400 bg-emerald-500/15 text-[var(--text)]"
+                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                    }`}
+                  >
+                    <div className="font-hud font-bold">Miễn phí nội thành ≤20km</div>
+                    <div className="mt-0.5 text-[11px] opacity-80">Giao miễn phí 0đ</div>
                   </button>
                   <button
                     type="button"
@@ -437,15 +455,48 @@ export function CheckoutDrawer({
                     }`}
                   >
                     <div className="font-hud font-bold">Giao Hàng Tận Nơi</div>
-                    <div className="mt-0.5 text-[11px] opacity-80">HCM 1-2h / COD toàn quốc</div>
+                    <div className="mt-0.5 text-[11px] opacity-80">COD toàn quốc</div>
                   </button>
                 </div>
 
-                {deliveryMethod === "DELIVERY" && (
+                {(deliveryMethod === "SHOP_PICKUP" || deliveryMethod === "FREE_CITY_20KM") && (
+                  <div className="rounded-lg border border-cyan-400/35 bg-cyan-500/10 p-2.5 text-[11px] text-cyan-200 space-y-1.5">
+                    <div>
+                      {deliveryMethod === "SHOP_PICKUP" ? (
+                        <>
+                          Nhận tại shop ({storeAddress}): <strong>Không bắt buộc cọc</strong>. Bạn có thể chọn cọc trước để Shop ưu tiên giữ máy cho bạn.
+                        </>
+                      ) : (
+                        <>
+                          Giao miễn phí nội thành (≤20km): <strong>Không bắt buộc cọc</strong>. Bạn có thể chọn cọc trước để Shop ưu tiên giữ máy cho bạn.
+                        </>
+                      )}
+                    </div>
+                    {paymentMethod === "COD" && (
+                      <label className="flex items-center gap-2 cursor-pointer text-[var(--amber)] font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(form.watch("optionalDeposit"))}
+                          onChange={(e) =>
+                            form.setValue("optionalDeposit", e.target.checked)
+                          }
+                          className="h-3.5 w-3.5 accent-amber-400"
+                        />
+                        <span>Đặt cọc trước để ưu tiên giữ máy (tùy chọn)</span>
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                {(deliveryMethod === "DELIVERY" || deliveryMethod === "FREE_CITY_20KM") && (
                   <RhfInput
                     control={form.control}
                     name="shippingAddress"
-                    label="Địa chỉ nhận máy"
+                    label={
+                      deliveryMethod === "FREE_CITY_20KM"
+                        ? "Địa chỉ nhận máy (nội thành ≤20km)"
+                        : "Địa chỉ nhận máy"
+                    }
                     required
                     placeholder="Số nhà, đường, phường/xã, quận/huyện..."
                   />

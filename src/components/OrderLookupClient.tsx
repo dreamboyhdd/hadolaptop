@@ -201,7 +201,8 @@ export function OrderLookupClient({
     activeOrder &&
     activeOrder.status !== "CANCELLED" &&
     (activeOrder.paymentStatus === "UNPAID" ||
-      activeOrder.paymentStatus === "CUSTOMER_REPORTED") &&
+      activeOrder.paymentStatus === "CUSTOMER_REPORTED" ||
+      activeOrder.paymentStatus === "PAYMENT_ISSUE") &&
     (activeOrder.paymentMethod === "BANK_TRANSFER" || isCodDeposit)
       ? buildVietQrUrl({
           bankId,
@@ -489,7 +490,7 @@ export function OrderLookupClient({
                   <img
                     src={qrUrl}
                     alt="VietQR thanh toán"
-                    className="h-56 w-56 sm:h-64 sm:w-64 object-contain"
+                    className="h-72 w-72 sm:h-[340px] sm:w-[340px] object-contain"
                   />
                 </div>
                 <div className="text-xs sm:text-sm space-y-2 w-full">
@@ -524,7 +525,8 @@ export function OrderLookupClient({
 
             <div className="flex flex-wrap gap-2">
               {activeOrder.status !== "CANCELLED" &&
-                activeOrder.paymentStatus === "UNPAID" &&
+                (activeOrder.paymentStatus === "UNPAID" ||
+                  activeOrder.paymentStatus === "PAYMENT_ISSUE") &&
                 (activeOrder.paymentMethod === "BANK_TRANSFER" || isCodDeposit) && (
                   <button
                     type="button"
@@ -533,7 +535,9 @@ export function OrderLookupClient({
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--teal)] px-3 py-1.5 text-xs font-bold text-slate-950 hover:brightness-110 disabled:opacity-50"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Tôi đã chuyển khoản xong
+                    {activeOrder.paymentStatus === "PAYMENT_ISSUE"
+                      ? "Tôi đã chuyển khoản lại xong"
+                      : "Tôi đã chuyển khoản xong"}
                   </button>
                 )}
               <button
@@ -579,7 +583,8 @@ export function OrderLookupClient({
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
             <span className="inline-flex items-center gap-1.5">
-              {activeOrder.deliveryMethod === "DELIVERY" ? (
+              {activeOrder.deliveryMethod === "DELIVERY" ||
+              activeOrder.deliveryMethod === "FREE_CITY_20KM" ? (
                 <Truck className="h-3.5 w-3.5 text-[var(--cyan)]" />
               ) : (
                 <MapPin className="h-3.5 w-3.5 text-[var(--amber)]" />

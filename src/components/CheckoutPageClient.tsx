@@ -69,15 +69,18 @@ const checkoutSchema = z
         /^(0|\+84)[0-9]{8,10}$/,
         "Số điện thoại chưa đúng định dạng Việt Nam"
       ),
-    deliveryMethod: z.enum(["SHOP_PICKUP", "DELIVERY"]).default("SHOP_PICKUP"),
+    deliveryMethod: z
+      .enum(["SHOP_PICKUP", "FREE_CITY_20KM", "DELIVERY"])
+      .default("SHOP_PICKUP"),
     shippingAddress: z.string().trim().max(300).optional().default(""),
     paymentMethod: z.enum(["COD", "BANK_TRANSFER"]).default("COD"),
+    optionalDeposit: z.boolean().optional().default(false),
     note: z.string().trim().max(500).optional().default(""),
     websiteTrap: z.string().optional().default(""),
   })
   .refine(
     (v) =>
-      v.deliveryMethod !== "DELIVERY" ||
+      (v.deliveryMethod !== "DELIVERY" && v.deliveryMethod !== "FREE_CITY_20KM") ||
       (v.shippingAddress?.trim().length ?? 0) >= 5,
     {
       message: "Vui lòng nhập địa chỉ nhận máy chi tiết",
@@ -128,6 +131,7 @@ export function CheckoutPageClient({
       deliveryMethod: "SHOP_PICKUP",
       shippingAddress: "",
       paymentMethod: "COD",
+      optionalDeposit: false,
       note: "",
       websiteTrap: "",
     },
@@ -304,7 +308,8 @@ export function CheckoutPageClient({
     if (!successOrder) return;
     if (
       successOrder.paymentStatus !== "UNPAID" &&
-      successOrder.paymentStatus !== "CUSTOMER_REPORTED"
+      successOrder.paymentStatus !== "CUSTOMER_REPORTED" &&
+      successOrder.paymentStatus !== "PAYMENT_ISSUE"
     ) {
       return;
     }
@@ -561,7 +566,7 @@ export function CheckoutPageClient({
                       <img
                         src={vietQrUrl}
                         alt={`VietQR đơn ${successOrder.orderCode}`}
-                        className="h-60 w-60 sm:h-72 sm:w-72 object-contain"
+                        className="h-72 w-72 sm:h-[340px] sm:w-[340px] object-contain"
                       />
                     </div>
                     <div className="flex-1 w-full space-y-2 text-xs">
@@ -622,7 +627,8 @@ export function CheckoutPageClient({
                     {paymentMeta.description}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {successOrder.paymentStatus === "UNPAID" && (
+                    {(successOrder.paymentStatus === "UNPAID" ||
+                      successOrder.paymentStatus === "PAYMENT_ISSUE") && (
                       <button
                         type="button"
                         disabled={reportingPayment}
@@ -634,7 +640,9 @@ export function CheckoutPageClient({
                         ) : (
                           <CheckCircle2 className="h-3.5 w-3.5" />
                         )}
-                        Tôi đã chuyển khoản xong
+                        {successOrder.paymentStatus === "PAYMENT_ISSUE"
+                          ? "Tôi đã chuyển khoản lại xong"
+                          : "Tôi đã chuyển khoản xong"}
                       </button>
                     )}
                     <button
@@ -927,7 +935,7 @@ export function CheckoutPageClient({
                 <label className="mb-1.5 block font-hud text-xs text-[var(--muted)]">
                   Hình thức nhận máy
                 </label>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <button
                     type="button"
                     onClick={() =>
@@ -944,7 +952,24 @@ export function CheckoutPageClient({
                       Lấy tại shop
                     </div>
                     <div className="mt-0.5 text-[11px] opacity-80 line-clamp-1">
-                      {storeAddress}
+                      Không bắt buộc cọc
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => form.setValue("deliveryMethod", "FREE_CITY_20KM")}
+                    className={`rounded-xl border px-3 py-2.5 text-left text-xs transition-colors ${
+                      deliveryMethod === "FREE_CITY_20KM"
+                        ? "border-emerald-400 bg-emerald-500/15 text-[var(--text)]"
+                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    <div className="font-hud font-bold flex items-center gap-1.5">
+                      <Truck className="h-3.5 w-3.5 text-emerald-400" />
+                      Miễn phí nội thành (≤20km)
+                    </div>
+                    <div className="mt-0.5 text-[11px] opacity-80">
+                      Không bắt buộc cọc • Freeship
                     </div>
                   </button>
                   <button
@@ -958,20 +983,55 @@ export function CheckoutPageClient({
                   >
                     <div className="font-hud font-bold flex items-center gap-1.5">
                       <Truck className="h-3.5 w-3.5 text-cyan-400" />
-                      Giao tận nơi
+                      Giao tận nơi (COD)
                     </div>
                     <div className="mt-0.5 text-[11px] opacity-80">
-                      HCM 1-2h / COD toàn quốc
+                      Ship COD toàn quốc
                     </div>
                   </button>
                 </div>
+
+                {(deliveryMethod === "SHOP_PICKUP" || deliveryMethod === "FREE_CITY_20KM") && (
+                  <div className="mt-2.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 p-3 text-xs space-y-2">
+                    <p className="text-cyan-200 leading-relaxed">
+                      {deliveryMethod === "SHOP_PICKUP" ? (
+                        <>
+                          <strong>Nhận hàng tại shop ({storeAddress}):</strong> Không bắt buộc đặt cọc. Tuy nhiên bạn có thể đặt cọc trước để Shop <strong>ưu tiên giữ máy</strong> cho bạn, tránh trường hợp hết hàng trước khi bạn tới.
+                        </>
+                      ) : (
+                        <>
+                          <strong>Giao miễn phí nội thành (bán kính 20km):</strong> Không bắt buộc đặt cọc. Tuy nhiên bạn có thể đặt cọc trước để Shop <strong>ưu tiên giữ máy &amp; điều phối giao nhanh</strong> cho bạn.
+                        </>
+                      )}
+                    </p>
+                    {paymentMethod === "COD" && codDepositAmount > 0 && (
+                      <label className="flex items-center gap-2 cursor-pointer text-[var(--amber)] font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(form.watch("optionalDeposit"))}
+                          onChange={(e) =>
+                            form.setValue("optionalDeposit", e.target.checked)
+                          }
+                          className="h-4 w-4 accent-amber-400"
+                        />
+                        <span>
+                          Đặt cọc trước {formatVnd(codDepositAmount)} để ưu tiên giữ máy (tùy chọn)
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {deliveryMethod === "DELIVERY" && (
+              {(deliveryMethod === "DELIVERY" || deliveryMethod === "FREE_CITY_20KM") && (
                 <RhfInput
                   control={form.control}
                   name="shippingAddress"
-                  label="Địa chỉ nhận máy"
+                  label={
+                    deliveryMethod === "FREE_CITY_20KM"
+                      ? "Địa chỉ nhận máy (nội thành bán kính ≤20km)"
+                      : "Địa chỉ nhận máy"
+                  }
                   required
                   size="large"
                   prefix={
@@ -1000,9 +1060,13 @@ export function CheckoutPageClient({
                       Thanh toán COD
                     </div>
                     <div className="mt-0.5 text-[11px] opacity-80 font-sans">
-                      {codDepositAmount > 0
-                        ? `Yêu cầu đặt cọc ${formatVnd(codDepositAmount)}`
-                        : "Kiểm tra máy mới trả tiền"}
+                      {deliveryMethod === "SHOP_PICKUP" || deliveryMethod === "FREE_CITY_20KM"
+                        ? form.watch("optionalDeposit") && codDepositAmount > 0
+                          ? `Cọc giữ máy ${formatVnd(codDepositAmount)}`
+                          : "Không cần cọc • Kiểm tra máy mới trả"
+                        : codDepositAmount > 0
+                          ? `Yêu cầu đặt cọc ${formatVnd(codDepositAmount)}`
+                          : "Kiểm tra máy mới trả tiền"}
                     </div>
                   </button>
                   <button
@@ -1103,10 +1167,16 @@ export function CheckoutPageClient({
                     {formatVnd(finalPayableAmount)}
                   </span>
                 </div>
-                {paymentMethod === "COD" && codDepositAmount > 0 && (
+                {paymentMethod === "COD" &&
+                  codDepositAmount > 0 &&
+                  (deliveryMethod === "DELIVERY" || Boolean(form.watch("optionalDeposit"))) && (
                   <div className="mt-2 rounded-lg border border-amber-400/40 bg-amber-500/10 p-2.5 space-y-1 text-[11px]">
                     <div className="flex justify-between font-bold text-[var(--amber)]">
-                      <span>Cọc giao hàng (quét VietQR sau khi đặt):</span>
+                      <span>
+                        {deliveryMethod === "SHOP_PICKUP" || deliveryMethod === "FREE_CITY_20KM"
+                          ? "Cọc ưu tiên giữ máy (quét VietQR sau khi đặt):"
+                          : "Cọc giao hàng (quét VietQR sau khi đặt):"}
+                      </span>
                       <span>
                         {formatVnd(Math.min(finalPayableAmount, codDepositAmount))}
                       </span>

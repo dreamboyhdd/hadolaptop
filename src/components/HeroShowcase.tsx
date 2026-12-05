@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { SmartMedia } from "./SmartMedia";
 import { formatVnd } from "@/lib/format";
+import { parsePopularCategoriesConfig } from "@/lib/storefront-config";
 import type { LaptopCardData } from "./LaptopCard";
 import { NeonPulseBeacon } from "./CyberMotion";
 
@@ -175,26 +176,42 @@ export function HeroShowcase({
             </div>
 
             {/* Category Quick Access */}
-            <div className="pt-3.5 border-t border-[var(--border)]/60 space-y-2">
-              <p className="font-hud text-[10px] uppercase tracking-widest text-[var(--muted)]">
-                // Danh mục phổ biến
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {categories.slice(0, 6).map((cat) => (
-                  <Link
-                    key={cat.id}
-                    href={`/laptop?category=${cat.slug}`}
-                    className="group hud-chamfer-sm inline-flex items-center gap-2 border border-[var(--border)] bg-[var(--surface-2)]/80 px-3 py-1.5 font-hud text-xs font-bold text-[var(--text)] hover:border-cyan-400 hover:bg-cyan-500/10 hover:text-[var(--cyan)] hover:shadow-[0_0_16px_var(--neon-shadow)] transition-all duration-200"
-                  >
-                    <Laptop className="h-3.5 w-3.5 text-[var(--cyan)] group-hover:scale-110 transition-transform" />
-                    <span>{cat.name}</span>
-                    <span className="rounded bg-[var(--amber)]/15 px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--amber)]">
-                      {cat.count}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </div>
+            {(() => {
+              const popCfg = parsePopularCategoriesConfig(
+                (setting as { homePopularCategoriesJson?: string | null })
+                  ?.homePopularCategoriesJson
+              );
+              if (!popCfg.showSection) return null;
+              const popularCats =
+                popCfg.slugs.length > 0
+                  ? popCfg.slugs
+                      .map((s) => categories.find((c) => c.slug === s))
+                      .filter((c): c is (typeof categories)[number] => Boolean(c))
+                  : categories.slice(0, 6);
+              if (popularCats.length === 0) return null;
+              return (
+                <div className="pt-3.5 border-t border-[var(--border)]/60 space-y-2">
+                  <p className="font-hud text-[10px] uppercase tracking-widest text-[var(--muted)]">
+                    // Danh mục phổ biến
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {popularCats.map((cat) => (
+                      <Link
+                        key={cat.id}
+                        href={`/laptop?category=${cat.slug}`}
+                        className="group hud-chamfer-sm inline-flex items-center gap-2 border border-[var(--border)] bg-[var(--surface-2)]/80 px-3 py-1.5 font-hud text-xs font-bold text-[var(--text)] hover:border-cyan-400 hover:bg-cyan-500/10 hover:text-[var(--cyan)] hover:shadow-[0_0_16px_var(--neon-shadow)] transition-all duration-200"
+                      >
+                        <Laptop className="h-3.5 w-3.5 text-[var(--cyan)] group-hover:scale-110 transition-transform" />
+                        <span>{cat.name}</span>
+                        <span className="rounded bg-[var(--amber)]/15 px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--amber)]">
+                          {cat.count}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </motion.div>
 
           {/* Right Column (5 cols): Pro Cyberpunk Showcase with Specs + Real-Photo Selector */}

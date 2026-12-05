@@ -2,7 +2,19 @@ export type PaymentStatusCode =
   | "UNPAID"
   | "CUSTOMER_REPORTED"
   | "DEPOSIT_PAID"
-  | "PAID";
+  | "PAID"
+  | "PAYMENT_ISSUE";
+
+export const DELIVERY_METHOD_LABELS: Record<string, string> = {
+  SHOP_PICKUP: "Nhận hàng tại shop",
+  FREE_CITY_20KM: "Giao hàng miễn phí nội thành (bán kính 20km)",
+  DELIVERY: "Giao tận nơi / COD toàn quốc",
+};
+
+export function getDeliveryMethodLabel(method?: string): string {
+  if (!method) return DELIVERY_METHOD_LABELS.SHOP_PICKUP;
+  return DELIVERY_METHOD_LABELS[method] || method;
+}
 
 export const PAYMENT_STATUS_META: Record<
   PaymentStatusCode,
@@ -36,13 +48,21 @@ export const PAYMENT_STATUS_META: Record<
     badgeClass:
       "border-emerald-400/60 bg-emerald-500/20 text-emerald-300",
   },
+  PAYMENT_ISSUE: {
+    label: "Chưa nhận được tiền / Lỗi CK",
+    description:
+      "Shop đã đối soát nhưng chưa nhận được tiền chuyển khoản (có thể do lỗi hoặc chậm từ ngân hàng). Vui lòng kiểm tra lại app ngân hàng, chuyển lại theo mã VietQR hoặc liên hệ Zalo/Hotline kèm ảnh biên lai.",
+    badgeClass:
+      "border-red-400/60 bg-red-500/15 text-red-300",
+  },
 };
 
 export function getPaymentStatusMeta(status?: string) {
   if (
     status === "CUSTOMER_REPORTED" ||
     status === "DEPOSIT_PAID" ||
-    status === "PAID"
+    status === "PAID" ||
+    status === "PAYMENT_ISSUE"
   ) {
     return PAYMENT_STATUS_META[status];
   }

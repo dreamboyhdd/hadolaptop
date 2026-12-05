@@ -73,9 +73,9 @@ export function CategoryShelf({
   };
 
   return (
-    <CyberReveal className="mx-auto max-w-7xl px-3 sm:px-6 mt-8 sm:mt-10">
+    <CyberReveal className="mx-auto max-w-7xl px-3 sm:px-6 mt-6 sm:mt-10">
       <section>
-        <div className="hud-frame hud-chamfer p-4 sm:p-5">
+        <div className="hud-frame hud-chamfer p-3 sm:p-5">
           {/* Section Header */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
             <div className="flex flex-wrap items-center gap-2.5">

@@ -86,6 +86,9 @@ export const getStoreShellData = cache(async () => {
     bankAccountNo: string;
     bankAccountName: string;
     codDepositAmount: number;
+    homeQuickPicksJson: string;
+    homePopularCategoriesJson: string;
+    catalogFiltersJson: string;
   } = {
     storeName: rawSetting?.storeName || "Laptop Tân Bình",
     tagline: rawSetting?.tagline || "Laptop Chất Lượng – Giá Tốt Tân Bình",
@@ -101,6 +104,9 @@ export const getStoreShellData = cache(async () => {
     bankAccountNo: rawSetting?.bankAccountNo || "",
     bankAccountName: rawSetting?.bankAccountName || "",
     codDepositAmount: rawSetting?.codDepositAmount ?? 300000,
+    homeQuickPicksJson: rawSetting?.homeQuickPicksJson || "",
+    homePopularCategoriesJson: rawSetting?.homePopularCategoriesJson || "",
+    catalogFiltersJson: rawSetting?.catalogFiltersJson || "",
   };
 
   const slotMap = new Map(

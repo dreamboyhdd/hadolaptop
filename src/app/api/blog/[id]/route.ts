@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep, slugifyVi, truncateSafe } from "@/lib/format";
+import { stripHtmlAndBase64ToText } from "@/lib/html-content";
 
 const patchSchema = z.object({
   title: z.string().trim().min(5).max(200).optional(),
@@ -42,7 +43,7 @@ export async function PATCH(
     if (clean) updateData.slug = clean;
   }
   if (data.content && !data.excerpt) {
-    updateData.excerpt = truncateSafe(data.content, 180);
+    updateData.excerpt = truncateSafe(stripHtmlAndBase64ToText(data.content), 180);
   }
 
   const post = await prisma.blogPost.update({

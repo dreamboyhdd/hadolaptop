@@ -34,7 +34,11 @@ export async function syncOrderToGoogleSheets(
     customerName: order.customerName,
     customerPhone: order.customerPhone,
     deliveryMethod:
-      order.deliveryMethod === "SHOP_PICKUP" ? "Nhận tại cửa hàng" : "Giao hàng tận nơi",
+      order.deliveryMethod === "SHOP_PICKUP"
+        ? "Nhận tại cửa hàng"
+        : order.deliveryMethod === "FREE_CITY_20KM"
+          ? "Giao miễn phí nội thành (≤20km)"
+          : "Giao hàng tận nơi",
     shippingAddress: order.shippingAddress || "30/7 Nguyễn Hiến Lê, P.13, Tân Bình",
     paymentMethod: order.paymentMethod === "COD" ? "COD (Thanh toán khi nhận)" : "Chuyển khoản",
     items: itemsText,
@@ -99,7 +103,9 @@ export async function sendPhoneNotification(
   const deliveryLabel =
     order.deliveryMethod === "SHOP_PICKUP"
       ? "Nhận tại shop (30/7 Nguyễn Hiến Lê)"
-      : `Giao hàng: ${order.shippingAddress || "Chưa ghi địa chỉ"}`;
+      : order.deliveryMethod === "FREE_CITY_20KM"
+        ? `Giao miễn phí nội thành ≤20km: ${order.shippingAddress || "Chưa ghi địa chỉ"}`
+        : `Giao hàng: ${order.shippingAddress || "Chưa ghi địa chỉ"}`;
 
   const message = [
     `🛒 ĐƠN HÀNG MỚI #${order.orderCode}`,

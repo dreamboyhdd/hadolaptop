@@ -1,13 +1,19 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { Modal } from "antd";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import dayjs from "dayjs";
+import "dayjs/locale/vi";
+import { Button, DatePicker, Input, InputNumber, Modal, Pagination, Rate, Select, Table, Tag } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import viVN from "antd/es/date-picker/locale/vi_VN";
 import {
   CheckCircle2,
   Edit3,
   Eye,
   Flame,
+  FolderOpen,
   ImagePlus,
+  Loader2,
   Newspaper,
   Plus,
   RefreshCw,
@@ -15,14 +21,20 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
-  Tag,
+  Tag as TagIcon,
   Trash2,
   Upload,
 } from "lucide-react";
+import { BulkSelectionBar } from "./BulkSelectionBar";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
+import { BlogRichEditor } from "./BlogRichEditor";
+import { CdnImagePickerModal } from "./CdnImagePickerModal";
 import { BlogArticleContent } from "../BlogArticleContent";
 import { SmartMedia } from "../SmartMedia";
 import { formatDateTimeVi, formatVnd, parseJsonSafe } from "@/lib/format";
+import { isHtmlContent, markdownToHtml } from "@/lib/html-content";
+
+dayjs.locale("vi");
 
 interface MinimalLaptop {
   id: string;
@@ -72,6 +84,7 @@ interface ReviewRow {
   rating: number;
   comment: string;
   photoUrls: string;
+  source?: string;
   isVerified: boolean;
   isApproved: boolean;
   createdAt: string;
@@ -112,6 +125,7 @@ export function AdminMarketingAndReviewsPanel({
   const [cMinOrder, setCMinOrder] = useState<number>(5000000);
   const [cMaxDiscount, setCMaxDiscount] = useState<number>(1000000);
   const [cMaxUses, setCMaxUses] = useState<number>(50);
+  const [cExpiryPreset, setCExpiryPreset] = useState<string>("30");
   const [cExpiresDate, setCExpiresDate] = useState("");
   const [savingCoupon, setSavingCoupon] = useState(false);
 
@@ -123,6 +137,7 @@ export function AdminMarketingAndReviewsPanel({
   const [bExcerpt, setBExcerpt] = useState("");
   const [bContent, setBContent] = useState("");
   const [bCover, setBCover] = useState("");
+  const [cdnPickerOpen, setCdnPickerOpen] = useState(false);
   const [bTags, setBTags] = useState("");
   const [bMetaTitle, setBMetaTitle] = useState("");
   const [bMetaDescription, setBMetaDescription] = useState("");
@@ -141,10 +156,69 @@ export function AdminMarketingAndReviewsPanel({
     similarPostTitle: string | null;
   } | null>(null);
 
+  // Blog filtering & pagination state
+  const [blogSearch, setBlogSearch] = useState("");
+  const [blogStatusFilter, setBlogStatusFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT">("ALL");
+  const [blogSort, setBlogSort] = useState<"newest" | "views">("newest");
+  const [blogPage, setBlogPage] = useState(1);
+  const [blogPageSize, setBlogPageSize] = useState(10);
+  const [aiBatchRunning, setAiBatchRunning] = useState(false);
+  const [aiBatchProgress, setAiBatchProgress] = useState<{
+    current: number;
+    total: number;
+    currentLaptop: string;
+    createdPosts: number;
+    skippedLaptops: number;
+  } | null>(null);
+
+  const filteredPosts = useMemo(() => {
+    const q = blogSearch.trim().toLowerCase();
+    const list = posts.filter((p) => {
+      if (blogStatusFilter === "PUBLISHED" && !p.published) return false;
+      if (blogStatusFilter === "DRAFT" && p.published) return false;
+      if (q) {
+        const hay = `${p.title} ${p.slug} ${p.tags || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    if (blogSort === "views") {
+      return [...list].sort((a, b) => b.views - a.views);
+    }
+    return list;
+  }, [posts, blogSearch, blogStatusFilter, blogSort]);
+
+  const safeBlogPage = Math.min(
+    blogPage,
+    Math.max(1, Math.ceil(filteredPosts.length / blogPageSize))
+  );
+  const paginatedPosts = useMemo(() => {
+    const start = (safeBlogPage - 1) * blogPageSize;
+    return filteredPosts.slice(start, start + blogPageSize);
+  }, [filteredPosts, safeBlogPage, blogPageSize]);
+
+  // Reviews filtering, selection, AI fake seed & edit state
+  const [reviewSearch, setReviewSearch] = useState("");
+  const [reviewSourceFilter, setReviewSourceFilter] = useState<"ALL" | "USER" | "AI_SEED">("ALL");
+  const [reviewApprovedFilter, setReviewApprovedFilter] = useState<"ALL" | "APPROVED" | "HIDDEN">("ALL");
+  const [reviewRatingFilter, setReviewRatingFilter] = useState<"ALL" | "5" | "4" | "LOW">("ALL");
+  const [selectedReviewIds, setSelectedReviewIds] = useState<string[]>([]);
+  const [seedingAiReviews, setSeedingAiReviews] = useState(false);
+
+  const [editingReview, setEditingReview] = useState<ReviewRow | null>(null);
+  const [editRevName, setEditRevName] = useState("");
+  const [editRevRating, setEditRevRating] = useState(5);
+  const [editRevComment, setEditRevComment] = useState("");
+  const [editRevDate, setEditRevDate] = useState("");
+  const [editRevVerified, setEditRevVerified] = useState(true);
+  const [editRevApproved, setEditRevApproved] = useState(true);
+  const [savingReview, setSavingReview] = useState(false);
+
   // Delete dialog
   const [deleteTarget, setDeleteTarget] = useState<{
-    kind: "coupon" | "blog" | "review";
+    kind: "coupon" | "blog" | "review" | "reviews_bulk";
     id: string;
+    ids?: string[];
     label: string;
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -248,6 +322,18 @@ export function AdminMarketingAndReviewsPanel({
     }
     setSavingCoupon(true);
     try {
+      let computedExpiresAt: string | null = null;
+      if (cExpiryPreset === "CUSTOM") {
+        computedExpiresAt = cExpiresDate
+          ? new Date(`${cExpiresDate}T23:59:59`).toISOString()
+          : null;
+      } else if (cExpiryPreset !== "NONE") {
+        const days = Number(cExpiryPreset);
+        if (Number.isFinite(days) && days > 0) {
+          computedExpiresAt = dayjs().add(days, "day").endOf("day").toISOString();
+        }
+      }
+
       const res = await fetch("/api/admin/coupons", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -260,7 +346,7 @@ export function AdminMarketingAndReviewsPanel({
           maxDiscount: cType === "PERCENT" ? cMaxDiscount : null,
           maxUses: cMaxUses,
           isActive: true,
-          expiresAt: cExpiresDate ? new Date(`${cExpiresDate}T23:59:59`).toISOString() : null,
+          expiresAt: computedExpiresAt,
         }),
       });
       const data = await res.json();
@@ -349,9 +435,10 @@ export function AdminMarketingAndReviewsPanel({
         setBCover(url);
         notify("ok", "Đã upload ảnh bìa bài viết!");
       } else {
-        setBContent((prev) =>
-          `${prev.trimEnd()}\n\n![Ảnh minh họa bài viết](${url})\n\n`.trimStart()
-        );
+        setBContent((prev) => {
+          const baseHtml = prev ? (isHtmlContent(prev) ? prev : markdownToHtml(prev)) : "";
+          return `${baseHtml}<p><img src="${url}" alt="Ảnh minh họa bài viết" /></p>`;
+        });
         notify("ok", "Đã chèn ảnh vào nội dung bài viết!");
       }
     } catch {
@@ -389,7 +476,11 @@ export function AdminMarketingAndReviewsPanel({
       if (data.title) setBTitle(data.title);
       if (data.slug) setBSlug(data.slug);
       if (data.excerpt) setBExcerpt(data.excerpt);
-      if (data.content) setBContent(data.content);
+      if (data.content) {
+        setBContent(
+          isHtmlContent(data.content) ? data.content : markdownToHtml(data.content)
+        );
+      }
       if (data.tags) setBTags(data.tags);
       if (data.metaTitle) setBMetaTitle(data.metaTitle);
       if (data.metaDescription) setBMetaDescription(data.metaDescription);
@@ -446,6 +537,76 @@ export function AdminMarketingAndReviewsPanel({
     }
   };
 
+  const handleRunAiBatchBlogs = async () => {
+    setAiBatchRunning(true);
+    try {
+      const scanRes = await fetch("/api/admin/blog/ai-batch", { cache: "no-store" });
+      const scanData = await scanRes.json();
+      if (!scanRes.ok) {
+        notify("err", scanData.error || "Không thể quét danh sách sản phẩm.");
+        return;
+      }
+
+      const pending: Array<{
+        id: string;
+        title: string;
+        existingCount: number;
+        neededCount: number;
+      }> = scanData.pendingLaptops || [];
+      const skippedCount = Number(scanData.skippedCount || 0);
+      const totalLaptops = Number(scanData.totalLaptops || 0);
+
+      if (pending.length === 0) {
+        notify(
+          "ok",
+          `Tất cả ${totalLaptops} sản phẩm đều đã đủ 5 bài viết SEO, không cần tạo thêm.`
+        );
+        return;
+      }
+
+      let totalCreated = 0;
+      for (let i = 0; i < pending.length; i++) {
+        const item = pending[i];
+        setAiBatchProgress({
+          current: i + 1,
+          total: pending.length,
+          currentLaptop: item.title,
+          createdPosts: totalCreated,
+          skippedLaptops: skippedCount,
+        });
+
+        const res = await fetch("/api/admin/blog/ai-batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ laptopId: item.id }),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.createdCount) {
+          totalCreated += Number(data.createdCount);
+          setAiBatchProgress({
+            current: i + 1,
+            total: pending.length,
+            currentLaptop: item.title,
+            createdPosts: totalCreated,
+            skippedLaptops: skippedCount,
+          });
+        }
+      }
+
+      await loadSectionData();
+      setBlogPage(1);
+      notify(
+        "ok",
+        `Hoàn tất! Đã tạo mới ${totalCreated} bài viết cho ${pending.length} máy (bỏ qua ${skippedCount} máy đã đủ 5 bài).`
+      );
+    } catch {
+      notify("err", "Lỗi kết nối khi chạy Tạo bài viết AI hàng loạt.");
+    } finally {
+      setAiBatchRunning(false);
+      setAiBatchProgress(null);
+    }
+  };
+
   const handleSaveBlog = async () => {
     if (bTitle.trim().length < 5 || bContent.trim().length < 20) {
       notify("err", "Tiêu đề >= 5 ký tự và nội dung >= 20 ký tự");
@@ -493,6 +654,24 @@ export function AdminMarketingAndReviewsPanel({
   };
 
   // --- REVIEWS ---
+  const filteredReviews = useMemo(() => {
+    const q = reviewSearch.trim().toLowerCase();
+    return reviews.filter((rv) => {
+      const src = rv.source || "USER";
+      if (reviewSourceFilter !== "ALL" && src !== reviewSourceFilter) return false;
+      if (reviewApprovedFilter === "APPROVED" && !rv.isApproved) return false;
+      if (reviewApprovedFilter === "HIDDEN" && rv.isApproved) return false;
+      if (reviewRatingFilter === "5" && rv.rating !== 5) return false;
+      if (reviewRatingFilter === "4" && rv.rating !== 4) return false;
+      if (reviewRatingFilter === "LOW" && rv.rating > 3) return false;
+      if (q) {
+        const hay = `${rv.reviewerName} ${rv.comment} ${rv.laptop?.title || ""} ${rv.orderCode || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [reviews, reviewSearch, reviewSourceFilter, reviewApprovedFilter, reviewRatingFilter]);
+
   const handleToggleReview = async (
     id: string,
     field: "isApproved" | "isVerified",
@@ -511,11 +690,231 @@ export function AdminMarketingAndReviewsPanel({
     }
   };
 
+  const handleAiFakeReviews = async () => {
+    setSeedingAiReviews(true);
+    try {
+      const res = await fetch("/api/admin/reviews/ai-seed", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        notify("err", data.error || "Không thể tạo đánh giá AI.");
+        return;
+      }
+      notify("ok", data.message || `Đã thêm ${data.createdReviews || 0} đánh giá.`);
+      await loadSectionData();
+    } catch {
+      notify("err", "Lỗi kết nối khi tạo đánh giá AI.");
+    } finally {
+      setSeedingAiReviews(false);
+    }
+  };
+
+  const openEditReview = (rv: ReviewRow) => {
+    setEditingReview(rv);
+    setEditRevName(rv.reviewerName);
+    setEditRevRating(rv.rating);
+    setEditRevComment(rv.comment);
+    setEditRevDate(dayjs(rv.createdAt).isValid() ? dayjs(rv.createdAt).format("YYYY-MM-DD") : "");
+    setEditRevVerified(rv.isVerified);
+    setEditRevApproved(rv.isApproved);
+  };
+
+  const handleSaveReviewEdit = async () => {
+    if (!editingReview) return;
+    if (editRevName.trim().length < 2 || editRevComment.trim().length < 3) {
+      notify("err", "Vui lòng nhập đầy đủ tên người đánh giá và nội dung.");
+      return;
+    }
+    setSavingReview(true);
+    try {
+      const res = await fetch(`/api/admin/reviews/${editingReview.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reviewerName: editRevName.trim(),
+          rating: editRevRating,
+          comment: editRevComment.trim(),
+          createdAt: editRevDate
+            ? new Date(`${editRevDate}T10:30:00`).toISOString()
+            : undefined,
+          isVerified: editRevVerified,
+          isApproved: editRevApproved,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        notify("err", data.error || "Không thể lưu chỉnh sửa.");
+        return;
+      }
+      setReviews((prev) =>
+        prev.map((r) => (r.id === editingReview.id ? data.review : r))
+      );
+      setEditingReview(null);
+      notify("ok", "Đã cập nhật nội dung đánh giá!");
+    } catch {
+      notify("err", "Lỗi kết nối khi lưu đánh giá.");
+    } finally {
+      setSavingReview(false);
+    }
+  };
+
+  const reviewColumns: ColumnsType<ReviewRow> = [
+    {
+      title: "Người đánh giá & Nguồn",
+      key: "reviewer",
+      width: 210,
+      render: (_, rv) => {
+        const isAi = rv.source === "AI_SEED";
+        return (
+          <div className="space-y-1">
+            <div className="font-hud text-xs font-bold text-[var(--text)]">
+              {rv.reviewerName}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <Tag color={isAi ? "purple" : "cyan"} className="!m-0 !text-[10px]">
+                {isAi ? "AI tạo" : "Người dùng thật"}
+              </Tag>
+              {rv.isVerified && (
+                <Tag color="green" className="!m-0 !text-[10px]">
+                  Đã mua
+                </Tag>
+              )}
+            </div>
+            {rv.orderCode && (
+              <div className="text-[10px] text-[var(--muted)]">Đơn: #{rv.orderCode}</div>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: "Máy & Số sao",
+      key: "laptop",
+      width: 220,
+      render: (_, rv) => (
+        <div className="space-y-1">
+          <div className="text-xs font-semibold text-[var(--text)] line-clamp-2">
+            {rv.laptop?.title || rv.laptopId}
+          </div>
+          <div className="font-hud text-xs font-bold text-[var(--amber)]">
+            {"★".repeat(rv.rating)}
+            <span className="opacity-30">{"★".repeat(Math.max(0, 5 - rv.rating))}</span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "Nội dung đánh giá",
+      dataIndex: "comment",
+      key: "comment",
+      render: (comment: string, rv) => {
+        const photos = parseJsonSafe<string[]>(rv.photoUrls, []);
+        return (
+          <div className="min-w-[220px] max-w-[360px] space-y-1.5">
+            <p className="text-xs text-[var(--text)] leading-relaxed">{comment}</p>
+            {photos.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {photos.map((url, idx) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={idx}
+                    src={url}
+                    alt="Ảnh đánh giá"
+                    className="h-10 w-10 rounded border border-[var(--border)] object-cover"
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: "Ngày đánh giá",
+      dataIndex: "createdAt",
+      key: "createdAt",
+      width: 145,
+      sorter: (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      render: (val: string) => (
+        <span className="text-xs text-[var(--muted)]">{formatDateTimeVi(val)}</span>
+      ),
+    },
+    {
+      title: "Hiển thị",
+      dataIndex: "isApproved",
+      key: "isApproved",
+      width: 115,
+      render: (approved: boolean, rv) => (
+        <button
+          type="button"
+          onClick={() => handleToggleReview(rv.id, "isApproved", !approved)}
+          className={`rounded-full border px-2.5 py-0.5 font-hud text-[10px] font-bold transition-colors ${
+            approved
+              ? "border-cyan-400/50 bg-cyan-500/15 text-[var(--cyan)]"
+              : "border-red-400/40 bg-red-500/15 text-[var(--red)]"
+          }`}
+        >
+          {approved ? "Đang hiện" : "Đang ẩn"}
+        </button>
+      ),
+    },
+    {
+      title: "Thao tác",
+      key: "actions",
+      width: 120,
+      fixed: "right",
+      render: (_, rv) => (
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => openEditReview(rv)}
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--amber)]/50 bg-[var(--amber)]/10 px-2.5 py-1 font-hud text-[11px] text-[var(--amber)]"
+          >
+            <Edit3 className="h-3 w-3" /> Sửa
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setDeleteTarget({
+                kind: "review",
+                id: rv.id,
+                label: rv.reviewerName,
+              })
+            }
+            aria-label={`Xóa đánh giá của ${rv.reviewerName}`}
+            className="rounded-lg border border-red-500/40 bg-red-500/10 p-1.5 text-red-400 hover:bg-red-500/20"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   // --- DELETE ---
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
+      if (deleteTarget.kind === "reviews_bulk" && deleteTarget.ids?.length) {
+        const res = await fetch("/api/admin/reviews/bulk-delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: deleteTarget.ids }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          const idSet = new Set(deleteTarget.ids);
+          setReviews((prev) => prev.filter((r) => !idSet.has(r.id)));
+          setSelectedReviewIds([]);
+          setDeleteTarget(null);
+          notify("ok", `Đã xóa ${data.deletedCount ?? deleteTarget.ids.length} đánh giá.`);
+        } else {
+          notify("err", data.error || "Không thể xóa hàng loạt.");
+        }
+        return;
+      }
+
       const url =
         deleteTarget.kind === "coupon"
           ? `/api/admin/coupons/${deleteTarget.id}`
@@ -530,6 +929,7 @@ export function AdminMarketingAndReviewsPanel({
           setPosts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
         } else {
           setReviews((prev) => prev.filter((r) => r.id !== deleteTarget.id));
+          setSelectedReviewIds((prev) => prev.filter((id) => id !== deleteTarget.id));
         }
         setDeleteTarget(null);
         notify("ok", "Đã xóa thành công.");
@@ -567,13 +967,28 @@ export function AdminMarketingAndReviewsPanel({
 
         <div className="flex items-center gap-2">
           {section === "blog" && (
-            <button
-              type="button"
-              onClick={openCreateBlog}
-              className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1.5 px-3.5 py-2 font-hud text-xs font-bold uppercase"
-            >
-              <Plus className="h-3.5 w-3.5" /> Viết bài mới
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleRunAiBatchBlogs}
+                disabled={aiBatchRunning}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-purple-400/50 bg-purple-500/15 px-3.5 py-2 font-hud text-xs font-bold uppercase text-purple-200 hover:bg-purple-500/25 disabled:opacity-60"
+              >
+                {aiBatchRunning ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                {aiBatchRunning ? "Đang tạo bài AI..." : "Tạo bài viết AI (5 bài/máy)"}
+              </button>
+              <button
+                type="button"
+                onClick={openCreateBlog}
+                className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1.5 px-3.5 py-2 font-hud text-xs font-bold uppercase"
+              >
+                <Plus className="h-3.5 w-3.5" /> Viết bài mới
+              </button>
+            </div>
           )}
           {section === "marketing" && (
             <button
@@ -582,6 +997,21 @@ export function AdminMarketingAndReviewsPanel({
               className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1.5 px-3.5 py-2 font-hud text-xs font-bold uppercase"
             >
               <Plus className="h-3.5 w-3.5" /> Tạo Mã Giảm Giá
+            </button>
+          )}
+          {section === "reviews" && (
+            <button
+              type="button"
+              disabled={seedingAiReviews}
+              onClick={handleAiFakeReviews}
+              className="hud-btn-purple hud-chamfer-sm inline-flex items-center gap-1.5 px-3.5 py-2 font-hud text-xs font-bold uppercase disabled:opacity-60"
+            >
+              {seedingAiReviews ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {seedingAiReviews ? "Đang tạo đánh giá..." : "AI Fake Đánh Giá"}
             </button>
           )}
           <button
@@ -606,64 +1036,71 @@ export function AdminMarketingAndReviewsPanel({
             <h3 className="font-hud text-sm font-bold text-red-400 flex items-center gap-2">
               <Flame className="h-4 w-4" /> Gán Laptop vào Flash Sale Trang Chủ
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-              <div className="md:col-span-2">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div className="md:col-span-6">
                 <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
                   Chọn laptop đang bán
                 </label>
-                <select
-                  value={fsLaptopId}
-                  onChange={(e) => {
-                    const id = e.target.value;
+                <Select
+                  showSearch
+                  allowClear
+                  optionFilterProp="label"
+                  value={fsLaptopId || undefined}
+                  onChange={(val) => {
+                    const id = val || "";
                     setFsLaptopId(id);
                     const found = laptops.find((l) => l.id === id);
                     if (found) setFsPrice(Math.max(1000000, found.price - 500000));
                   }}
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
-                >
-                  <option value="">-- Chọn máy --</option>
-                  {laptops
+                  placeholder="-- Chọn hoặc tìm máy --"
+                  className="!w-full"
+                  options={laptops
                     .filter((l) => l.status === "AVAILABLE")
-                    .map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.title} ({formatVnd(l.price)})
-                      </option>
-                    ))}
-                </select>
+                    .map((l) => ({
+                      value: l.id,
+                      label: `${l.title} (${formatVnd(l.price)})`,
+                    }))}
+                />
               </div>
-              <div>
+              <div className="md:col-span-3">
                 <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
                   Giá Flash Sale (VNĐ)
                 </label>
-                <input
-                  type="number"
-                  value={fsPrice || ""}
-                  onChange={(e) => setFsPrice(Number(e.target.value))}
-                  placeholder="9500000"
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                <InputNumber
+                  min={0}
+                  step={100000}
+                  value={fsPrice || null}
+                  onChange={(val) => setFsPrice(Number(val || 0))}
+                  formatter={(val) =>
+                    val ? `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : ""
+                  }
+                  parser={(val) => Number((val || "").replace(/\./g, ""))}
+                  placeholder="9.500.000"
+                  className="!w-full"
                 />
               </div>
-              <div className="flex gap-2 items-end">
+              <div className="md:col-span-3 flex gap-2 items-end">
                 <div className="w-24">
                   <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
                     Số giờ
                   </label>
-                  <input
-                    type="number"
+                  <InputNumber
                     min={1}
                     max={720}
                     value={fsHours}
-                    onChange={(e) => setFsHours(Number(e.target.value))}
-                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                    onChange={(val) => setFsHours(Number(val || 24))}
+                    className="!w-full"
                   />
                 </div>
-                <button
-                  type="submit"
-                  disabled={savingFs}
-                  className="flex-1 rounded-lg bg-red-500 px-3 py-2 font-hud text-xs font-bold uppercase text-white hover:bg-red-400"
+                <Button
+                  type="primary"
+                  danger
+                  htmlType="submit"
+                  loading={savingFs}
+                  className="flex-1 !font-hud !text-xs !font-bold !uppercase"
                 >
                   Kích hoạt
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -748,6 +1185,38 @@ export function AdminMarketingAndReviewsPanel({
                         Đã dùng {c.usedCount}/{c.maxUses} lượt
                         {c.description ? ` • ${c.description}` : ""}
                       </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        {c.expiresAt ? (
+                          (() => {
+                            const exp = dayjs(c.expiresAt);
+                            const isExpired = exp.isBefore(dayjs());
+                            return (
+                              <>
+                                <span
+                                  className={
+                                    isExpired ? "text-red-300 font-semibold" : "text-cyan-300"
+                                  }
+                                >
+                                  Hạn: {exp.format("DD/MM/YYYY")}
+                                </span>
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                    isExpired
+                                      ? "bg-red-500/20 text-red-300"
+                                      : "bg-cyan-500/15 text-cyan-300"
+                                  }`}
+                                >
+                                  {isExpired ? "Đã hết hạn" : "Còn hạn"}
+                                </span>
+                              </>
+                            );
+                          })()
+                        ) : (
+                          <span className="text-[var(--muted)]">
+                            Hạn: Không giới hạn
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1.5">
@@ -782,170 +1251,271 @@ export function AdminMarketingAndReviewsPanel({
 
       {/* SECTION: BLOG */}
       {section === "blog" && (
-        <div className="space-y-3">
-          {posts.length === 0 ? (
+        <div className="space-y-4">
+          <div className="hud-frame rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div className="sm:col-span-6">
+              <Input
+                value={blogSearch}
+                onChange={(e) => {
+                  setBlogSearch(e.target.value);
+                  setBlogPage(1);
+                }}
+                prefix={<Search className="h-3.5 w-3.5 text-[var(--muted)]" />}
+                placeholder="Tìm tiêu đề, slug, từ khóa tag..."
+                allowClear
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <Select
+                value={blogStatusFilter}
+                onChange={(val) => {
+                  setBlogStatusFilter(val);
+                  setBlogPage(1);
+                }}
+                className="!w-full"
+                options={[
+                  { value: "ALL", label: "Trạng thái: Tất cả" },
+                  { value: "PUBLISHED", label: "Đã xuất bản" },
+                  { value: "DRAFT", label: "Bản nháp" },
+                ]}
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <Select
+                value={blogSort}
+                onChange={(val) => {
+                  setBlogSort(val);
+                  setBlogPage(1);
+                }}
+                className="!w-full"
+                options={[
+                  { value: "newest", label: "Mới nhất" },
+                  { value: "views", label: "Lượt đọc nhiều nhất" },
+                ]}
+              />
+            </div>
+          </div>
+
+          {aiBatchProgress && (
+            <div className="hud-frame p-4 border-purple-400/40 bg-purple-500/10 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-hud font-bold text-purple-200 flex items-center gap-1.5">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-purple-300" />
+                  Đang tìm top 5 bài Google &amp; viết lại cho máy {aiBatchProgress.current}/{aiBatchProgress.total}:{" "}
+                  <strong className="text-[var(--amber)]">{aiBatchProgress.currentLaptop}</strong>
+                </span>
+                <span className="font-mono text-[var(--muted)]">
+                  Đã tạo {aiBatchProgress.createdPosts} bài · Bỏ qua {aiBatchProgress.skippedLaptops} máy đủ 5 bài
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
+                <div
+                  className="h-full bg-gradient-to-r from-purple-400 to-[var(--cyan)] transition-all duration-300"
+                  style={{
+                    width: `${Math.round(
+                      (aiBatchProgress.current / Math.max(1, aiBatchProgress.total)) * 100
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {filteredPosts.length === 0 ? (
             <div className="hud-frame p-8 text-center text-sm text-[var(--muted)]">
-              Chưa có bài viết blog nào. Hãy bấm &ldquo;Viết bài mới&rdquo; để tăng SEO!
+              {posts.length === 0
+                ? "Chưa có bài viết blog nào. Hãy bấm \"Viết bài mới\" để tăng SEO!"
+                : "Không có bài viết nào khớp bộ lọc hiện tại."}
             </div>
           ) : (
-            posts.map((p) => (
-              <div
-                key={p.id}
-                className="hud-frame p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-hud text-[10px] font-bold ${
-                        p.published
-                          ? "bg-emerald-500/15 text-emerald-300"
-                          : "bg-amber-500/15 text-[var(--amber)]"
-                      }`}
-                    >
-                      {p.published ? "Đã xuất bản" : "Bản nháp"}
-                    </span>
-                    <span className="font-hud text-sm font-bold text-[var(--text)] truncate">
-                      {p.title}
-                    </span>
-                  </div>
-                  <div className="text-xs text-[var(--muted)]">
-                    /tin-tuc/{p.slug} • {p.views} lượt đọc •{" "}
-                    {formatDateTimeVi(p.createdAt)}
-                  </div>
-                </div>
+            <>
+              <div className="space-y-3">
+                {paginatedPosts.map((p) => (
+                  <div
+                    key={p.id}
+                    className="hud-frame p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-hud text-[10px] font-bold ${
+                            p.published
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : "bg-amber-500/15 text-[var(--amber)]"
+                          }`}
+                        >
+                          {p.published ? "Đã xuất bản" : "Bản nháp"}
+                        </span>
+                        <span className="font-hud text-sm font-bold text-[var(--text)] truncate">
+                          {p.title}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[var(--muted)]">
+                        /tin-tuc/{p.slug} • {p.views} lượt đọc •{" "}
+                        {formatDateTimeVi(p.createdAt)}
+                      </div>
+                    </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => openEditBlog(p, "preview")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-purple-400/40 bg-purple-500/10 px-3 py-1.5 font-hud text-xs text-purple-300"
-                  >
-                    <Eye className="h-3.5 w-3.5" /> Xem trước
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditBlog(p, "edit")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 font-hud text-xs text-cyan-300"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" /> Sửa
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDeleteTarget({
-                        kind: "blog",
-                        id: p.id,
-                        label: p.title,
-                      })
-                    }
-                    className="rounded-lg border border-red-500/40 bg-red-500/10 p-1.5 text-red-400"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditBlog(p, "preview")}
+                        className="inline-flex items-center gap-1 rounded-lg border border-purple-400/40 bg-purple-500/10 px-3 py-1.5 font-hud text-xs text-purple-300"
+                      >
+                        <Eye className="h-3.5 w-3.5" /> Xem trước
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditBlog(p, "edit")}
+                        className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 font-hud text-xs text-cyan-300"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" /> Sửa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDeleteTarget({
+                            kind: "blog",
+                            id: p.id,
+                            label: p.title,
+                          })
+                        }
+                        className="rounded-lg border border-red-500/40 bg-red-500/10 p-1.5 text-red-400"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))
+
+              <div className="hud-frame rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span className="font-hud text-xs text-[var(--muted)]">
+                  Hiển thị{" "}
+                  <strong className="text-[var(--text)]">
+                    {(safeBlogPage - 1) * blogPageSize + 1}–
+                    {Math.min(safeBlogPage * blogPageSize, filteredPosts.length)}
+                  </strong>{" "}
+                  trong{" "}
+                  <strong className="text-[var(--amber)]">{filteredPosts.length}</strong>{" "}
+                  bài viết
+                </span>
+                <Pagination
+                  current={safeBlogPage}
+                  pageSize={blogPageSize}
+                  total={filteredPosts.length}
+                  showSizeChanger
+                  pageSizeOptions={["10", "20", "50"]}
+                  onChange={(page, size) => {
+                    setBlogPage(page);
+                    if (size && size !== blogPageSize) {
+                      setBlogPageSize(size);
+                      setBlogPage(1);
+                    }
+                  }}
+                />
+              </div>
+            </>
           )}
         </div>
       )}
 
       {/* SECTION: REVIEWS */}
       {section === "reviews" && (
-        <div className="space-y-3">
-          {reviews.length === 0 ? (
-            <div className="hud-frame p-8 text-center text-sm text-[var(--muted)]">
-              Chưa có đánh giá nào từ khách hàng.
+        <div className="space-y-4">
+          {/* Filter Toolbar */}
+          <div className="hud-frame rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+            <div className="lg:col-span-4">
+              <Input
+                value={reviewSearch}
+                onChange={(e) => setReviewSearch(e.target.value)}
+                prefix={<Search className="h-3.5 w-3.5 text-[var(--muted)]" />}
+                placeholder="Tìm tên khách, tên máy, nội dung..."
+                allowClear
+              />
             </div>
-          ) : (
-            reviews.map((rv) => {
-              const photos = parseJsonSafe<string[]>(rv.photoUrls, []);
-              return (
-                <div key={rv.id} className="hud-frame p-4 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <strong className="text-sm text-[var(--text)]">
-                          {rv.reviewerName}
-                        </strong>
-                        <span className="font-hud text-xs font-bold text-[var(--amber)]">
-                          {"★".repeat(rv.rating)}
-                        </span>
-                        {rv.isVerified && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                            <ShieldCheck className="h-3 w-3" /> Đã mua hàng
-                          </span>
-                        )}
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            rv.isApproved
-                              ? "bg-cyan-500/15 text-cyan-300"
-                              : "bg-red-500/15 text-red-300"
-                          }`}
-                        >
-                          {rv.isApproved ? "Đang hiển thị" : "Đang ẩn"}
-                        </span>
-                      </div>
-                      <div className="text-xs text-[var(--muted)]">
-                        Máy: {rv.laptop?.title || rv.laptopId}
-                        {rv.orderCode ? ` • Mã đơn: #${rv.orderCode}` : ""} •{" "}
-                        {formatDateTimeVi(rv.createdAt)}
-                      </div>
-                    </div>
+            <div className="lg:col-span-3">
+              <Select
+                value={reviewSourceFilter}
+                onChange={(val) => setReviewSourceFilter(val)}
+                className="!w-full"
+                options={[
+                  { value: "ALL", label: "Nguồn: Tất cả" },
+                  { value: "USER", label: "Người dùng thật" },
+                  { value: "AI_SEED", label: "Đánh giá AI tạo" },
+                ]}
+              />
+            </div>
+            <div className="lg:col-span-3">
+              <Select
+                value={reviewApprovedFilter}
+                onChange={(val) => setReviewApprovedFilter(val)}
+                className="!w-full"
+                options={[
+                  { value: "ALL", label: "Trạng thái: Tất cả" },
+                  { value: "APPROVED", label: "Đang hiển thị" },
+                  { value: "HIDDEN", label: "Đang ẩn" },
+                ]}
+              />
+            </div>
+            <div className="lg:col-span-2">
+              <Select
+                value={reviewRatingFilter}
+                onChange={(val) => setReviewRatingFilter(val)}
+                className="!w-full"
+                options={[
+                  { value: "ALL", label: "Mọi số sao" },
+                  { value: "5", label: "5 sao ★★★★★" },
+                  { value: "4", label: "4 sao ★★★★" },
+                  { value: "LOW", label: "<= 3 sao" },
+                ]}
+              />
+            </div>
+          </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleToggleReview(rv.id, "isVerified", !rv.isVerified)
-                        }
-                        className="rounded-lg border border-emerald-400/40 px-2.5 py-1 text-xs text-emerald-300"
-                      >
-                        {rv.isVerified ? "Bỏ xác nhận mua" : "Duyệt Đã mua"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleToggleReview(rv.id, "isApproved", !rv.isApproved)
-                        }
-                        className="rounded-lg border border-cyan-400/40 px-2.5 py-1 text-xs text-cyan-300"
-                      >
-                        {rv.isApproved ? "Ẩn" : "Hiện"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDeleteTarget({
-                            kind: "review",
-                            id: rv.id,
-                            label: rv.reviewerName,
-                          })
-                        }
-                        className="rounded-lg border border-red-500/40 bg-red-500/10 p-1.5 text-red-400"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
+          <BulkSelectionBar
+            selectedCount={selectedReviewIds.length}
+            itemLabel="đánh giá"
+            onClear={() => setSelectedReviewIds([])}
+            onBulkDelete={() =>
+              setDeleteTarget({
+                kind: "reviews_bulk",
+                id: "bulk-reviews",
+                ids: selectedReviewIds,
+                label: `${selectedReviewIds.length} đánh giá đã chọn`,
+              })
+            }
+            deleting={deleting}
+          />
 
-                  <p className="text-xs sm:text-sm text-[var(--text)]">
-                    {rv.comment}
-                  </p>
-                  {photos.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {photos.map((url, idx) => (
-                        <img
-                          key={idx}
-                          src={url}
-                          alt="Ảnh đánh giá"
-                          className="h-14 w-14 rounded-lg object-cover border border-[var(--border)]"
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
+          <div className="hud-frame rounded-xl overflow-hidden p-2 sm:p-3">
+            <Table<ReviewRow>
+              rowKey="id"
+              size="middle"
+              loading={loading}
+              columns={reviewColumns}
+              dataSource={filteredReviews}
+              scroll={{ x: 960 }}
+              rowSelection={{
+                selectedRowKeys: selectedReviewIds,
+                preserveSelectedRowKeys: true,
+                onChange: (keys) => setSelectedReviewIds(keys.map(String)),
+              }}
+              pagination={{
+                defaultPageSize: 10,
+                showSizeChanger: true,
+                pageSizeOptions: ["10", "20", "50"],
+                showTotal: (total, range) =>
+                  `Hiển thị ${range[0]}–${range[1]} trong ${total} đánh giá`,
+              }}
+              locale={{
+                emptyText:
+                  reviews.length === 0
+                    ? "Chưa có đánh giá nào. Hãy bấm nút \"AI Fake Đánh Giá\" ở góc trên để tự động thêm đánh giá cho các máy chưa có review."
+                    : "Không có đánh giá nào khớp bộ lọc.",
+              }}
+            />
+          </div>
         </div>
       )}
 
@@ -964,57 +1534,68 @@ export function AdminMarketingAndReviewsPanel({
         }
       >
         <div className="space-y-3 py-2">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
                 Mã code (VD: TANBINH300K)
               </label>
-              <input
-                type="text"
+              <Input
                 value={cCode}
                 onChange={(e) => setCCode(e.target.value.toUpperCase())}
                 placeholder="TANBINH300K"
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm uppercase"
+                className="uppercase"
               />
             </div>
             <div>
               <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
                 Loại giảm
               </label>
-              <select
+              <Select
                 value={cType}
-                onChange={(e) =>
-                  setCType(e.target.value as "FIXED" | "PERCENT")
-                }
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
-              >
-                <option value="FIXED">Trừ tiền trực tiếp (VNĐ)</option>
-                <option value="PERCENT">Giảm theo phần trăm (%)</option>
-              </select>
+                onChange={(val) => setCType(val)}
+                className="!w-full"
+                options={[
+                  { value: "FIXED", label: "Trừ tiền trực tiếp (VNĐ)" },
+                  { value: "PERCENT", label: "Giảm theo phần trăm (%)" },
+                ]}
+              />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
                 Giá trị giảm ({cType === "PERCENT" ? "%" : "VNĐ"})
               </label>
-              <input
-                type="number"
+              <InputNumber
+                min={1}
+                max={cType === "PERCENT" ? 100 : undefined}
+                step={cType === "PERCENT" ? 1 : 50000}
                 value={cValue}
-                onChange={(e) => setCValue(Number(e.target.value))}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                onChange={(val) => setCValue(Number(val || 0))}
+                formatter={(val) =>
+                  cType === "PERCENT"
+                    ? `${val || ""}`
+                    : `${val || ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+                }
+                parser={(val) => Number((val || "").replace(/\./g, ""))}
+                className="!w-full"
               />
             </div>
             <div>
               <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
                 Đơn tối thiểu (VNĐ)
               </label>
-              <input
-                type="number"
+              <InputNumber
+                min={0}
+                step={500000}
                 value={cMinOrder}
-                onChange={(e) => setCMinOrder(Number(e.target.value))}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                onChange={(val) => setCMinOrder(Number(val || 0))}
+                formatter={(val) =>
+                  `${val || ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+                }
+                parser={(val) => Number((val || "").replace(/\./g, ""))}
+                className="!w-full"
               />
             </div>
           </div>
@@ -1024,37 +1605,62 @@ export function AdminMarketingAndReviewsPanel({
               <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
                 Giảm tối đa (VNĐ)
               </label>
-              <input
-                type="number"
+              <InputNumber
+                min={0}
+                step={100000}
                 value={cMaxDiscount}
-                onChange={(e) => setCMaxDiscount(Number(e.target.value))}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                onChange={(val) => setCMaxDiscount(Number(val || 0))}
+                formatter={(val) =>
+                  `${val || ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+                }
+                parser={(val) => Number((val || "").replace(/\./g, ""))}
+                className="!w-full"
               />
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
                 Số lượt dùng tối đa
               </label>
-              <input
-                type="number"
+              <InputNumber
+                min={1}
                 value={cMaxUses}
-                onChange={(e) => setCMaxUses(Number(e.target.value))}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                onChange={(val) => setCMaxUses(Number(val || 1))}
+                className="!w-full"
               />
             </div>
             <div>
               <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
                 Ngày hết hạn (tùy chọn)
               </label>
-              <input
-                type="date"
-                value={cExpiresDate}
-                onChange={(e) => setCExpiresDate(e.target.value)}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+              <Select
+                value={cExpiryPreset}
+                onChange={(val) => setCExpiryPreset(val)}
+                className="!w-full"
+                options={[
+                  { value: "NONE", label: "Không giới hạn thời hạn" },
+                  { value: "7", label: "7 ngày kể từ hôm nay" },
+                  { value: "15", label: "15 ngày kể từ hôm nay" },
+                  { value: "30", label: "30 ngày kể từ hôm nay" },
+                  { value: "60", label: "60 ngày kể từ hôm nay" },
+                  { value: "90", label: "90 ngày (3 tháng)" },
+                  { value: "180", label: "180 ngày (6 tháng)" },
+                  { value: "365", label: "365 ngày (1 năm)" },
+                  { value: "CUSTOM", label: "Chọn ngày cụ thể..." },
+                ]}
               />
+              {cExpiryPreset === "CUSTOM" && (
+                <DatePicker
+                  locale={viVN}
+                  format="DD/MM/YYYY"
+                  value={cExpiresDate ? dayjs(cExpiresDate) : null}
+                  onChange={(d) => setCExpiresDate(d ? d.format("YYYY-MM-DD") : "")}
+                  placeholder="Chọn ngày hết hạn"
+                  className="!w-full !mt-2"
+                />
+              )}
             </div>
           </div>
 
@@ -1062,12 +1668,10 @@ export function AdminMarketingAndReviewsPanel({
             <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
               Mô tả ngắn
             </label>
-            <input
-              type="text"
+            <Input
               value={cDesc}
               onChange={(e) => setCDesc(e.target.value)}
               placeholder="Giảm 300k cho khách đặt online"
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
             />
           </div>
         </div>
@@ -1370,23 +1974,33 @@ export function AdminMarketingAndReviewsPanel({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="font-hud text-xs text-[var(--muted)]">
-                Ảnh bìa bài viết (Upload trực tiếp hoặc dán URL)
+                Ảnh bìa bài viết (Upload trực tiếp, chọn từ CDN hoặc dán URL)
               </label>
-              <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/50 bg-cyan-500/15 px-3 py-1.5 font-hud text-[11px] font-bold text-cyan-300 hover:bg-cyan-500/25">
-                <Upload className="h-3.5 w-3.5" />
-                {uploadingBlogImg ? "Đang upload..." : "Upload Ảnh Bìa"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingBlogImg}
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    if (f) handleUploadBlogImage(f, "cover");
-                  }}
-                />
-              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCdnPickerOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 font-hud text-[11px] font-bold text-amber-300 hover:bg-amber-500/25"
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  Chọn ảnh từ CDN
+                </button>
+                <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/50 bg-cyan-500/15 px-3 py-1.5 font-hud text-[11px] font-bold text-cyan-300 hover:bg-cyan-500/25">
+                  <Upload className="h-3.5 w-3.5" />
+                  {uploadingBlogImg ? "Đang upload..." : "Upload Ảnh Bìa"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingBlogImg}
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) handleUploadBlogImage(f, "cover");
+                    }}
+                  />
+                </label>
+              </div>
             </div>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
               {bCover && (
@@ -1425,7 +2039,7 @@ export function AdminMarketingAndReviewsPanel({
           <div>
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
               <label className="font-hud text-xs text-[var(--muted)]">
-                Nội dung bài viết (hỗ trợ ## tiêu đề, **chữ đậm**, chèn ảnh ![mô tả](url)) *
+                Nội dung bài viết (Soạn thảo Rich Text — dán nhanh văn bản &amp; ảnh Base64) *
               </label>
               <label className="cursor-pointer inline-flex items-center gap-1 rounded-lg border border-purple-400/50 bg-purple-500/15 px-2.5 py-1 font-hud text-[11px] font-bold text-purple-300 hover:bg-purple-500/25">
                 <ImagePlus className="h-3.5 w-3.5" />
@@ -1443,12 +2057,10 @@ export function AdminMarketingAndReviewsPanel({
                 />
               </label>
             </div>
-            <textarea
-              rows={8}
+            <BlogRichEditor
               value={bContent}
-              onChange={(e) => setBContent(e.target.value)}
-              placeholder={"## 1. Xác định đúng nhu cầu sử dụng...\nNội dung chi tiết..."}
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm font-mono"
+              onChange={setBContent}
+              placeholder="Nhập hoặc dán (Ctrl+V) nội dung bài viết, ảnh chụp màn hình hoặc nội dung từ web..."
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1488,6 +2100,97 @@ export function AdminMarketingAndReviewsPanel({
         </div>
         )}
       </Modal>
+
+      {/* Modal Chỉnh sửa Đánh giá */}
+      <Modal
+        open={Boolean(editingReview)}
+        onCancel={() => setEditingReview(null)}
+        onOk={handleSaveReviewEdit}
+        confirmLoading={savingReview}
+        okText="Lưu thay đổi"
+        cancelText="Đóng"
+        centered
+        destroyOnHidden
+        title={
+          <span className="font-hud text-sm font-bold text-[var(--amber)]">
+            Chỉnh sửa đánh giá khách hàng
+          </span>
+        }
+      >
+        <div className="space-y-3.5 py-2">
+          <div>
+            <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+              Tên người đánh giá *
+            </label>
+            <Input
+              value={editRevName}
+              onChange={(e) => setEditRevName(e.target.value)}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                Số sao
+              </label>
+              <Rate value={editRevRating} onChange={setEditRevRating} />
+            </div>
+            <div>
+              <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                Ngày mua / đánh giá
+              </label>
+              <DatePicker
+                locale={viVN}
+                format="DD/MM/YYYY"
+                allowClear={false}
+                value={editRevDate ? dayjs(editRevDate, "YYYY-MM-DD") : null}
+                onChange={(d) => setEditRevDate(d ? d.format("YYYY-MM-DD") : "")}
+                className="!w-full"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+              Nội dung đánh giá *
+            </label>
+            <Input.TextArea
+              rows={3}
+              value={editRevComment}
+              onChange={(e) => setEditRevComment(e.target.value)}
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-4 pt-1">
+            <label className="flex items-center gap-2 text-xs font-medium text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={editRevVerified}
+                onChange={(e) => setEditRevVerified(e.target.checked)}
+              />
+              Gắn huy hiệu &ldquo;Đã mua tại shop&rdquo;
+            </label>
+            <label className="flex items-center gap-2 text-xs font-medium text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={editRevApproved}
+                onChange={(e) => setEditRevApproved(e.target.checked)}
+              />
+              Hiển thị công khai trên web
+            </label>
+          </div>
+        </div>
+      </Modal>
+
+      <CdnImagePickerModal
+        open={cdnPickerOpen}
+        currentUrl={bCover}
+        onClose={() => setCdnPickerOpen(false)}
+        onSelect={(url) => {
+          setBCover(url);
+          notify("ok", "Đã chọn ảnh bìa từ Thư viện CDN!");
+        }}
+      />
 
       <DeleteConfirmModal
         open={Boolean(deleteTarget)}

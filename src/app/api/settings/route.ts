@@ -24,6 +24,9 @@ const settingsSchema = z.object({
   bankAccountNo: z.string().max(50).optional(),
   bankAccountName: z.string().max(120).optional(),
   codDepositAmount: z.coerce.number().int().min(0).max(20_000_000).optional(),
+  homeQuickPicksJson: z.string().max(20000).optional(),
+  homePopularCategoriesJson: z.string().max(10000).optional(),
+  catalogFiltersJson: z.string().max(30000).optional(),
 });
 
 export async function GET() {

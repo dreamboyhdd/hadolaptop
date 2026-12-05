@@ -8,7 +8,7 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const [assets, slots] = await Promise.all([
-    prisma.mediaAsset.findMany({ orderBy: { createdAt: "desc" }, take: 100 }),
+    prisma.mediaAsset.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.imageSlot.findMany({ orderBy: { slotKey: "asc" } }),
   ]);
 
