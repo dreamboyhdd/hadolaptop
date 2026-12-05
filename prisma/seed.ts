@@ -41,8 +41,15 @@ async function main() {
       slotKey: "store_logo",
       label: "Logo Cửa Hàng",
       description: "Hiển thị ở góc trên bên trái thanh điều hướng (Desktop & Mobile).",
-      recommendedSize: "120×120 px (PNG nền trong suốt)",
+      recommendedSize: "120×120 px (PNG vuông)",
       placeholderColor: "#142747",
+    },
+    {
+      slotKey: "store_favicon",
+      label: "Logo Favicon (Tab Trình Duyệt)",
+      description: "Biểu tượng nhỏ hiển thị trên tab trình duyệt & kết quả tìm kiếm Google.",
+      recommendedSize: "64×64 px hoặc 128×128 px (PNG)",
+      placeholderColor: "#0a1629",
     },
     {
       slotKey: "hero_banner",

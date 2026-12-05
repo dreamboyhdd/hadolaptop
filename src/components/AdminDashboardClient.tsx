@@ -49,13 +49,19 @@ import {
   Newspaper,
   Star,
   QrCode,
+  Sun,
+  Moon,
+  Images,
+  Search,
 } from "lucide-react";
+import { useStore } from "./StoreProvider";
 import { SmartMedia } from "./SmartMedia";
 import { AdminLiveChatPanel } from "./admin/AdminLiveChatPanel";
 import { AdminTradeInAndApptsPanel } from "./admin/AdminTradeInAndApptsPanel";
 import { AdminMarketingAndReviewsPanel } from "./admin/AdminMarketingAndReviewsPanel";
 import { DeleteConfirmModal } from "./admin/DeleteConfirmModal";
 import { formatDateTimeVi, formatVnd, parseJsonSafe } from "@/lib/format";
+import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { getPaymentStatusMeta } from "@/lib/payment";
 import { playNotificationChime } from "@/lib/sound";
 
@@ -64,6 +70,7 @@ type TabKey =
   | "laptops"
   | "categories"
   | "media"
+  | "cdn"
   | "orders"
   | "tradein"
   | "marketing"
@@ -308,6 +315,7 @@ const DEFAULT_MENU_CONFIG: SidebarMenuItemConfig[] = [
   { key: "laptops", visible: true, customLabel: "" },
   { key: "categories", visible: true, customLabel: "" },
   { key: "media", visible: true, customLabel: "" },
+  { key: "cdn", visible: true, customLabel: "" },
   { key: "orders", visible: true, customLabel: "" },
   { key: "tradein", visible: true, customLabel: "" },
   { key: "marketing", visible: true, customLabel: "" },
@@ -337,6 +345,7 @@ export function AdminDashboardClient({
   initialSetting,
 }: AdminDashboardClientProps) {
   const router = useRouter();
+  const { theme, toggleTheme } = useStore();
   const [tab, setTab] = useState<TabKey>("overview");
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -367,6 +376,14 @@ export function AdminDashboardClient({
           ),
           ...DEFAULT_MENU_CONFIG.filter((d) => !existingKeys.has(d.key)),
         ];
+        if (!existingKeys.has("cdn")) {
+          const cdnIdx = mergedMenu.findIndex((m) => m.key === "cdn");
+          const mediaIdx = mergedMenu.findIndex((m) => m.key === "media");
+          if (cdnIdx !== -1 && mediaIdx !== -1 && cdnIdx > mediaIdx + 1) {
+            const [cdnItem] = mergedMenu.splice(cdnIdx, 1);
+            mergedMenu.splice(mediaIdx + 1, 0, cdnItem);
+          }
+        }
         setSidebarPrefs({
           ...DEFAULT_SIDEBAR_PREFS,
           ...parsed,
@@ -543,6 +560,27 @@ export function AdminDashboardClient({
   });
   const [slots, setSlots] = useState<ImageSlotRow[]>(initialSlots);
   const [assets, setAssets] = useState<MediaAssetRow[]>(initialAssets);
+  const [cdnSearch, setCdnSearch] = useState("");
+  const [cdnPage, setCdnPage] = useState(1);
+  const [cdnPageSize, setCdnPageSize] = useState(15);
+
+  const filteredAssets = useMemo(() => {
+    const q = cdnSearch.trim().toLowerCase();
+    if (!q) return assets;
+    return assets.filter(
+      (a) =>
+        a.filename.toLowerCase().includes(q) ||
+        a.altText.toLowerCase().includes(q) ||
+        a.provider.toLowerCase().includes(q)
+    );
+  }, [assets, cdnSearch]);
+
+  const totalCdnPages = Math.max(1, Math.ceil(filteredAssets.length / cdnPageSize));
+  const safeCdnPage = Math.min(cdnPage, totalCdnPages);
+  const paginatedAssets = useMemo(() => {
+    const start = (safeCdnPage - 1) * cdnPageSize;
+    return filteredAssets.slice(start, start + cdnPageSize);
+  }, [filteredAssets, safeCdnPage, cdnPageSize]);
   const [setting, setSetting] = useState<SettingRow>(
     initialSetting || {
       storeName: "Laptop Tân Bình",
@@ -1073,7 +1111,8 @@ export function AdminDashboardClient({
     overview: { defaultLabel: "Tổng quan", icon: LayoutDashboard },
     laptops: { defaultLabel: "Bài viết Laptop", icon: Laptop, badge: laptops.length },
     categories: { defaultLabel: "Quản lý Danh mục", icon: FolderTree, badge: categories.length },
-    media: { defaultLabel: "Ảnh & Vị trí CDN", icon: ImageIcon, badge: assets.length },
+    media: { defaultLabel: "Vị trí ảnh Web", icon: ImageIcon, badge: slots.length },
+    cdn: { defaultLabel: "Thư viện CDN", icon: Images, badge: assets.length },
     orders: { defaultLabel: "Đơn hàng", icon: ShoppingBag, badge: orders.length },
     tradein: { defaultLabel: "Thu cũ & Lịch hẹn", icon: Repeat },
     marketing: { defaultLabel: "Flash Sale & Voucher", icon: Flame },
@@ -1129,16 +1168,16 @@ export function AdminDashboardClient({
           zIndex: 40,
         }}
       >
-        <div className="flex h-full flex-col justify-between py-3 overflow-y-auto">
+        <div className="flex h-full flex-col justify-between pb-3 overflow-y-auto">
           <div>
-            {/* Sidebar Brand & Collapse Button */}
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3.5 pb-3 mb-2">
+            {/* Sidebar Brand & Collapse Button (exact h-16 matching topbar header) */}
+            <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3.5 mb-2">
               {!sidebarPrefs.collapsed && (
                 <div className="min-w-0">
                   <div className="inline-block rounded bg-[var(--amber)] px-2 py-0.5 font-hud text-[10px] font-extrabold text-black">
                     ADMIN HUD
                   </div>
-                  <div className="mt-1 font-hud text-xs font-bold text-[var(--text)] truncate">
+                  <div className="mt-0.5 font-hud text-xs font-bold text-[var(--text)] truncate leading-tight">
                     {setting.storeName}
                   </div>
                 </div>
@@ -1149,7 +1188,9 @@ export function AdminDashboardClient({
                   setSidebarPrefs((p) => ({ ...p, collapsed: !p.collapsed }))
                 }
                 aria-label={sidebarPrefs.collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
-                className="hidden md:flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                className={`hidden md:flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)] ${
+                  sidebarPrefs.collapsed ? "mx-auto" : ""
+                }`}
               >
                 {sidebarPrefs.collapsed ? (
                   <PanelLeftOpen className="h-4 w-4" />
@@ -1219,8 +1260,17 @@ export function AdminDashboardClient({
               menuItemStyles={{
                 button: {
                   color: "var(--muted)",
+                  borderLeft:
+                    sidebarPrefs.position === "left"
+                      ? "3px solid transparent"
+                      : "none",
+                  borderRight:
+                    sidebarPrefs.position === "right"
+                      ? "3px solid transparent"
+                      : "none",
                   fontSize: "13px",
-                  padding: "9px 14px",
+                  fontWeight: 500,
+                  padding: "10px 14px",
                   "&:hover": {
                     backgroundColor: "var(--surface-2)",
                     color: "var(--text)",
@@ -1238,12 +1288,6 @@ export function AdminDashboardClient({
                 Cài đặt Sidebar
               </MenuItem>
               <MenuItem
-                icon={<ExternalLink className="h-4 w-4 text-cyan-400" />}
-                component={<Link href="/" target="_blank" />}
-              >
-                Xem Web Shop
-              </MenuItem>
-              <MenuItem
                 icon={<LogOut className="h-4 w-4 text-[var(--red)]" />}
                 onClick={handleLogout}
               >
@@ -1256,8 +1300,8 @@ export function AdminDashboardClient({
 
       {/* Main Content Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/95 px-4 sm:px-6 py-3 backdrop-blur-md">
+        {/* Top Bar (exact h-16 matching sidebar header) */}
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/95 px-4 sm:px-6 backdrop-blur-md">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1268,20 +1312,44 @@ export function AdminDashboardClient({
               <MenuIcon className="h-4 w-4" />
             </button>
             <div className="min-w-0">
-              <h1 className="font-hud text-sm sm:text-base font-bold text-[var(--text)] truncate">
+              <h1 className="font-hud text-sm sm:text-base font-bold text-[var(--text)] truncate leading-tight">
                 {activeNavTitle}
               </h1>
-              <p className="text-[11px] text-[var(--muted)] truncate">
+              <p className="mt-0.5 text-[11px] text-[var(--muted)] truncate leading-tight">
                 Xin chào, {adminUser.displayName}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={
+                theme === "dark" ? "Chuyển giao diện Sáng" : "Chuyển giao diện Tối"
+              }
+              title={
+                theme === "dark" ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"
+              }
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 sm:px-3 font-hud text-xs font-semibold text-[var(--text)] hover:border-[var(--cyan)] hover:text-[var(--cyan)] transition-colors"
+            >
+              {theme === "dark" ? (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-[var(--amber)]" />
+                  <span className="hidden sm:inline">Sáng</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5 text-[var(--cyan)]" />
+                  <span className="hidden sm:inline">Tối</span>
+                </>
+              )}
+            </button>
+
             <Link
               href="/"
               target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 font-hud text-xs text-cyan-300 hover:bg-cyan-500/20"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 font-hud text-xs font-semibold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Xem Web Shop</span>
@@ -1665,23 +1733,53 @@ export function AdminDashboardClient({
           </div>
         )}
 
-        {/* TAB 3: MEDIA & SLOTS */}
+        {/* TAB 3: IMAGE SLOTS */}
         {tab === "media" && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="font-hud text-lg font-bold text-[var(--amber)] mb-3">
-                1. Các vị trí dùng hình ảnh trên Website
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {slots.map((slot) => (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-hud text-lg font-bold text-[var(--amber)]">
+                  Các vị trí dùng hình ảnh trên Website ({slots.length})
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  Cấu hình Logo, Banner trang chủ và các khối hiển thị cố định trên giao diện khách hàng.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTab("cdn")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3.5 py-2 font-hud text-xs font-semibold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
+              >
+                <Images className="h-3.5 w-3.5" />
+                Mở Thư viện CDN ({assets.length}) →
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {slots.map((slot) => {
+                const defaultUrl = DEFAULT_SLOT_IMAGE_MAP[slot.slotKey] || null;
+                const effectiveUrl = slot.imageUrl || defaultUrl;
+                const isCustom = Boolean(slot.imageUrl);
+                return (
                   <div key={slot.id} className="hud-frame hud-chamfer p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-hud text-sm font-bold text-[var(--text)]">
-                          {slot.label}
-                        </h3>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-hud text-sm font-bold text-[var(--text)]">
+                            {slot.label}
+                          </h3>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 font-hud text-[10px] font-bold ${
+                              isCustom
+                                ? "border-cyan-400/45 bg-cyan-500/15 text-[var(--cyan)]"
+                                : "border-emerald-400/40 bg-emerald-500/10 text-[var(--teal)]"
+                            }`}
+                          >
+                            {isCustom ? "Ảnh tùy chỉnh Admin" : "Ảnh mặc định (Source)"}
+                          </span>
+                        </div>
                         <p className="text-xs text-[var(--muted)]">{slot.description}</p>
-                        <p className="mt-0.5 font-hud text-[11px] text-cyan-300">
+                        <p className="mt-0.5 font-hud text-[11px] text-[var(--cyan)]">
                           Kích thước khuyên dùng: {slot.recommendedSize}
                         </p>
                       </div>
@@ -1689,7 +1787,7 @@ export function AdminDashboardClient({
 
                     <div className="aspect-video w-full overflow-hidden rounded-lg border border-[var(--border)]">
                       <SmartMedia
-                        src={slot.imageUrl}
+                        src={effectiveUrl}
                         alt={slot.label}
                         placeholderColor={slot.placeholderColor}
                         placeholderLabel={slot.label}
@@ -1724,7 +1822,7 @@ export function AdminDashboardClient({
                           title="Đổi màu nền khi chưa có ảnh"
                           className="h-8 w-8 cursor-pointer rounded border border-[var(--border)] bg-transparent"
                         />
-                        {slot.imageUrl && (
+                        {isCustom && (
                           <button
                             type="button"
                             onClick={() =>
@@ -1732,61 +1830,90 @@ export function AdminDashboardClient({
                             }
                             className="rounded border border-[var(--red)]/40 px-2.5 py-1.5 font-hud text-xs text-[var(--red)]"
                           >
-                            Gỡ ảnh (về nền màu)
+                            Về ảnh mặc định
                           </button>
                         )}
                       </div>
                     </div>
                   </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
+          </div>
+        )}
 
-            {/* Thư viện ảnh CDN */}
+        {/* TAB 3B: CDN MEDIA LIBRARY WITH PAGINATION */}
+        {tab === "cdn" && (
+          <div className="space-y-4">
             <div className="hud-frame hud-chamfer p-4 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3.5">
                 <div>
-                  <h2 className="font-hud text-base font-bold text-[var(--text)]">
-                    2. Thư viện ảnh CDN ({assets.length} ảnh)
+                  <h2 className="font-hud text-lg font-bold text-[var(--text)]">
+                    Thư viện ảnh CDN ({assets.length} ảnh)
                   </h2>
                   <p className="text-xs text-[var(--muted)]">
-                    Provider hiện tại: <strong className="uppercase">{setting.cdnProvider}</strong>
+                    Provider hiện tại: <strong className="uppercase text-[var(--cyan)]">{setting.cdnProvider}</strong>
+                    {cdnSearch.trim() && ` • Khớp bộ lọc: ${filteredAssets.length} ảnh`}
                   </p>
                 </div>
-                <label className="hud-btn-purple hud-chamfer-sm cursor-pointer inline-flex items-center gap-2 px-4 py-2 font-hud text-xs">
-                  <Upload className="h-4 w-4" /> Upload Ảnh Lên CDN
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) uploadFile(f);
-                    }}
-                  />
-                </label>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative w-56 sm:w-64">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--muted)]" />
+                    <input
+                      type="text"
+                      value={cdnSearch}
+                      onChange={(e) => {
+                        setCdnSearch(e.target.value);
+                        setCdnPage(1);
+                      }}
+                      placeholder="Tìm tên ảnh, alt, provider..."
+                      className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] pl-8 pr-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
+                    />
+                  </div>
+
+                  <label className="hud-btn-purple hud-chamfer-sm cursor-pointer inline-flex items-center gap-2 px-4 py-2 font-hud text-xs">
+                    <Upload className="h-4 w-4" />
+                    {uploadingImage ? "Đang tải..." : "Upload Ảnh Lên CDN"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) uploadFile(f);
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
 
-              {assets.length === 0 ? (
-                <p className="py-8 text-center text-xs text-[var(--muted)]">
-                  Chưa có ảnh nào được upload. Bạn có thể upload ảnh sản phẩm hoặc banner bất kỳ lúc nào.
+              {filteredAssets.length === 0 ? (
+                <p className="py-10 text-center text-xs text-[var(--muted)]">
+                  {assets.length === 0
+                    ? "Chưa có ảnh nào được upload. Bạn có thể upload ảnh sản phẩm hoặc banner bất kỳ lúc nào."
+                    : "Không có ảnh nào khớp từ khóa tìm kiếm."}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  {assets.map((a) => (
+                  {paginatedAssets.map((a) => (
                     <div
                       key={a.id}
                       className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2 space-y-2"
                     >
-                      <div className="aspect-video overflow-hidden rounded bg-black/40">
+                      <div className="relative aspect-video overflow-hidden rounded bg-black/40">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={a.url}
                           alt={a.altText}
+                          loading="lazy"
                           className="h-full w-full object-cover"
                         />
+                        <span className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 font-hud text-[9px] uppercase text-cyan-300">
+                          {a.provider}
+                        </span>
                       </div>
-                      <div className="truncate text-[11px] text-[var(--text)]">
+                      <div className="truncate text-[11px] font-medium text-[var(--text)]" title={a.filename}>
                         {a.filename}
                       </div>
                       <div className="flex items-center justify-between gap-1">
@@ -1796,13 +1923,14 @@ export function AdminDashboardClient({
                             navigator.clipboard?.writeText(a.url);
                             notify("ok", "Đã copy link ảnh!");
                           }}
-                          className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-1 text-[10px] text-cyan-300"
+                          className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-1 text-[10px] text-[var(--cyan)] hover:border-cyan-400"
                         >
                           <Copy className="h-3 w-3" /> Copy URL
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteAsset(a.id)}
+                          aria-label={`Xóa ${a.filename}`}
                           className="rounded p-1 text-[var(--red)] hover:bg-[var(--red)]/10"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1813,6 +1941,35 @@ export function AdminDashboardClient({
                 </div>
               )}
             </div>
+
+            {filteredAssets.length > 0 && (
+              <div className="hud-frame rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span className="font-hud text-xs text-[var(--muted)]">
+                  Hiển thị{" "}
+                  <strong className="text-[var(--text)]">
+                    {(safeCdnPage - 1) * cdnPageSize + 1}–
+                    {Math.min(safeCdnPage * cdnPageSize, filteredAssets.length)}
+                  </strong>{" "}
+                  trong{" "}
+                  <strong className="text-[var(--amber)]">{filteredAssets.length}</strong>{" "}
+                  ảnh CDN
+                </span>
+                <Pagination
+                  current={safeCdnPage}
+                  pageSize={cdnPageSize}
+                  total={filteredAssets.length}
+                  showSizeChanger
+                  pageSizeOptions={["10", "15", "20", "30"]}
+                  onChange={(page, size) => {
+                    setCdnPage(page);
+                    if (size && size !== cdnPageSize) {
+                      setCdnPageSize(size);
+                      setCdnPage(1);
+                    }
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
 

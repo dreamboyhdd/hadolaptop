@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { AdminDashboardClient } from "@/components/AdminDashboardClient";
+import { DEFAULT_IMAGE_SLOTS } from "@/lib/default-media";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,22 @@ export default async function AdminPage() {
   if (!session) {
     redirect("/admin/login");
   }
+
+  await Promise.all(
+    DEFAULT_IMAGE_SLOTS.map((slot) =>
+      prisma.imageSlot.upsert({
+        where: { slotKey: slot.slotKey },
+        update: {},
+        create: {
+          slotKey: slot.slotKey,
+          label: slot.label,
+          description: slot.description,
+          recommendedSize: slot.recommendedSize,
+          placeholderColor: slot.placeholderColor,
+        },
+      })
+    )
+  );
 
   const [laptops, categories, orders, slots, assets, setting] = await Promise.all([
     prisma.laptopPost.findMany({
@@ -33,7 +50,6 @@ export default async function AdminPage() {
     }),
     prisma.mediaAsset.findMany({
       orderBy: { createdAt: "desc" },
-      take: 100,
     }),
     prisma.siteSetting.findUnique({ where: { id: "default" } }),
   ]);

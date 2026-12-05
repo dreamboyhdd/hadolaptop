@@ -14,6 +14,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "./StoreProvider";
+import {
+  AppointmentDatePicker,
+  formatAppointmentDateVi,
+  getTodayLocalDateStr,
+} from "./AppointmentDatePicker";
 import { formatVnd } from "@/lib/format";
 
 interface AppointmentLaptopOption {
@@ -47,7 +52,7 @@ export function AppointmentClient({
   workingHours,
 }: AppointmentClientProps) {
   const { user } = useStore();
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getTodayLocalDateStr();
 
   const [type, setType] = useState<"VIEW_LAPTOP" | "REPAIR_SERVICE">(
     "VIEW_LAPTOP"
@@ -74,6 +79,10 @@ export function AppointmentClient({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!scheduledDate) {
+      toast.error("Vui lòng chọn ngày hẹn.");
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch("/api/appointments", {
@@ -127,7 +136,7 @@ export function AppointmentClient({
           </h2>
           <p className="text-sm text-[var(--text)]">
             Khung giờ: <strong>{created.timeSlot}</strong> ngày{" "}
-            <strong>{created.scheduledDate}</strong>
+            <strong>{formatAppointmentDateVi(created.scheduledDate)}</strong>
             {created.laptopTitle ? ` • Máy: ${created.laptopTitle}` : ""}
           </p>
           <p className="text-xs text-[var(--muted)]">
@@ -222,13 +231,9 @@ export function AppointmentClient({
               <label className="mb-1.5 block font-hud text-xs text-[var(--muted)]">
                 Ngày hẹn *
               </label>
-              <input
-                type="date"
-                required
-                min={todayStr}
+              <AppointmentDatePicker
                 value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
+                onChange={setScheduledDate}
               />
             </div>
             <div>

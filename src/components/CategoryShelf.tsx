@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation } from "swiper/modules";
 import type { Swiper as SwiperInstance } from "swiper";
@@ -30,6 +31,7 @@ export function CategoryShelf({
 }: CategoryShelfProps) {
   const swiperRef = useRef<SwiperInstance | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const [hasSwiped, setHasSwiped] = useState(false);
   const [navState, setNavState] = useState({
     isBeginning: true,
     isEnd: laptops.length <= 4,
@@ -47,6 +49,10 @@ export function CategoryShelf({
     }
     const totalSnaps = Math.max(1, swiper.snapGrid?.length || 1);
     const activeSnap = Math.min(totalSnaps, (swiper.snapIndex ?? 0) + 1);
+
+    if (swiper.activeIndex > 0) {
+      setHasSwiped(true);
+    }
 
     setNavState((prev) => {
       if (
@@ -137,21 +143,16 @@ export function CategoryShelf({
               preventClicks
               preventClicksPropagation
               breakpointsBase="container"
-              slidesPerView={1.15}
+              slidesPerView={1}
               slidesPerGroup={1}
               spaceBetween={12}
               breakpoints={{
-                480: {
-                  slidesPerView: 1.45,
-                  slidesPerGroup: 1,
-                  spaceBetween: 12,
-                },
-                560: {
+                500: {
                   slidesPerView: 2,
                   slidesPerGroup: 2,
                   spaceBetween: 14,
                 },
-                820: {
+                800: {
                   slidesPerView: 3,
                   slidesPerGroup: 3,
                   spaceBetween: 16,
@@ -170,22 +171,96 @@ export function CategoryShelf({
                 </SwiperSlide>
               ))}
             </Swiper>
+
+            {/* Mobile Dual-Chevron Cyber Hint (auto-hides permanently once user swipes) */}
+            <AnimatePresence>
+              {!hasSwiped && !navState.isEnd && (
+                <motion.div
+                  aria-hidden="true"
+                  initial={{ opacity: 0, x: 4 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 8 }}
+                  transition={{ duration: 0.28 }}
+                  className="sm:hidden pointer-events-none absolute right-2.5 top-[27%] z-20 flex items-center"
+                >
+                  {[0, 1].map((idx) => (
+                    <motion.svg
+                      key={idx}
+                      viewBox="0 0 18 28"
+                      fill="none"
+                      className={`h-7 w-4 ${idx === 1 ? "-ml-1.5" : ""}`}
+                      animate={{
+                        opacity: [0.22, 1, 0.22],
+                        x: [0, 3, 0],
+                      }}
+                      transition={{
+                        duration: 1.25,
+                        repeat: Infinity,
+                        delay: idx * 0.2,
+                        ease: "easeInOut",
+                      }}
+                      style={{
+                        filter:
+                          idx === 1
+                            ? "drop-shadow(0 0 8px rgba(242, 177, 52, 0.75))"
+                            : "drop-shadow(0 0 8px rgba(37, 244, 238, 0.75))",
+                      }}
+                    >
+                      <path
+                        d="M3.5 3.5L13.5 14L3.5 24.5"
+                        stroke={idx === 1 ? "#f2b134" : "#25f4ee"}
+                        strokeWidth="2.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </motion.svg>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
-          {/* Progress Indicator */}
+          {/* Progress & Interactive Mobile Swipe Bar */}
           {(!navState.isBeginning || !navState.isEnd) && (
-            <div className="mt-2 flex items-center gap-3">
-              <div className="relative h-1 flex-1 overflow-hidden rounded-full bg-[var(--surface-2)]">
+            <div className="mt-2.5 flex items-center gap-3">
+              <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-2)]">
                 <div
                   ref={progressBarRef}
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-purple-400 to-[var(--amber)] will-change-transform"
+                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-purple-400 to-[var(--amber)] shadow-[0_0_10px_rgba(37,244,238,0.45)] will-change-transform"
                   style={{
                     width: "32%",
                     transform: "translate3d(0%, 0, 0)",
                   }}
                 />
               </div>
-              <span className="font-hud text-[10px] text-[var(--muted)] shrink-0">
+
+              {/* Mobile Compact Stepper + Swipe Cue */}
+              <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => swiperRef.current?.slidePrev()}
+                  disabled={navState.isBeginning}
+                  aria-label="Máy trước"
+                  className="flex h-6 w-6 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] disabled:opacity-35"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="font-hud text-[10px] font-bold text-[var(--cyan)] min-w-[28px] text-center">
+                  {navState.activePage}/{navState.totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => swiperRef.current?.slideNext()}
+                  disabled={navState.isEnd}
+                  aria-label="Máy tiếp theo"
+                  className="flex h-6 items-center gap-0.5 rounded-full border border-cyan-400/45 bg-cyan-500/12 px-2 font-hud text-[10px] font-bold text-cyan-300 disabled:opacity-35"
+                >
+                  <span>Lướt</span>
+                  <ChevronRight className="h-3 w-3 text-[var(--amber)]" />
+                </button>
+              </div>
+
+              <span className="hidden sm:inline-flex items-center gap-1 font-hud text-[10px] text-[var(--muted)] shrink-0">
                 {navState.activePage}/{navState.totalPages} • Vuốt xem thêm ({items.length})
               </span>
             </div>

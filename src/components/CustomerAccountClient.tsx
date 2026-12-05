@@ -10,6 +10,10 @@ import { Input, Modal } from "antd";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import {
+  AppointmentDatePicker,
+  formatAppointmentDateVi,
+} from "./AppointmentDatePicker";
+import {
   ArrowLeft,
   CalendarClock,
   CheckCircle2,
@@ -914,7 +918,7 @@ export function CustomerAccountClient({
                       </div>
 
                       <span className="font-hud text-sm font-extrabold text-[var(--amber)]">
-                        {appt.timeSlot} • {appt.scheduledDate}
+                        {appt.timeSlot} • {formatAppointmentDateVi(appt.scheduledDate)}
                       </span>
                     </div>
 
@@ -1215,12 +1219,11 @@ export function CustomerAccountClient({
             <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
               Ngày hẹn mới *
             </label>
-            <input
-              type="date"
+            <AppointmentDatePicker
               value={editDate}
-              min={new Date().toISOString().slice(0, 10)}
-              onChange={(e) => setEditDate(e.target.value)}
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text)]"
+              onChange={setEditDate}
+              placeholder="Chọn ngày hẹn mới"
+              className="!w-full !rounded-lg"
             />
           </div>
 

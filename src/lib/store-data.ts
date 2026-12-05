@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { prisma } from "./prisma";
+import { DEFAULT_IMAGE_SLOTS, DEFAULT_SLOT_IMAGE_MAP } from "./default-media";
 import type { HeaderCategory, HeaderSetting } from "@/components/SiteHeader";
 
 export const LAPTOP_SUMMARY_SELECT = {
@@ -102,7 +103,29 @@ export const getStoreShellData = cache(async () => {
     codDepositAmount: rawSetting?.codDepositAmount ?? 300000,
   };
 
-  const slotMap = new Map(rawSlots.map((s) => [s.slotKey, s]));
+  const slotMap = new Map(
+    rawSlots.map((s) => [
+      s.slotKey,
+      {
+        ...s,
+        imageUrl: s.imageUrl || DEFAULT_SLOT_IMAGE_MAP[s.slotKey] || null,
+      },
+    ])
+  );
+  for (const def of DEFAULT_IMAGE_SLOTS) {
+    if (!slotMap.has(def.slotKey)) {
+      slotMap.set(def.slotKey, {
+        id: `default-${def.slotKey}`,
+        slotKey: def.slotKey,
+        label: def.label,
+        description: def.description,
+        recommendedSize: def.recommendedSize,
+        placeholderColor: def.placeholderColor,
+        imageUrl: def.defaultImageUrl,
+        updatedAt: new Date(0),
+      });
+    }
+  }
   const categories: HeaderCategory[] = rawCategories.map((c) => ({
     id: c.id,
     name: c.name,
