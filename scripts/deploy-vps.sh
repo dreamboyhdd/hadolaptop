@@ -29,13 +29,19 @@ npx prisma db push
 echo "==> [5/6] Build Next.js production..."
 npm run build
 
-echo "==> [6/6] Reload PM2 & kiem tra /api/health..."
+echo "==> [6/7] Reload PM2..."
 if pm2 describe "$PM2_APP_NAME" >/dev/null 2>&1; then
   pm2 reload "$PM2_APP_NAME" --update-env
 else
   pm2 start npm --name "$PM2_APP_NAME" -- start
 fi
 pm2 save
+
+echo "==> [7/7] Cau hinh Nginx phuc vu /uploads..."
+APP_DIR="$APP_DIR" \
+NGINX_SITE_CONF="${NGINX_SITE_CONF:-/etc/nginx/sites-enabled/hadolaptop}" \
+NGINX_SERVER_NAME="${NGINX_SERVER_NAME:-hadolaptop.shop}" \
+bash scripts/configure-nginx-uploads.sh
 
 sleep 3
 curl -fsS http://127.0.0.1:3000/api/health
