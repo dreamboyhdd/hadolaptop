@@ -66,6 +66,7 @@ import { AdminTradeInAndApptsPanel } from "./admin/AdminTradeInAndApptsPanel";
 import { AdminMarketingAndReviewsPanel } from "./admin/AdminMarketingAndReviewsPanel";
 import { AdminOperationsDocsPanel } from "./admin/AdminOperationsDocsPanel";
 import { AdminStorefrontConfigPanel } from "./admin/AdminStorefrontConfigPanel";
+import { BlogRichEditor } from "./admin/BlogRichEditor";
 import { BulkSelectionBar } from "./admin/BulkSelectionBar";
 import { DeleteConfirmModal } from "./admin/DeleteConfirmModal";
 import { FaqPresetModal } from "./admin/FaqPresetModal";
@@ -125,8 +126,10 @@ interface LaptopRow {
   os: string;
   shortSummary: string;
   content: string;
+  richDescription?: string;
   faqs: string;
   gifts: string;
+  upgradeOptions?: string;
   coverImageUrl: string | null;
   galleryImages: string;
   placeholderColor: string;
@@ -272,7 +275,17 @@ const laptopFormSchema = z.object({
   os: z.string().trim().default(""),
   shortSummary: z.string().trim().min(5, "Tóm tắt tối thiểu 5 ký tự"),
   content: z.string().trim().min(10, "Nội dung tối thiểu 10 ký tự"),
+  richDescription: z.string().max(1_000_000).optional().default(""),
   gifts: z.string().trim().default(""),
+  upgradeOptions: z
+    .array(
+      z.object({
+        id: z.string().default(""),
+        label: z.string(),
+        price: z.coerce.number().int().min(0).default(0),
+      })
+    )
+    .default([]),
   coverImageUrl: z.string().optional().default(""),
   galleryImages: z.array(z.string()).default([]),
   placeholderColor: z.string().default("#102a43"),
@@ -712,7 +725,9 @@ export function AdminDashboardClient({
     os: "",
     shortSummary: "",
     content: "",
+    richDescription: "",
     gifts: "",
+    upgradeOptions: [],
     coverImageUrl: "",
     galleryImages: [],
     placeholderColor: "#102a43",
@@ -729,6 +744,11 @@ export function AdminDashboardClient({
   const faqFieldArray = useFieldArray({
     control: laptopHookForm.control,
     name: "faqs",
+  });
+
+  const upgradeFieldArray = useFieldArray({
+    control: laptopHookForm.control,
+    name: "upgradeOptions",
   });
 
   const watchedCover = laptopHookForm.watch("coverImageUrl");
@@ -860,6 +880,10 @@ export function AdminDashboardClient({
     setEditingId(l.id);
     const parsedFaqs = parseJsonSafe<Array<{ question: string; answer: string }>>(l.faqs, []);
     const parsedGallery = parseJsonSafe<string[]>(l.galleryImages, []);
+    const parsedUpgrades = parseJsonSafe<Array<{ id: string; label: string; price: number }>>(
+      l.upgradeOptions,
+      []
+    );
     laptopHookForm.reset({
       title: l.title,
       slug: l.slug,
@@ -884,7 +908,9 @@ export function AdminDashboardClient({
       os: l.os,
       shortSummary: l.shortSummary,
       content: l.content,
+      richDescription: l.richDescription || "",
       gifts: l.gifts,
+      upgradeOptions: parsedUpgrades,
       coverImageUrl: l.coverImageUrl || "",
       galleryImages: parsedGallery,
       placeholderColor: l.placeholderColor,
@@ -936,7 +962,15 @@ export function AdminDashboardClient({
         coverImageUrl: values.coverImageUrl || null,
         metaTitle: values.metaTitle?.trim() || null,
         metaDescription: values.metaDescription?.trim() || null,
+        richDescription: values.richDescription || "",
         faqs: values.faqs.filter((f) => f.question.trim() && f.answer.trim()),
+        upgradeOptions: values.upgradeOptions
+          .filter((u) => u.label.trim())
+          .map((u, idx) => ({
+            id: u.id?.trim() || `upg-${Date.now()}-${idx}`,
+            label: u.label.trim(),
+            price: Number(u.price) || 0,
+          })),
       };
 
       const res = await fetch(editingId ? `/api/laptops/${editingId}` : "/api/laptops", {
@@ -3364,6 +3398,117 @@ export function AdminDashboardClient({
                         name="gifts"
                         label="Quà tặng & Ưu đãi kèm theo máy"
                         placeholder="vd: Balo chống sốc, Chuột không dây, Cài phần mềm trọn đời"
+                      />
+                    </div>
+
+                    {/* 5. Upgrade Options Manager */}
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-hud text-xs font-bold uppercase tracking-wider text-cyan-300">
+                          5. Tùy chọn nâng cấp phần cứng ({upgradeFieldArray.fields.length})
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              upgradeFieldArray.append({
+                                id: `upg-${Date.now()}-ram8`,
+                                label: "Nâng cấp thêm RAM +8GB",
+                                price: 550000,
+                              })
+                            }
+                            className="rounded border border-cyan-400/40 bg-cyan-500/10 px-2 py-1 font-hud text-[10px] font-bold text-cyan-300 hover:bg-cyan-500/20"
+                          >
+                            +RAM 8GB
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              upgradeFieldArray.append({
+                                id: `upg-${Date.now()}-ssd512`,
+                                label: "Nâng cấp SSD 512GB NVMe",
+                                price: 650000,
+                              })
+                            }
+                            className="rounded border border-cyan-400/40 bg-cyan-500/10 px-2 py-1 font-hud text-[10px] font-bold text-cyan-300 hover:bg-cyan-500/20"
+                          >
+                            +SSD 512GB
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              upgradeFieldArray.append({
+                                id: `upg-${Date.now()}`,
+                                label: "",
+                                price: 0,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded border border-[var(--amber)]/50 bg-[var(--amber)]/15 px-2.5 py-1 font-hud text-[10px] font-bold text-[var(--amber)] hover:bg-[var(--amber)]/25"
+                          >
+                            <Plus className="h-3 w-3" /> Thêm gói
+                          </button>
+                        </div>
+                      </div>
+
+                      {upgradeFieldArray.fields.length === 0 ? (
+                        <p className="text-xs text-[var(--muted)]">
+                          Chưa có gói nâng cấp nào. Bấm &ldquo;+ Thêm gói&rdquo; để cho khách chọn nâng RAM/SSD khi đặt mua.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {upgradeFieldArray.fields.map((field, idx) => (
+                            <div
+                              key={field.id}
+                              className="grid grid-cols-12 gap-2 items-center"
+                            >
+                              <div className="col-span-7">
+                                <input
+                                  type="text"
+                                  {...laptopHookForm.register(`upgradeOptions.${idx}.label`)}
+                                  placeholder="vd: Nâng RAM từ 8GB lên 16GB"
+                                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs text-[var(--text)]"
+                                />
+                              </div>
+                              <div className="col-span-4">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={50000}
+                                  {...laptopHookForm.register(`upgradeOptions.${idx}.price`)}
+                                  placeholder="Giá cộng thêm (VNĐ)"
+                                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs text-[var(--amber)] font-hud"
+                                />
+                              </div>
+                              <div className="col-span-1 flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => upgradeFieldArray.remove(idx)}
+                                  aria-label="Xóa gói nâng cấp"
+                                  className="rounded border border-red-500/40 bg-red-500/10 p-1.5 text-red-400 hover:bg-red-500/20"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 6. Rich Text Description for Product Detail Page */}
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-4 space-y-2.5">
+                      <div className="font-hud text-xs font-bold uppercase tracking-wider text-emerald-300">
+                        6. Mô tả chi tiết hiển thị trên Web (Rich Text Editor)
+                      </div>
+                      <p className="text-[11px] text-[var(--muted)] leading-relaxed">
+                        Dán nhanh bài viết chi tiết (hỗ trợ hình ảnh Base64, in đậm, danh sách) để hiển thị tại mục{" "}
+                        <strong>ĐÁNH GIÁ &amp; MÔ TẢ CHI TIẾT</strong>. Nếu để trống, trang chi tiết sẽ tự hiển thị phần{" "}
+                        <em>Nội dung chi tiết đọc AI</em> ở mục 1.
+                      </p>
+                      <BlogRichEditor
+                        value={laptopHookForm.watch("richDescription") || ""}
+                        onChange={(html) => laptopHookForm.setValue("richDescription", html)}
+                        placeholder="Dán (Ctrl+V) hoặc soạn bài mô tả chi tiết sản phẩm kèm hình ảnh..."
                       />
                     </div>
                   </div>

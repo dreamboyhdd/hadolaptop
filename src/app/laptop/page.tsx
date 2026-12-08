@@ -110,10 +110,11 @@ interface CatalogParams {
   screenSize?: string;
   panel?: string;
   inStock?: string;
+  flashSale?: string;
   page?: string;
 }
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 20;
 
 const PRICE_BUCKETS = [
   { key: "under10", label: "Dưới 10 triệu", min: "", max: "10000000" },
@@ -141,6 +142,7 @@ export default async function CatalogPage({
   const activeScreenSize = params.screenSize || "";
   const activePanel = params.panel || "";
   const inStockOnly = params.inStock === "1";
+  const flashSaleOnly = params.flashSale === "1";
   const rawPage = Number(params.page || "1");
   const requestedPage = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
 
@@ -161,6 +163,7 @@ export default async function CatalogPage({
     screenSize: activeScreenSize || null,
     panel: activePanel || null,
     inStock: inStockOnly,
+    flashSale: flashSaleOnly,
   });
 
   const useAdvancedSpecs = hasAdvancedPostFilter({
@@ -256,6 +259,7 @@ export default async function CatalogPage({
     activeScreenSize,
     activePanel,
     inStockOnly ? "1" : "0",
+    flashSaleOnly ? "1" : "0",
     currentPage,
   ].join("|");
 
@@ -274,6 +278,7 @@ export default async function CatalogPage({
       screenSize: activeScreenSize,
       panel: activePanel,
       inStock: inStockOnly ? "1" : "",
+      flashSale: flashSaleOnly ? "1" : "",
       // Mặc định reset về trang 1 khi đổi bộ lọc trừ khi overrides truyền page
       page: "",
       ...overrides,
@@ -298,7 +303,8 @@ export default async function CatalogPage({
       activeWeight ||
       activeScreenSize ||
       activePanel ||
-      inStockOnly
+      inStockOnly ||
+      flashSaleOnly
   );
 
   const activeUseCaseObj = USE_CASE_OPTIONS.find((u) => u.key === activeUseCase);
@@ -358,6 +364,9 @@ export default async function CatalogPage({
       : []),
     ...(inStockOnly
       ? [{ label: "Chỉ xem còn hàng", clearHref: buildUrl({ inStock: "" }) }]
+      : []),
+    ...(flashSaleOnly
+      ? [{ label: "Đang Flash Sale", clearHref: buildUrl({ flashSale: "" }) }]
       : []),
     ...(query
       ? [{ label: `Từ khóa: "${query}"`, clearHref: buildUrl({ q: "" }) }]
@@ -590,6 +599,17 @@ export default async function CatalogPage({
             >
               • Còn hàng
             </Link>
+
+            <Link
+              href={buildUrl({ flashSale: flashSaleOnly ? "" : "1" })}
+              className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs ${
+                flashSaleOnly
+                  ? "border-red-400 bg-red-500/20 text-red-300 font-bold"
+                  : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-red-400/50"
+              }`}
+            >
+              🔥 Flash Sale
+            </Link>
           </div>
 
           {activeCustomFilters.length > 0 && (
@@ -801,13 +821,31 @@ export default async function CatalogPage({
               key={filterStateKey}
               immediate
               stagger={0.035}
-              className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+              className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3.5 md:grid-cols-3 lg:grid-cols-5"
             >
-              {laptops.map((laptop) => (
-                <CyberStaggerItem key={laptop.id}>
-                  <LaptopCard laptop={laptop} />
-                </CyberStaggerItem>
-              ))}
+              {laptops.map((laptop) => {
+                const nowTime = Date.now();
+                const isSaleActive = Boolean(
+                  laptop.status === "AVAILABLE" &&
+                    laptop.flashSalePrice &&
+                    laptop.flashSalePrice > 0 &&
+                    laptop.flashSaleEndsAt &&
+                    new Date(laptop.flashSaleEndsAt).getTime() > nowTime
+                );
+                const cardLaptop = isSaleActive
+                  ? {
+                      ...laptop,
+                      price: laptop.flashSalePrice as number,
+                      originalPrice: laptop.price,
+                      badgeText: laptop.badgeText || "FLASH SALE",
+                    }
+                  : laptop;
+                return (
+                  <CyberStaggerItem key={laptop.id}>
+                    <LaptopCard laptop={cardLaptop} />
+                  </CyberStaggerItem>
+                );
+              })}
             </CyberStaggerGrid>
 
             {/* Pagination Bar */}

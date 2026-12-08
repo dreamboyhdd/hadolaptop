@@ -6,6 +6,7 @@ export interface LaptopFilterInput {
   q?: string | null;
   status?: string | null;
   inStock?: boolean;
+  flashSale?: boolean;
   featured?: boolean;
   minPrice?: number | null;
   maxPrice?: number | null;
@@ -228,6 +229,14 @@ export function buildLaptopQueryArgs(input: LaptopFilterInput): {
       input.status && input.status !== "HIDDEN" ? input.status : { not: "HIDDEN" };
   } else if (input.status) {
     where.status = input.status;
+  }
+
+  if (input.flashSale) {
+    andClauses.push({
+      status: "AVAILABLE",
+      flashSalePrice: { gt: 0 },
+      flashSaleEndsAt: { gt: new Date() },
+    });
   }
 
   if (input.category) {

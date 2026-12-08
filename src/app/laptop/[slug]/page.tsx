@@ -15,6 +15,7 @@ import {
   LaptopFaqAccordion,
 } from "@/components/LaptopDetailClient";
 import { LaptopReviewsSection } from "@/components/LaptopReviewsSection";
+import { BlogArticleContent } from "@/components/BlogArticleContent";
 import { JsonLd } from "@/components/JsonLd";
 import {
   CyberReveal,
@@ -217,7 +218,7 @@ export default async function LaptopDetailPage({
         recentLaptops={recentLaptops}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-8 space-y-6">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-8 space-y-6">
         {/* Compact Product Header (Breadcrumb + Title + Subtle Meta) */}
         <header className="border-b border-[var(--border)] pb-4 space-y-2">
           <nav
@@ -259,30 +260,36 @@ export default async function LaptopDetailPage({
           </div>
         </header>
 
-        {/* Top 2-Column Hero: Media Gallery + Balanced Action Box */}
+        {/* Top 2-Column Hero: Wider Media Gallery (8 cols) + Compact Action Box (4 cols) */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          <div className="lg:col-span-7 lg:sticky lg:top-24">
+          <div className="lg:col-span-8 lg:sticky lg:top-24">
             <LaptopDetailMedia laptop={clientLaptop} />
           </div>
 
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-4">
             <LaptopActionBox laptop={clientLaptop} setting={setting} />
           </div>
         </div>
 
-        {/* Main Content + Sticky Specs Sidebar (2-column below Hero) */}
+        {/* Main Content + Sticky Specs Sidebar (8/4 Split for Rich Description) */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
           {/* Left Column: Article Content + FAQ */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="lg:col-span-8 space-y-6">
             <CyberReveal>
               <article className="hud-frame hud-chamfer p-5 sm:p-6">
                 <h2 className="font-hud text-base sm:text-lg font-bold text-[var(--amber)] border-b border-[var(--border)] pb-3 mb-4">
                   ĐÁNH GIÁ & MÔ TẢ CHI TIẾT
                 </h2>
 
-                <div className="space-y-3 text-sm sm:text-[15px] text-[var(--text)] leading-relaxed whitespace-pre-line">
-                  {laptop.content}
-                </div>
+                {(laptop as { richDescription?: string }).richDescription?.trim() ? (
+                  <BlogArticleContent
+                    content={(laptop as { richDescription?: string }).richDescription || ""}
+                  />
+                ) : (
+                  <div className="space-y-3 text-sm sm:text-[15px] text-[var(--text)] leading-relaxed whitespace-pre-line">
+                    {laptop.content}
+                  </div>
+                )}
               </article>
             </CyberReveal>
 
@@ -300,7 +307,7 @@ export default async function LaptopDetailPage({
           </div>
 
           {/* Right Sticky Sidebar: Single Focused Specs Card */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-20">
+          <aside className="lg:col-span-4 lg:sticky lg:top-20">
             <CyberReveal delay={0.06}>
               <div className="hud-frame hud-chamfer p-4 sm:p-5">
                 <h2 className="font-hud text-base font-bold text-cyan-300 border-b border-[var(--border)] pb-2.5 mb-3">

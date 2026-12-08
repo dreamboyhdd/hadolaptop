@@ -35,6 +35,7 @@ const laptopInputSchema = z.object({
   os: z.string().default("Windows 11 Pro"),
   shortSummary: z.string().min(5),
   content: z.string().min(10),
+  richDescription: z.string().max(1_000_000).optional().default(""),
   faqs: z
     .array(z.object({ question: z.string(), answer: z.string() }))
     .optional(),
@@ -203,6 +204,7 @@ export async function POST(req: NextRequest) {
         os: data.os,
         shortSummary: data.shortSummary,
         content: data.content,
+        richDescription: data.richDescription || "",
         faqs: JSON.stringify(data.faqs ?? []),
         gifts: data.gifts,
         upgradeOptions: JSON.stringify(data.upgradeOptions ?? []),

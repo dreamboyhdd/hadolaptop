@@ -355,7 +355,7 @@ export function LaptopDetailMedia({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className="fixed inset-0 z-[120] flex flex-col bg-[#040a16]/95 text-white backdrop-blur-xl select-none"
+                className="fixed inset-0 z-[120] flex flex-col bg-black/65 text-white backdrop-blur-md select-none"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Xem ảnh phóng to"
@@ -418,6 +418,12 @@ export function LaptopDetailMedia({
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.97 }}
                   transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  onClick={(e) => {
+                    const target = e.target as HTMLElement;
+                    if (!target.closest("img, button, .swiper-button-next, .swiper-button-prev")) {
+                      closeLightbox();
+                    }
+                  }}
                   className="relative flex-1 min-h-0"
                 >
                   {/* Subtle Cyber Corner Reticles */}
@@ -457,13 +463,20 @@ export function LaptopDetailMedia({
                         key={idx}
                         className="flex h-full w-full items-center justify-center p-4 sm:p-8"
                       >
-                        <div className="swiper-zoom-container h-full w-full flex items-center justify-center">
+                        <div
+                          className="swiper-zoom-container h-full w-full flex items-center justify-center cursor-zoom-out"
+                          onClick={(e) => {
+                            if (!(e.target as HTMLElement).closest("img")) {
+                              closeLightbox();
+                            }
+                          }}
+                        >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={url}
                             alt={`${laptop.title} (${idx + 1}/${totalCount})`}
                             draggable={false}
-                            className="max-h-full max-w-full rounded-lg object-contain shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
+                            className="max-h-full max-w-full rounded-lg object-contain shadow-[0_24px_70px_rgba(0,0,0,0.75)] cursor-default"
                           />
                         </div>
                       </SwiperSlide>
@@ -564,14 +577,36 @@ export function LaptopActionBox({
   const { buyNow, addToCart, isCheckoutOpen } = useStore();
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [selectedUpgradeIds, setSelectedUpgradeIds] = useState<string[]>([]);
+  const [upgradesOpen, setUpgradesOpen] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const isSold = laptop.status === "SOLD";
 
+  useEffect(() => {
+    if (!laptop.flashSaleEndsAt) return;
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [laptop.flashSaleEndsAt]);
+
+  const flashSaleEndMs = laptop.flashSaleEndsAt
+    ? new Date(laptop.flashSaleEndsAt).getTime()
+    : 0;
   const isFlashSaleActive = Boolean(
     laptop.flashSalePrice &&
       laptop.flashSalePrice > 0 &&
-      laptop.flashSaleEndsAt &&
-      new Date(laptop.flashSaleEndsAt).getTime() > Date.now()
+      flashSaleEndMs > nowMs
   );
+  const flashRemainingText = (() => {
+    if (!isFlashSaleActive) return "";
+    const totalSec = Math.max(0, Math.floor((flashSaleEndMs - nowMs) / 1000));
+    const days = Math.floor(totalSec / 86400);
+    const hrs = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return days > 0
+      ? `${days}n ${pad(hrs)}:${pad(mins)}:${pad(secs)}`
+      : `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+  })();
   const effectiveBasePrice =
     isFlashSaleActive && laptop.flashSalePrice
       ? laptop.flashSalePrice
@@ -658,8 +693,16 @@ export function LaptopActionBox({
           {/* Price & Condition */}
           <div>
             {isFlashSaleActive && (
-              <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-red-500/50 bg-red-500/15 px-2.5 py-0.5 font-hud text-[10px] font-extrabold uppercase text-red-400">
-                <Flame className="h-3 w-3" /> FLASH SALE ĐANG DIỄN RA
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/45 bg-red-500/12 px-2.5 py-1.5 font-hud text-[10.5px] font-extrabold uppercase text-red-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <Flame className="h-3.5 w-3.5 animate-pulse" />
+                  FLASH SALE ĐANG DIỄN RA
+                </span>
+                {flashRemainingText && (
+                  <span className="rounded bg-red-500/20 px-2 py-0.5 text-red-200">
+                    Còn lại: {flashRemainingText}
+                  </span>
+                )}
               </div>
             )}
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -683,42 +726,57 @@ export function LaptopActionBox({
             )}
           </div>
 
-          {/* Hardware Upgrade Configurator */}
+          {/* Hardware Upgrade Configurator (Compact collapsible by default) */}
           {upgradeOptions.length > 0 && !isSold && (
-            <div className="rounded-xl border border-cyan-400/35 bg-[var(--surface-2)]/70 p-3 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1.5 font-hud font-bold text-[var(--cyan)]">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setUpgradesOpen((v) => !v)}
+                className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-xs hover:bg-[var(--surface-2)] transition-colors"
+              >
+                <span className="inline-flex items-center gap-1.5 font-hud font-bold text-[var(--text)]">
                   <Wrench className="h-3.5 w-3.5 text-[var(--amber)]" />
-                  Tùy chọn nâng cấp phần cứng
+                  Tùy chọn nâng cấp ({upgradeOptions.length} gói)
+                  {chosenUpgrades.length > 0 && (
+                    <span className="rounded bg-[var(--amber)]/15 px-1.5 py-0.5 text-[10px] text-[var(--amber)]">
+                      Đã chọn {chosenUpgrades.length} (+{formatVnd(extraUpgradeCost)})
+                    </span>
+                  )}
                 </span>
-                {extraUpgradeCost > 0 && (
-                  <span className="font-hud font-bold text-[var(--amber)]">
-                    +{formatVnd(extraUpgradeCost)}
-                  </span>
-                )}
-              </div>
-              <div className="grid grid-cols-1 gap-1.5">
-                {upgradeOptions.map((opt) => {
-                  const active = selectedUpgradeIds.includes(opt.id);
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => toggleUpgrade(opt.id)}
-                      className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-left text-xs transition-all ${
-                        active
-                          ? "border-[var(--amber)] bg-[var(--amber)]/12 text-[var(--text)]"
-                          : "border-[var(--border)] bg-[var(--surface)]/70 text-[var(--muted)] hover:border-cyan-400/50 hover:text-[var(--text)]"
-                      }`}
-                    >
-                      <span className="font-medium">{opt.label}</span>
-                      <span className="font-hud font-bold text-[var(--amber)]">
-                        +{formatVnd(opt.price)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                <span className="inline-flex items-center gap-1 font-hud text-[11px] font-semibold text-[var(--cyan)]">
+                  {upgradesOpen ? "Thu gọn" : "Mở nâng cấp"}
+                  <ChevronRight
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      upgradesOpen ? "rotate-90" : ""
+                    }`}
+                  />
+                </span>
+              </button>
+
+              {upgradesOpen && (
+                <div className="border-t border-[var(--border)] p-2.5 grid grid-cols-1 gap-1.5">
+                  {upgradeOptions.map((opt) => {
+                    const active = selectedUpgradeIds.includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => toggleUpgrade(opt.id)}
+                        className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-left text-xs transition-all ${
+                          active
+                            ? "border-[var(--amber)] bg-[var(--amber)]/12 text-[var(--text)]"
+                            : "border-[var(--border)] bg-[var(--surface)]/70 text-[var(--muted)] hover:border-cyan-400/50 hover:text-[var(--text)]"
+                        }`}
+                      >
+                        <span className="font-medium">{opt.label}</span>
+                        <span className="font-hud font-bold text-[var(--amber)]">
+                          +{formatVnd(opt.price)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -799,32 +857,7 @@ export function LaptopActionBox({
               </button>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {!isSold && (
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.98 }}
-                  onClick={handleAddToCart}
-                  className={`hud-chamfer-sm sm:col-span-2 flex w-full items-center justify-center gap-2 py-2.5 font-hud text-xs uppercase tracking-wider transition-all ${
-                    addedFeedback
-                      ? "border border-[var(--teal)] bg-[var(--teal)]/20 text-[var(--teal)] shadow-[0_0_18px_rgba(47,168,143,0.4)]"
-                      : "hud-btn-purple"
-                  }`}
-                >
-                  {addedFeedback ? (
-                    <>
-                      <Check className="h-4 w-4" />
-                      Đã Thêm Vào Giỏ Hàng
-                    </>
-                  ) : (
-                    <>
-                      <ShoppingCart className="h-4 w-4" />
-                      Thêm Vào Giỏ Hàng
-                    </>
-                  )}
-                </motion.button>
-              )}
-
+            <div className={`grid gap-2 ${isSold ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
               <a
                 href={`tel:${setting.phone}`}
                 className="hud-btn-teal hud-chamfer-sm flex items-center justify-center gap-1.5 py-2.5 font-hud text-xs"
@@ -841,6 +874,33 @@ export function LaptopActionBox({
                 <MessageCircle className="h-3.5 w-3.5" />
                 Chat Zalo
               </a>
+              {!isSold && (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  onClick={handleAddToCart}
+                  className={`col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 rounded-lg border py-2.5 px-2 font-hud text-xs font-semibold transition-all ${
+                    addedFeedback
+                      ? "border-[var(--teal)] bg-[var(--teal)]/15 text-[var(--teal)]"
+                      : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)] hover:border-cyan-400/50 hover:text-[var(--text)]"
+                  }`}
+                >
+                  {addedFeedback ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      Đã thêm giỏ
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="h-3.5 w-3.5" />
+                      Thêm vào giỏ
+                    </>
+                  )}
+                </motion.button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
               <Link
                 href={`/dat-lich?laptopId=${encodeURIComponent(laptop.id)}`}
                 className="flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/80 py-2 font-hud text-[11px] font-bold text-[var(--text)] hover:border-cyan-400 hover:text-[var(--cyan)] transition-colors"
@@ -919,23 +979,23 @@ export function LaptopActionBox({
               <a
                 href={`tel:${setting.phone}`}
                 aria-label="Gọi tư vấn"
-                className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--teal)]/60 bg-[var(--teal)]/15 text-[var(--teal)]"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--teal)]/60 bg-[var(--teal)]/15 text-[var(--teal)]"
               >
                 <Phone className="h-4 w-4" />
               </a>
-              <a
-                href={setting.zaloUrl || `https://zalo.me/${setting.phone}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Chat Zalo"
-                className="flex h-11 w-11 items-center justify-center rounded-lg border border-cyan-400/50 bg-cyan-500/15 text-cyan-300"
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent("tb-open-chat"))}
+                aria-label="Chat với shop"
+                className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/55 bg-cyan-500/15 text-[var(--cyan)]"
               >
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                 <MessageCircle className="h-4 w-4" />
-              </a>
+              </button>
               {isSold ? (
                 <Link
                   href={`/laptop?category=${encodeURIComponent(laptop.category.slug)}&inStock=1`}
-                  className="hud-btn-gold flex h-11 items-center justify-center rounded-lg px-3.5 font-hud text-[11px] uppercase tracking-wide"
+                  className="hud-btn-gold flex h-10 items-center justify-center rounded-xl px-3.5 font-hud text-[11px] uppercase tracking-wide"
                 >
                   Tìm Máy Khác
                 </Link>
@@ -954,7 +1014,7 @@ export function LaptopActionBox({
                       unitExtraPrice: extraUpgradeCost,
                     })
                   }
-                  className="hud-btn-gold h-11 rounded-lg px-4 font-hud text-xs uppercase tracking-wide"
+                  className="hud-btn-gold h-10 rounded-xl px-4 font-hud text-xs font-extrabold uppercase tracking-wide"
                 >
                   Đặt Mua
                 </button>

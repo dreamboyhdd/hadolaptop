@@ -46,6 +46,7 @@ model LaptopPost {
   os               String      @default("Windows 11 Pro")
   shortSummary     String
   content          String
+  richDescription  String      @default("")
   faqs             String      @default("[]") // JSON array [{question, answer}]
   gifts            String         @default("Balo chống sốc, Chuột không dây, Cài đặt phần mềm trọn đời")
   upgradeOptions   String         @default("[]") // JSON array [{id, label, price}]

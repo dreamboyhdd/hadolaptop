@@ -8,13 +8,25 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
+  Gamepad2,
+  HardDrive,
   Laptop,
+  Layers,
   MapPin,
+  Monitor,
   Phone,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { SmartMedia } from "./SmartMedia";
 import { formatVnd } from "@/lib/format";
+import {
+  getShortCpu,
+  getShortGpu,
+  getShortRam,
+  getShortScreen,
+  getShortSsd,
+} from "@/lib/laptop-specs";
 import { parsePopularCategoriesConfig } from "@/lib/storefront-config";
 import type { LaptopCardData } from "./LaptopCard";
 import { NeonPulseBeacon } from "./CyberMotion";
@@ -272,40 +284,122 @@ export function HeroShowcase({
                 )}
               </div>
 
-              {activeLaptop && (
-                <Link
-                  href={`/laptop/${activeLaptop.slug}`}
-                  className="block border-t border-cyan-400/25 bg-[var(--surface)]/95 p-3.5 group"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/45 bg-cyan-500/12 px-2.5 py-0.5 font-hud text-[10px] font-bold tracking-wider text-[var(--cyan)]">
-                      <NeonPulseBeacon colorClass="bg-cyan-400" />
-                      LAPTOP NỔI BẬT
-                    </span>
-                    <span className="font-hud text-sm sm:text-base font-extrabold text-[var(--amber)] drop-shadow-[0_0_8px_rgba(242,177,52,0.35)]">
-                      {formatVnd(activeLaptop.price)}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <p className="font-hud text-xs sm:text-sm font-bold text-[var(--text)] line-clamp-1 group-hover:text-[var(--cyan)] transition-colors">
-                      {activeLaptop.title}
-                    </p>
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--muted)] group-hover:text-[var(--amber)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-                  </div>
-                  <div className="mt-1 flex items-center gap-1.5 text-[11px] font-hud text-[var(--muted)] truncate">
-                    <Cpu className="h-3 w-3 shrink-0 text-[var(--cyan)]" />
-                    <span className="truncate">
-                      {[
-                        activeLaptop.cpu?.split("(")[0].trim(),
-                        activeLaptop.ram?.split("(")[0].trim(),
-                        activeLaptop.ssd?.split("(")[0].trim(),
-                      ]
-                        .filter(Boolean)
-                        .join(" • ")}
-                    </span>
-                  </div>
-                </Link>
-              )}
+              {activeLaptop && (() => {
+                const hasOrig = Boolean(
+                  activeLaptop.originalPrice &&
+                    activeLaptop.originalPrice > activeLaptop.price
+                );
+                const savings =
+                  hasOrig && activeLaptop.originalPrice
+                    ? activeLaptop.originalPrice - activeLaptop.price
+                    : 0;
+                const pct =
+                  hasOrig && activeLaptop.originalPrice
+                    ? Math.round((savings / activeLaptop.originalPrice) * 100)
+                    : 0;
+                const isSold = activeLaptop.status === "SOLD";
+                return (
+                  <Link
+                    href={`/laptop/${activeLaptop.slug}`}
+                    className="block border-t border-cyan-400/25 bg-[var(--surface)]/95 p-3.5 group space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/45 bg-cyan-500/12 px-2.5 py-0.5 font-hud text-[10px] font-bold tracking-wider text-[var(--cyan)]">
+                          <NeonPulseBeacon colorClass="bg-cyan-400" />
+                          {activeLaptop.brand || "LAPTOP NỔI BẬT"}
+                        </span>
+                        {pct > 0 && (
+                          <span className="rounded-md bg-rose-500 px-1.5 py-0.5 font-hud text-[10px] font-extrabold text-white">
+                            -{pct}%
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 font-hud text-[10px] font-bold ${
+                          isSold ? "text-[var(--red)]" : "text-[var(--teal)]"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isSold ? "bg-[var(--red)]" : "bg-[var(--teal)] animate-pulse"
+                          }`}
+                        />
+                        {isSold ? "ĐÃ BÁN" : "SẴN KHO"}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-2 min-h-[40px]">
+                      <p className="text-sm font-bold leading-snug text-[var(--text)] line-clamp-2 group-hover:text-[var(--cyan)] transition-colors">
+                        {activeLaptop.title}
+                      </p>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--muted)] group-hover:text-[var(--amber)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                    </div>
+
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 min-h-[26px]">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span className="font-hud text-lg font-black leading-none text-[var(--amber)]">
+                          {formatVnd(activeLaptop.price)}
+                        </span>
+                        {hasOrig && activeLaptop.originalPrice && (
+                          <span className="text-[11px] text-[var(--muted)] line-through">
+                            {formatVnd(activeLaptop.originalPrice)}
+                          </span>
+                        )}
+                        {savings > 0 && (
+                          <span className="text-[10.5px] font-semibold text-rose-400">
+                            Tiết kiệm {formatVnd(savings)}
+                          </span>
+                        )}
+                      </div>
+                      {activeLaptop.warranty && (
+                        <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-400">
+                          <ShieldCheck className="h-3 w-3 shrink-0" />
+                          {activeLaptop.warranty.replace(/^Bảo hành\s*/i, "BH ")}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Full 5-Spec Telemetry Box */}
+                    <div className="rounded-xl border hairline-border bg-[var(--surface-2)]/75 px-2.5 py-2 space-y-1.5 text-[11px] text-[var(--muted)] group-hover:text-[var(--text)] transition-colors">
+                      <div className="grid grid-cols-2 gap-2 items-center">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Cpu className="h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
+                          <span className="truncate font-semibold">
+                            {getShortCpu(activeLaptop.cpu)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Monitor className="h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
+                          <span className="truncate font-semibold">
+                            {getShortScreen(activeLaptop.screen)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t hairline-border">
+                        <div className="flex items-center gap-1.5 min-w-0 max-w-[46%]">
+                          <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-[var(--amber)]" />
+                          <span className="truncate font-medium">
+                            {getShortGpu(activeLaptop.gpu)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Layers className="h-3 w-3 shrink-0 text-emerald-400" />
+                          <span className="font-semibold">
+                            {getShortRam(activeLaptop.ram)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <HardDrive className="h-3 w-3 shrink-0 text-purple-300" />
+                          <span className="font-semibold">
+                            {getShortSsd(activeLaptop.ssd)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })()}
             </div>
 
             {/* Compact 2-Col Selector Grid (only real-photo featured laptops when available) */}

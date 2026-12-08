@@ -83,17 +83,9 @@ export default async function HomePage() {
         l.flashSaleEndsAt > nowDate
     )
     .map((l) => ({
-      id: l.id,
-      title: l.title,
-      slug: l.slug,
-      price: l.price,
+      ...l,
       flashSalePrice: l.flashSalePrice as number,
       flashSaleEndsAt: (l.flashSaleEndsAt as Date).toISOString(),
-      cpu: l.cpu,
-      ram: l.ram,
-      ssd: l.ssd,
-      coverImageUrl: l.coverImageUrl,
-      placeholderColor: l.placeholderColor,
     }));
 
   const storeJsonLd = buildComputerStoreJsonLd(setting, {

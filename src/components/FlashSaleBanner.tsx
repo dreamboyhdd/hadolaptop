@@ -3,21 +3,11 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Clock, Flame } from "lucide-react";
-import { SmartMedia } from "./SmartMedia";
-import { formatVnd } from "@/lib/format";
+import { LaptopCard, type LaptopCardData } from "./LaptopCard";
 
-export interface FlashSaleItemData {
-  id: string;
-  title: string;
-  slug: string;
-  price: number;
+export interface FlashSaleItemData extends LaptopCardData {
   flashSalePrice: number;
   flashSaleEndsAt: string;
-  cpu: string;
-  ram: string;
-  ssd: string;
-  coverImageUrl: string | null;
-  placeholderColor: string;
 }
 
 function formatCountdown(msRemaining: number) {
@@ -49,21 +39,23 @@ export function FlashSaleBanner({ items }: { items: FlashSaleItemData[] }) {
   const soonestEnd = Math.min(
     ...activeItems.map((i) => new Date(i.flashSaleEndsAt).getTime())
   );
+  // Display strictly 1 row (2 on mobile, 3 on tablet, 5 on desktop)
+  const visibleRowItems = activeItems.slice(0, 5);
 
   return (
-    <section className="mx-auto max-w-7xl px-3 sm:px-6 mt-8">
-      <div className="hud-frame hud-chamfer hud-focal relative overflow-hidden border border-red-500/45 bg-gradient-to-br from-red-500/10 via-[var(--surface)] to-[var(--surface-2)] p-4 sm:p-6 shadow-[0_0_30px_rgba(230,83,60,0.12)]">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-red-500/25 pb-3">
+    <section className="mx-auto max-w-7xl px-2.5 sm:px-6 mt-6 sm:mt-8">
+      <div className="hud-frame hud-chamfer hud-focal relative overflow-hidden border border-red-500/45 bg-gradient-to-br from-red-500/10 via-[var(--surface)] to-[var(--surface-2)] p-3 sm:p-5 shadow-[0_0_30px_rgba(230,83,60,0.12)]">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-red-500/25 pb-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/20 text-red-400 border border-red-500/40">
               <Flame className="h-4 w-4 animate-pulse" />
             </span>
             <div>
-              <h2 className="font-hud text-base sm:text-lg font-extrabold uppercase tracking-wider text-red-400">
-                FLASH SALE GIÁ SỐC
+              <h2 className="font-hud text-sm sm:text-lg font-extrabold uppercase tracking-wider text-red-400">
+                FLASH SALE GIÁ SỐC ({activeItems.length})
               </h2>
-              <p className="text-xs text-[var(--muted)]">
-                Số lượng có hạn — Áp dụng tự động khi đặt mua ngay
+              <p className="text-[11px] sm:text-xs text-[var(--muted)]">
+                Số lượng có hạn — Áp dụng tự động khi đặt mua
               </p>
             </div>
           </div>
@@ -74,55 +66,39 @@ export function FlashSaleBanner({ items }: { items: FlashSaleItemData[] }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {activeItems.map((item) => {
-            const pct = Math.max(
-              1,
-              Math.round(((item.price - item.flashSalePrice) / item.price) * 100)
-            );
-            return (
-              <Link
-                key={item.id}
-                href={`/laptop/${item.slug}`}
-                className="group flex gap-3 hud-chamfer-sm border border-[var(--border)] bg-[var(--surface)]/95 p-3 hover:border-red-400/70 transition-all"
-              >
-                <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-lg border border-[var(--border)] bg-black/40">
-                  <SmartMedia
-                    src={item.coverImageUrl}
-                    alt={item.title}
-                    placeholderColor={item.placeholderColor}
-                    compact
-                    className="h-full w-full"
-                  />
-                  <span className="absolute left-1 top-1 rounded bg-red-600 px-1.5 py-0.5 font-hud text-[9px] font-extrabold text-white">
-                    -{pct}%
-                  </span>
-                </div>
+        {/* Strictly 1 Row: 2 cols Mobile, 3 cols Tablet, 5 cols Desktop */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+          {visibleRowItems.map((item, idx) => (
+            <div
+              key={item.id}
+              className={
+                idx >= 3
+                  ? "hidden lg:block"
+                  : idx >= 2
+                  ? "hidden sm:block"
+                  : undefined
+              }
+            >
+              <LaptopCard
+                laptop={{
+                  ...item,
+                  price: item.flashSalePrice,
+                  originalPrice: item.price,
+                  badgeText: item.badgeText || "FLASH SALE",
+                }}
+              />
+            </div>
+          ))}
+        </div>
 
-                <div className="min-w-0 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h3 className="text-xs sm:text-sm font-bold text-[var(--text)] line-clamp-2 group-hover:text-red-400 transition-colors">
-                      {item.title}
-                    </h3>
-                    <p className="mt-0.5 text-[11px] text-[var(--muted)] truncate">
-                      {item.cpu?.split("(")[0]} • {item.ram?.split("(")[0]}
-                    </p>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2 pt-1">
-                    <div>
-                      <span className="font-hud text-sm sm:text-base font-extrabold text-[var(--amber)]">
-                        {formatVnd(item.flashSalePrice)}
-                      </span>
-                      <span className="ml-1.5 text-[11px] text-[var(--muted)] line-through">
-                        {formatVnd(item.price)}
-                      </span>
-                    </div>
-                    <ArrowRight className="h-3.5 w-3.5 text-red-400 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
+        <div className="mt-4 flex justify-center">
+          <Link
+            href="/laptop?flashSale=1"
+            className="inline-flex items-center gap-2 rounded-full border border-red-400/50 bg-red-500/15 px-5 py-2 font-hud text-xs font-bold text-red-300 hover:bg-red-500/25 transition-all"
+          >
+            <span>Xem thêm tất cả máy Flash Sale ({activeItems.length})</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
     </section>

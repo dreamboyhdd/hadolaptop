@@ -81,17 +81,25 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  let storePhone = "0817762211";
+  try {
+    const { setting } = await getStoreShellData();
+    if (setting?.phone) storePhone = setting.phone;
+  } catch {
+    // fallback if DB unavailable during static build
+  }
+
   return (
     <html lang="vi" data-theme="dark" suppressHydrationWarning>
       <body className={`${inter.variable} ${jetbrainsMono.variable} antialiased min-h-screen`}>
         <StoreProvider>
           {children}
-          <MobileBottomNav />
+          <MobileBottomNav phone={storePhone} />
         </StoreProvider>
       </body>
     </html>

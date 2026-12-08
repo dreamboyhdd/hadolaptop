@@ -118,7 +118,7 @@ export default async function BlogDetailPage({
         categories={shell.categories}
         recentLaptops={shell.recentLaptops}
       />
-      <main className="flex-1 mx-auto max-w-5xl w-full px-4 py-8 sm:py-10 space-y-8">
+      <main className="flex-1 mx-auto max-w-5xl w-full px-3 sm:px-6 py-5 sm:py-9 space-y-6 sm:space-y-8">
         <div>
           <Link
             href="/tin-tuc"
@@ -182,7 +182,7 @@ export default async function BlogDetailPage({
             <h2 className="font-hud text-lg font-bold text-[var(--amber)]">
               LAPTOP ĐƯỢC NHẮC ĐẾN TRONG BÀI VIẾT
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
               {relatedLaptops.map((l) => (
                 <LaptopCard key={l.id} laptop={l} />
               ))}

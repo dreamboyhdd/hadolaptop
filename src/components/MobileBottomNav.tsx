@@ -3,14 +3,12 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Laptop, Newspaper, Search, ShoppingCart } from "lucide-react";
-import { useStore } from "./StoreProvider";
+import { Home, Laptop, MessageCircle, Newspaper, Phone } from "lucide-react";
 
-export function MobileBottomNav() {
+export function MobileBottomNav({ phone = "0817762211" }: { phone?: string }) {
   const pathname = usePathname() || "/";
-  const { totalItems, openCheckout } = useStore();
 
-  // Hide on admin, checkout, and individual laptop detail pages (which have a sticky buy bar)
+  // Hide on admin, checkout, and laptop detail pages (which have a dedicated sticky buy bar)
   if (
     pathname.startsWith("/admin") ||
     pathname.startsWith("/thanh-toan") ||
@@ -19,71 +17,88 @@ export function MobileBottomNav() {
     return null;
   }
 
-  const navItems = [
-    { href: "/", label: "Trang chủ", icon: Home, active: pathname === "/" },
-    {
-      href: "/laptop",
-      label: "Kho máy",
-      icon: Laptop,
-      active: pathname === "/laptop",
-    },
-    {
-      href: "/tin-tuc",
-      label: "Tin tức",
-      icon: Newspaper,
-      active: pathname.startsWith("/tin-tuc"),
-    },
-    {
-      href: "/tra-cuu-don-hang",
-      label: "Tra cứu",
-      icon: Search,
-      active: pathname.startsWith("/tra-cuu-don-hang"),
-    },
-  ];
+  const openChat = () => {
+    window.dispatchEvent(new CustomEvent("tb-open-chat"));
+  };
 
   return (
     <nav
-      aria-label="Điều hướng nhanh trên di động"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-cyan-400/30 bg-[var(--surface)]/95 backdrop-blur-lg shadow-[0_-8px_28px_rgba(0,0,0,0.45)]"
+      aria-label="Điều hướng nhanh & Chat trên di động"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 select-none overflow-x-clip"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="grid grid-cols-5 h-15 px-1">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-hud font-bold transition-colors ${
-                item.active
-                  ? "text-[var(--cyan)]"
-                  : "text-[var(--muted)] hover:text-[var(--text)]"
-              }`}
-            >
-              <Icon
-                className={`h-4 w-4 ${
-                  item.active ? "text-[var(--cyan)] drop-shadow-[0_0_8px_rgba(37,244,238,0.6)]" : ""
-                }`}
-              />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
+      <div className="relative h-[60px] w-full">
+        {/* Single unified iOS Liquid Glass background with exact S-curve cradle */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none ios-glass-curved-dock absolute inset-0 rounded-t-2xl"
+        />
 
+        {/* Floating Center Circular Chat Button inside Notch */}
         <button
           type="button"
-          onClick={openCheckout}
-          className="relative flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-hud font-bold text-[var(--amber)]"
+          onClick={openChat}
+          aria-label="Chat trực tiếp với shop"
+          className="group absolute -top-[22px] left-1/2 -translate-x-1/2 z-20 flex flex-col items-center focus:outline-none"
         >
-          <span className="relative">
-            <ShoppingCart className="h-4 w-4" />
-            {totalItems > 0 && (
-              <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-extrabold text-white">
-                {totalItems}
-              </span>
-            )}
+          <span className="relative flex h-[50px] w-[50px] items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 via-teal-400 to-emerald-400 text-slate-950 shadow-[0_6px_22px_rgba(34,211,238,0.5)] ring-4 ring-cyan-400/20 group-active:scale-95 transition-transform">
+            <span className="absolute -right-0.5 top-0.5 flex h-3 w-3">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-300 opacity-85" />
+              <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-slate-950 bg-[var(--amber)]" />
+            </span>
+            <MessageCircle className="h-5 w-5 stroke-[2.4]" />
           </span>
-          <span>Giỏ hàng</span>
+          <span className="mt-1 rounded-full bg-[var(--surface-2)]/90 border border-cyan-400/35 px-2.5 py-0.5 font-hud text-[9.5px] font-extrabold uppercase tracking-wider text-[var(--cyan)] backdrop-blur-md shadow-sm">
+            Chat ngay
+          </span>
         </button>
+
+        {/* Side Navigation Items (2 Left + Center Spacer + 2 Right) */}
+        <div className="relative z-10 grid h-full grid-cols-5 items-center px-1">
+          <Link
+            href="/"
+            className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-hud font-bold transition-colors ${
+              pathname === "/" ? "text-[var(--cyan)]" : "text-[var(--muted)]"
+            }`}
+          >
+            <Home className="h-4 w-4" />
+            <span>Trang chủ</span>
+          </Link>
+
+          <Link
+            href="/laptop"
+            className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-hud font-bold transition-colors ${
+              pathname === "/laptop" ? "text-[var(--cyan)]" : "text-[var(--muted)]"
+            }`}
+          >
+            <Laptop className="h-4 w-4" />
+            <span>Kho máy</span>
+          </Link>
+
+          <div aria-hidden="true" />
+
+          <Link
+            href="/tin-tuc"
+            className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-hud font-bold transition-colors ${
+              pathname.startsWith("/tin-tuc")
+                ? "text-[var(--cyan)]"
+                : "text-[var(--muted)]"
+            }`}
+          >
+            <Newspaper className="h-4 w-4" />
+            <span>Tin tức</span>
+          </Link>
+
+          <a
+            href={`tel:${phone}`}
+            aria-label={`Gọi ngay ${phone}`}
+            title={`Gọi ${phone}`}
+            className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-hud font-bold text-[var(--amber)] hover:brightness-110 transition-all"
+          >
+            <Phone className="h-4 w-4" />
+            <span>Gọi ngay</span>
+          </a>
+        </div>
       </div>
     </nav>
   );

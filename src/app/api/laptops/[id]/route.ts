@@ -30,6 +30,7 @@ const updateSchema = z.object({
   os: z.string().optional(),
   shortSummary: z.string().optional(),
   content: z.string().optional(),
+  richDescription: z.string().max(1_000_000).optional(),
   faqs: z.array(z.object({ question: z.string(), answer: z.string() })).optional(),
   gifts: z.string().optional(),
   upgradeOptions: z

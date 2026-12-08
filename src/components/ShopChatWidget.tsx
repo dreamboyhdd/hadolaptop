@@ -478,9 +478,7 @@ export function ShopChatWidget() {
   return (
     <div
       className={`fixed z-40 flex flex-col items-end gap-3 transition-all ${
-        isProductDetailRoute && !open
-          ? "bottom-[76px] right-3 sm:bottom-6 sm:right-6"
-          : "bottom-4 right-4 sm:bottom-6 sm:right-6"
+        open ? "bottom-4 right-3 sm:bottom-6 sm:right-6" : "hidden md:flex md:bottom-6 md:right-6"
       }`}
     >
       <AnimatePresence>
@@ -736,16 +734,12 @@ export function ShopChatWidget() {
         )}
       </AnimatePresence>
 
-      {/* Floating Cyberpunk Chat Trigger */}
+      {/* Floating Cyberpunk Chat Trigger (Desktop; Mobile uses Bottom Footer Dock) */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Mở khung chat ngay với shop"
-        className={`group relative flex items-center hud-chamfer-sm border border-cyan-400/65 bg-[var(--surface)]/95 font-hud font-extrabold uppercase tracking-wider text-[var(--cyan)] shadow-[0_0_24px_rgba(37,244,238,0.28)] backdrop-blur-md hover:bg-cyan-400 hover:text-slate-950 hover:shadow-[0_0_28px_rgba(37,244,238,0.55)] active:scale-[0.98] transition-all duration-200 ${
-          isProductDetailRoute
-            ? "gap-2 px-3 py-2 text-[11px] sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-xs"
-            : "gap-2.5 px-4 py-2.5 text-xs"
-        }`}
+        className="hidden md:flex group relative items-center gap-2.5 px-4 py-2.5 text-xs hud-chamfer-sm border border-cyan-400/65 bg-[var(--surface)]/95 font-hud font-extrabold uppercase tracking-wider text-[var(--cyan)] shadow-[0_0_24px_rgba(37,244,238,0.28)] backdrop-blur-md hover:bg-cyan-400 hover:text-slate-950 hover:shadow-[0_0_28px_rgba(37,244,238,0.55)] active:scale-[0.98] transition-all duration-200"
       >
         <span className="relative flex h-2.5 w-2.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
