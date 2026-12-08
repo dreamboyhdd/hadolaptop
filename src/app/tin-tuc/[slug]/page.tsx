@@ -9,8 +9,10 @@ import { formatDateTimeVi, parseJsonSafe } from "@/lib/format";
 import {
   buildBlogPostingJsonLd,
   buildBreadcrumbJsonLd,
+  resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
+import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SmartMedia } from "@/components/SmartMedia";
@@ -36,7 +38,10 @@ export async function generateMetadata({
   const title = post.metaTitle || post.title;
   const description = post.metaDescription || post.excerpt;
   const canonicalPath = `/tin-tuc/${post.slug}`;
-  const ogImage = toAbsoluteUrl(post.coverImageUrl);
+  const ogImage = resolveOgImageUrl(
+    post.coverImageUrl,
+    DEFAULT_SLOT_IMAGE_MAP.seo_og_default
+  );
 
   return {
     title,
@@ -51,6 +56,14 @@ export async function generateMetadata({
       url: toAbsoluteUrl(canonicalPath),
       publishedTime: post.createdAt.toISOString(),
       modifiedTime: post.updatedAt.toISOString(),
+      images: ogImage
+        ? [{ url: ogImage, width: 1200, height: 630, alt: title }]
+        : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
       images: ogImage ? [ogImage] : undefined,
     },
   };

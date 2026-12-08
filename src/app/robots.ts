@@ -1,16 +1,14 @@
 import type { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(
-    /\/+$/,
-    ""
-  );
+  const siteUrl = getSiteUrl();
 
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/laptop", "/laptop/*"],
+        allow: ["/", "/laptop", "/laptop/*", "/tin-tuc", "/tin-tuc/*"],
         disallow: ["/admin", "/admin/*", "/api/*", "/tai-khoan", "/tai-khoan/*"],
       },
     ],

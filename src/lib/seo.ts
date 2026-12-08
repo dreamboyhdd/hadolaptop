@@ -26,10 +26,14 @@ export interface SeoStoreSetting {
 }
 
 export function getSiteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(
-    /\/+$/,
-    ""
-  );
+  const raw =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "") ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "") ||
+    "http://localhost:3000";
+  return raw.replace(/\/+$/, "");
 }
 
 export function toAbsoluteUrl(pathOrUrl?: string | null): string | undefined {
@@ -39,6 +43,21 @@ export function toAbsoluteUrl(pathOrUrl?: string | null): string | undefined {
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   const base = getSiteUrl();
   return trimmed.startsWith("/") ? `${base}${trimmed}` : `${base}/${trimmed}`;
+}
+
+export function resolveOgImageUrl(
+  imageUrl?: string | null,
+  fallbackUrl: string | null = "/defaults/og-image.png"
+): string | undefined {
+  const candidate = imageUrl?.trim();
+  if (candidate && !candidate.startsWith("data:")) {
+    return toAbsoluteUrl(candidate);
+  }
+  const fallback = fallbackUrl?.trim();
+  if (fallback && !fallback.startsWith("data:")) {
+    return toAbsoluteUrl(fallback);
+  }
+  return toAbsoluteUrl("/defaults/og-image.png");
 }
 
 export function serializeJsonLd(data: unknown): string {

@@ -26,8 +26,10 @@ import {
   buildBreadcrumbJsonLd,
   buildFaqJsonLd,
   buildProductJsonLd,
+  resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
+import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +53,10 @@ export async function generateMetadata({
   const title = laptop.metaTitle || `${laptop.title} | Laptop Tân Bình`;
   const description = laptop.metaDescription || laptop.shortSummary;
   const canonicalPath = `/laptop/${laptop.slug}`;
-  const ogImage = toAbsoluteUrl(laptop.coverImageUrl);
+  const ogImage = resolveOgImageUrl(
+    laptop.coverImageUrl,
+    DEFAULT_SLOT_IMAGE_MAP.seo_og_default
+  );
 
   return {
     title,
@@ -64,6 +69,14 @@ export async function generateMetadata({
       description,
       type: "website",
       url: toAbsoluteUrl(canonicalPath),
+      images: ogImage
+        ? [{ url: ogImage, width: 1200, height: 630, alt: title }]
+        : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
       images: ogImage ? [ogImage] : undefined,
     },
   };

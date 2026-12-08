@@ -5,6 +5,7 @@ import { StoreProvider } from "@/components/StoreProvider";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { getStoreShellData } from "@/lib/store-data";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
+import { getSiteUrl, resolveOgImageUrl } from "@/lib/seo";
 
 const inter = Inter({
   subsets: ["latin", "vietnamese"],
@@ -18,17 +19,17 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const siteUrl = getSiteUrl();
 
 export async function generateMetadata(): Promise<Metadata> {
   let storeName = "Laptop Tân Bình";
-  let ogImage = DEFAULT_SLOT_IMAGE_MAP.seo_og_default;
+  let ogImageRaw = DEFAULT_SLOT_IMAGE_MAP.seo_og_default;
   let faviconUrl = DEFAULT_SLOT_IMAGE_MAP.store_favicon;
 
   try {
     const { setting, slotMap } = await getStoreShellData();
     storeName = setting.storeName || storeName;
-    ogImage =
+    ogImageRaw =
       slotMap.get("seo_og_default")?.imageUrl ||
       DEFAULT_SLOT_IMAGE_MAP.seo_og_default;
     faviconUrl =
@@ -37,6 +38,11 @@ export async function generateMetadata(): Promise<Metadata> {
   } catch {
     // fallback gracefully during static pre-render if DB is unavailable
   }
+
+  const ogImage = resolveOgImageUrl(ogImageRaw, DEFAULT_SLOT_IMAGE_MAP.seo_og_default);
+  const ogTitle = `${storeName} | Laptop Tuyển Chọn Giá Tốt`;
+  const ogDescription =
+    "Laptop nguyên zin tuyển chọn, bảo hành 12 tháng tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình. Gọi 0817762211.";
 
   return {
     metadataBase: new URL(siteUrl),
@@ -61,18 +67,26 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       locale: "vi_VN",
+      url: siteUrl,
       siteName: storeName,
-      title: `${storeName} | Laptop Tuyển Chọn Giá Tốt`,
-      description:
-        "Laptop nguyên zin tuyển chọn, bảo hành 12 tháng tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình. Gọi 0817762211.",
-      images: [
-        {
-          url: ogImage,
-          width: 1200,
-          height: 630,
-          alt: storeName,
-        },
-      ],
+      title: ogTitle,
+      description: ogDescription,
+      images: ogImage
+        ? [
+            {
+              url: ogImage,
+              width: 1200,
+              height: 630,
+              alt: storeName,
+            },
+          ]
+        : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: ogTitle,
+      description: ogDescription,
+      images: ogImage ? [ogImage] : undefined,
     },
     robots: {
       index: true,
