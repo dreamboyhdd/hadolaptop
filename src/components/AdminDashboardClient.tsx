@@ -257,7 +257,10 @@ const laptopFormSchema = z.object({
   brand: z.string().trim().min(1, "Vui lòng nhập hãng").max(60),
   modelCode: z.string().trim().max(80).optional().default(""),
   categoryId: z.string().min(1, "Vui lòng chọn danh mục"),
-  price: z.coerce.number().int().min(0, "Giá bán phải >= 0"),
+  price: z.preprocess(
+    (value) => (value === "" || value === null || value === undefined ? undefined : value),
+    z.coerce.number().int().min(0, "Giá bán phải >= 0")
+  ),
   originalPrice: z.union([z.coerce.number().int().min(0), z.literal(""), z.null()]).optional(),
   status: z.enum(["AVAILABLE", "SOLD", "PREORDER", "HIDDEN"]).default("AVAILABLE"),
   featured: z.boolean().default(false),
@@ -3288,6 +3291,8 @@ export function AdminDashboardClient({
                           label="Giá bán (VNĐ)"
                           required
                           step={100000}
+                          currency
+                          className="sm:col-span-1 lg:col-span-2"
                         />
 
                         <RhfNumber
@@ -3295,6 +3300,8 @@ export function AdminDashboardClient({
                           name="originalPrice"
                           label="Giá gốc (tùy chọn - chỉ hiện khi nhập)"
                           step={100000}
+                          currency
+                          className="sm:col-span-1 lg:col-span-2"
                         />
 
                         <RhfInput
@@ -3302,7 +3309,7 @@ export function AdminDashboardClient({
                           name="badgeText"
                           label="Nhãn nổi bật trên thẻ (Badge)"
                           placeholder="vd: BÁN CHẠY, RTX 3060, RAM 16GB"
-                          className="sm:col-span-2"
+                          className="sm:col-span-2 lg:col-span-4"
                         />
                       </div>
                     </div>

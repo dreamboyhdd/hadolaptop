@@ -160,11 +160,30 @@ export function RhfNumber<T extends FieldValues>({
   min = 0,
   step = 1,
   formatter,
+  parser,
+  currency = false,
 }: BaseFieldProps<T> & {
   min?: number;
   step?: number;
   formatter?: (val: number | string | undefined) => string;
+  parser?: (val: string | undefined) => number | string;
+  currency?: boolean;
 }) {
+  const numberFormatter =
+    formatter ??
+    (currency
+      ? (val: number | string | undefined) =>
+          val === undefined || val === null || val === ""
+            ? ""
+            : `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+      : undefined);
+  const numberParser =
+    parser ??
+    (currency
+      ? (val: string | undefined) =>
+          Number((val || "").replace(/\./g, "").replace(/\D/g, "")) || ""
+      : undefined);
+
   return (
     <Controller
       control={control}
@@ -185,7 +204,8 @@ export function RhfNumber<T extends FieldValues>({
             placeholder={placeholder}
             status={fieldState.error ? "error" : ""}
             className="!w-full"
-            formatter={formatter}
+            formatter={numberFormatter}
+            parser={numberParser}
           />
           {fieldState.error?.message && (
             <p className="mt-1 text-[11px] text-[var(--red)]">
