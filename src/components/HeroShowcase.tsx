@@ -13,7 +13,6 @@ import {
   Laptop,
   Layers,
   MapPin,
-  Monitor,
   Phone,
   ShieldCheck,
   Sparkles,
@@ -24,7 +23,6 @@ import {
   getShortCpu,
   getShortGpu,
   getShortRam,
-  getShortScreen,
   getShortSsd,
 } from "@/lib/laptop-specs";
 import { parsePopularCategoriesConfig } from "@/lib/storefront-config";
@@ -235,7 +233,7 @@ export function HeroShowcase({
             onMouseLeave={() => setIsPaused(false)}
             className="lg:col-span-5 space-y-3"
           >
-            <div className="hud-chamfer hud-scanline relative overflow-hidden border border-cyan-400/50 bg-[var(--surface-2)] shadow-[0_0_32px_rgba(37,244,238,0.16)]">
+            <div className="hud-chamfer hud-scanline liquid-glass relative overflow-hidden border border-cyan-400/50 shadow-[0_18px_42px_rgba(37,244,238,0.16)]">
               <div className="aspect-video w-full relative overflow-hidden bg-black/40">
                 <AnimatePresence mode="wait">
                   <motion.div
@@ -360,38 +358,32 @@ export function HeroShowcase({
                       )}
                     </div>
 
-                    {/* Full 5-Spec Telemetry Box */}
+                    {/* 4-Spec Telemetry Panel: Chip + GPU (left, wide) | RAM + SSD (right edge) */}
                     <div className="rounded-xl border hairline-border bg-[var(--surface-2)]/75 px-2.5 py-2 space-y-1.5 text-[11px] text-[var(--muted)] group-hover:text-[var(--text)] transition-colors">
-                      <div className="grid grid-cols-2 gap-2 items-center">
-                        <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
                           <Cpu className="h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
                           <span className="truncate font-semibold">
                             {getShortCpu(activeLaptop.cpu)}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <Monitor className="h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
-                          <span className="truncate font-semibold">
-                            {getShortScreen(activeLaptop.screen)}
+                        <div className="flex items-center gap-1 shrink-0 pl-1.5">
+                          <Layers className="h-3 w-3 shrink-0 text-emerald-400" />
+                          <span className="font-semibold whitespace-nowrap">
+                            {getShortRam(activeLaptop.ram)}
                           </span>
                         </div>
                       </div>
                       <div className="flex items-center justify-between gap-2 pt-1.5 border-t hairline-border">
-                        <div className="flex items-center gap-1.5 min-w-0 max-w-[46%]">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
                           <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-[var(--amber)]" />
-                          <span className="truncate font-medium">
+                          <span className="truncate font-semibold">
                             {getShortGpu(activeLaptop.gpu)}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <Layers className="h-3 w-3 shrink-0 text-emerald-400" />
-                          <span className="font-semibold">
-                            {getShortRam(activeLaptop.ram)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-1 shrink-0 pl-1.5">
                           <HardDrive className="h-3 w-3 shrink-0 text-purple-300" />
-                          <span className="font-semibold">
+                          <span className="font-semibold whitespace-nowrap">
                             {getShortSsd(activeLaptop.ssd)}
                           </span>
                         </div>

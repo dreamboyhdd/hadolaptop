@@ -231,7 +231,7 @@ export default async function LaptopDetailPage({
         recentLaptops={recentLaptops}
       />
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-8 space-y-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-8 space-y-6">
         {/* Compact Product Header (Breadcrumb + Title + Subtle Meta) */}
         <header className="border-b border-[var(--border)] pb-4 space-y-2">
           <nav
@@ -273,21 +273,21 @@ export default async function LaptopDetailPage({
           </div>
         </header>
 
-        {/* Top 2-Column Hero: Wider Media Gallery (8 cols) + Compact Action Box (4 cols) */}
+        {/* Top 2-Column Hero: Media Gallery (7 cols) + Action Box (5 cols) */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          <div className="lg:col-span-8 lg:sticky lg:top-24">
+          <div className="lg:col-span-7 lg:sticky lg:top-24">
             <LaptopDetailMedia laptop={clientLaptop} />
           </div>
 
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-5">
             <LaptopActionBox laptop={clientLaptop} setting={setting} />
           </div>
         </div>
 
-        {/* Main Content + Sticky Specs Sidebar (8/4 Split for Rich Description) */}
+        {/* Main Content + Sticky Specs Sidebar (7/5 Split aligned with Hero) */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
           {/* Left Column: Article Content + FAQ */}
-          <div className="lg:col-span-8 space-y-6">
+          <div className="lg:col-span-7 space-y-6">
             <CyberReveal>
               <article className="hud-frame hud-chamfer p-5 sm:p-6">
                 <h2 className="font-hud text-base sm:text-lg font-bold text-[var(--amber)] border-b border-[var(--border)] pb-3 mb-4">
@@ -320,7 +320,7 @@ export default async function LaptopDetailPage({
           </div>
 
           {/* Right Sticky Sidebar: Single Focused Specs Card */}
-          <aside className="lg:col-span-4 lg:sticky lg:top-20">
+          <aside className="lg:col-span-5 lg:sticky lg:top-20">
             <CyberReveal delay={0.06}>
               <div className="hud-frame hud-chamfer p-4 sm:p-5">
                 <h2 className="font-hud text-base font-bold text-cyan-300 border-b border-[var(--border)] pb-2.5 mb-3">
@@ -330,7 +330,7 @@ export default async function LaptopDetailPage({
                   {specRows.map((row) => (
                     <div
                       key={row.label}
-                      className="grid grid-cols-12 gap-2 px-3 py-2.5 odd:bg-[var(--surface-2)]/55 even:bg-transparent border-b border-[var(--border)]/60 last:border-b-0"
+                      className="grid grid-cols-12 gap-2 px-3 py-2.5 odd:bg-[var(--surface-2)]/55 even:bg-transparent border-b hairline-border last:border-b-0"
                     >
                       <div className="col-span-5 font-hud text-[var(--muted)]">
                         {row.label}
@@ -361,7 +361,7 @@ export default async function LaptopDetailPage({
                   Xem thêm →
                 </Link>
               </div>
-              <CyberStaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              <CyberStaggerGrid className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
                 {relatedLaptops.map((item) => (
                   <CyberStaggerItem key={item.id}>
                     <LaptopCard laptop={item} />

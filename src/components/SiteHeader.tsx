@@ -204,13 +204,13 @@ export function SiteHeader({
   return (
     <>
       <header
-        className="sticky top-0 z-30 border-b border-cyan-400/35 backdrop-blur-xl shadow-[0_4px_26px_rgba(37,244,238,0.09)] relative"
+        className="sticky top-0 z-30 border-b border-[var(--border)] backdrop-blur-2xl backdrop-saturate-150 shadow-[0_8px_28px_rgba(0,0,0,0.12)] relative"
         style={{ backgroundColor: "var(--header-bg)" }}
       >
-        {/* Subtle static neon bottom hairline */}
+        {/* Subtle Liquid Glass top/bottom gradient rim */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/75 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-[var(--cyan)]/60 to-transparent"
         />
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-3 sm:px-6 py-2.5">
           {/* Left: Brand Logo */}
@@ -551,7 +551,7 @@ export function SiteHeader({
           </div>
         </nav>
 
-        {/* Mobile Quick-Service Strip (high-intent links visible without opening drawer) */}
+        {/* Mobile Quick-Service Strip (concise 4-item bar) */}
         <nav
           aria-label="Dịch vụ nhanh trên điện thoại"
           className="md:hidden border-t border-[var(--border)]/50 bg-[var(--surface)]/80"
@@ -573,140 +573,105 @@ export function SiteHeader({
               href="/dat-lich"
               className="shrink-0 rounded-full border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-1 font-hud font-semibold text-[var(--cyan)]"
             >
-              Đặt lịch xem máy
-            </Link>
-            <Link
-              href="/quy-trinh-test"
-              className="shrink-0 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1 font-hud font-semibold text-[var(--teal)]"
-            >
-              Test 15 bước
-            </Link>
-            <Link
-              href="/tra-cuu-don-hang"
-              className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud text-[var(--muted)]"
-            >
-              Tra cứu đơn
+              Đặt lịch
             </Link>
             <Link
               href="/tin-tuc"
               className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud text-[var(--muted)]"
             >
-              Cẩm nang
+              Blog
             </Link>
           </div>
         </nav>
 
-        {/* Mobile Dropdown Drawer */}
+        {/* Mobile Dropdown Drawer (Clean & Concise) */}
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               className="md:hidden overflow-hidden border-t border-[var(--border)] bg-[var(--surface)]"
             >
-              <div className="px-4 py-3 space-y-2">
+              <div className="px-3.5 py-3 space-y-2.5">
                 <Link
                   href="/laptop"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-between rounded-xl bg-[var(--surface-2)] px-3 py-2.5 font-hud text-xs font-bold text-[var(--amber)]"
+                  className="flex items-center justify-between rounded-xl bg-[var(--surface-2)] px-3 py-2 font-hud text-xs font-bold text-[var(--amber)]"
                 >
                   <span className="flex items-center gap-2">
-                    <Laptop className="h-4 w-4" /> Tất cả laptop đang bán
+                    <Laptop className="h-4 w-4" /> Tất cả laptop
                   </span>
                   <span>→</span>
                 </Link>
-                {categories.map((cat) => (
-                  <Link
-                    key={cat.id}
-                    href={`/laptop?category=${cat.slug}`}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-[var(--text)] hover:bg-[var(--surface-2)]"
-                  >
-                    <span>{cat.name}</span>
-                    <span className="font-hud text-xs text-[var(--muted)]">{cat.count} máy</span>
-                  </Link>
-                ))}
-                <div className="grid grid-cols-2 gap-1.5 pt-1">
+
+                {categories.length > 0 && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {categories.slice(0, 6).map((cat) => (
+                      <Link
+                        key={cat.id}
+                        href={`/laptop?category=${cat.slug}`}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="truncate rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/55 px-2.5 py-2 text-xs font-medium text-[var(--text)] hover:border-cyan-400/60"
+                      >
+                        {cat.name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-1.5 pt-1 border-t hairline-border">
                   <Link
                     href="/thu-cu-doi-moi"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-center font-hud text-xs font-bold text-[var(--amber)]"
+                    className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-2.5 py-2 text-center font-hud text-[11px] font-bold text-[var(--amber)]"
                   >
                     Thu cũ đổi mới
                   </Link>
                   <Link
                     href="/dat-lich"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-2 text-center font-hud text-xs font-bold text-cyan-300"
+                    className="rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-2 text-center font-hud text-[11px] font-bold text-[var(--cyan)]"
                   >
                     Đặt lịch xem máy
                   </Link>
                   <Link
                     href="/tra-cuu-don-hang"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-center font-hud text-xs text-[var(--text)]"
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 text-center font-hud text-[11px] text-[var(--text)]"
                   >
                     Tra cứu đơn
                   </Link>
                   <Link
                     href="/tin-tuc"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-center font-hud text-xs text-[var(--text)]"
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 text-center font-hud text-[11px] text-[var(--text)]"
                   >
-                    Blog & Cẩm nang
-                  </Link>
-                  <Link
-                    href="/quy-trinh-test"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="col-span-2 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-3 py-2 text-center font-hud text-xs font-semibold text-[var(--teal)]"
-                  >
-                    Quy trình kiểm định 15 bước
+                    Blog &amp; Cẩm nang
                   </Link>
                 </div>
-                <div className="my-2 border-t border-[var(--border)] pt-2 flex flex-col gap-2">
-                  <a
-                    href={`tel:${setting.phone}`}
-                    className="flex items-center gap-2 rounded-xl bg-[var(--teal)]/15 px-3 py-2 font-hud text-xs font-bold text-[var(--teal)]"
-                  >
-                    <Phone className="h-4 w-4" /> Gọi tư vấn: {setting.phone}
-                  </a>
-                  <a
-                    href={setting.googleMapUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs text-cyan-400"
-                  >
-                    <MapPin className="h-4 w-4" /> Chỉ đường Google Map ({setting.address})
-                  </a>
+
+                <div className="grid grid-cols-2 gap-1.5 pt-1 border-t hairline-border">
                   <Link
                     href={user ? "/tai-khoan" : "/tai-khoan/dang-nhap"}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-between rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300"
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-2 text-[11px] font-semibold text-[var(--cyan)] truncate"
                   >
-                    <span className="flex items-center gap-2">
-                      <User className="h-4 w-4" />
-                      {user ? `Tài khoản: ${user.name}` : "Đăng nhập / Đăng ký"}
-                    </span>
-                    <span>→</span>
+                    <User className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{user ? user.name : "Tài khoản"}</span>
                   </Link>
                   <button
                     type="button"
                     onClick={toggleTheme}
-                    className="flex items-center justify-between rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)]"
+                    className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--surface-2)] px-2.5 py-2 text-[11px] font-semibold text-[var(--text)]"
                   >
-                    <span className="flex items-center gap-2">
-                      {theme === "dark" ? (
-                        <Sun className="h-4 w-4 text-[var(--amber)]" />
-                      ) : (
-                        <Moon className="h-4 w-4 text-cyan-400" />
-                      )}
-                      {theme === "dark" ? "Chuyển giao diện Sáng" : "Chuyển giao diện Tối"}
-                    </span>
-                    <span className="font-hud text-[10px] text-[var(--muted)]">
-                      {theme === "dark" ? "DARK" : "LIGHT"}
-                    </span>
+                    {theme === "dark" ? (
+                      <Sun className="h-3.5 w-3.5 text-[var(--amber)]" />
+                    ) : (
+                      <Moon className="h-3.5 w-3.5 text-cyan-400" />
+                    )}
+                    <span>{theme === "dark" ? "Nền Sáng" : "Nền Tối"}</span>
                   </button>
                 </div>
               </div>

@@ -37,10 +37,38 @@ export async function GET(req: NextRequest) {
     showAll = Boolean(session);
   }
 
+  const q = (searchParams.get("q") || "").trim();
+  const sort = searchParams.get("sort") === "views" ? "views" : "newest";
+  const skipParam = searchParams.get("skip");
+  const takeParam = searchParams.get("take");
+
+  const where = showAll
+    ? undefined
+    : {
+        published: true,
+        ...(q
+          ? {
+              OR: [
+                { title: { contains: q } },
+                { excerpt: { contains: q } },
+                { tags: { contains: q } },
+              ],
+            }
+          : {}),
+      };
+
+  const skip = skipParam ? Math.max(0, Number.parseInt(skipParam, 10) || 0) : 0;
+  const take = takeParam
+    ? Math.min(50, Math.max(1, Number.parseInt(takeParam, 10) || 12))
+    : showAll
+      ? undefined
+      : 100;
+
   const posts = await prisma.blogPost.findMany({
-    where: showAll ? undefined : { published: true },
-    orderBy: { createdAt: "desc" },
-    ...(showAll ? {} : { take: 100 }),
+    where,
+    orderBy: sort === "views" ? { views: "desc" } : { createdAt: "desc" },
+    ...(skip > 0 ? { skip } : {}),
+    ...(take !== undefined ? { take } : {}),
   });
   return NextResponse.json({ posts });
 }

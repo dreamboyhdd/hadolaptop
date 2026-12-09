@@ -44,14 +44,14 @@ export function FlashSaleBanner({ items }: { items: FlashSaleItemData[] }) {
 
   return (
     <section className="mx-auto max-w-7xl px-2.5 sm:px-6 mt-6 sm:mt-8">
-      <div className="hud-frame hud-chamfer hud-focal relative overflow-hidden border border-red-500/45 bg-gradient-to-br from-red-500/10 via-[var(--surface)] to-[var(--surface-2)] p-3 sm:p-5 shadow-[0_0_30px_rgba(230,83,60,0.12)]">
-        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-red-500/25 pb-3">
+      <div className="hud-frame hud-chamfer hud-focal relative overflow-hidden border border-rose-500/45 bg-gradient-to-br from-rose-500/15 via-transparent to-amber-500/15 p-3 sm:p-5 shadow-[0_14px_36px_rgba(225,29,72,0.16)]">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-rose-500/25 pb-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/20 text-red-400 border border-red-500/40">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-rose-500 to-amber-500 text-white shadow-[0_4px_14px_rgba(244,63,94,0.4)]">
               <Flame className="h-4 w-4 animate-pulse" />
             </span>
             <div>
-              <h2 className="font-hud text-sm sm:text-lg font-extrabold uppercase tracking-wider text-red-400">
+              <h2 className="font-hud text-sm sm:text-lg font-extrabold uppercase tracking-wider bg-gradient-to-r from-rose-500 via-orange-400 to-amber-400 bg-clip-text text-transparent">
                 FLASH SALE GIÁ SỐC ({activeItems.length})
               </h2>
               <p className="text-[11px] sm:text-xs text-[var(--muted)]">
@@ -60,7 +60,7 @@ export function FlashSaleBanner({ items }: { items: FlashSaleItemData[] }) {
             </div>
           </div>
 
-          <div className="inline-flex items-center gap-2 rounded-full border border-red-500/50 bg-red-500/15 px-3.5 py-1.5 font-hud text-xs font-extrabold text-red-300">
+          <div className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-rose-600 to-amber-500 px-3.5 py-1.5 font-hud text-xs font-extrabold text-white shadow-[0_4px_16px_rgba(244,63,94,0.35)]">
             <Clock className="h-3.5 w-3.5" />
             <span>Kết thúc sau: {formatCountdown(soonestEnd - nowMs)}</span>
           </div>

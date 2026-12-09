@@ -35,18 +35,19 @@ export function CategoryShelf({
           {/* Section Header */}
           <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b hairline-border pb-2.5">
             <div className="flex flex-wrap items-center gap-2">
+              <span className="h-4 w-1 rounded-full bg-gradient-to-b from-[var(--cyan)] to-[var(--amber)]" />
               <NeonPulseBeacon colorClass="bg-cyan-400" />
               <h2 className="text-sm sm:text-lg font-extrabold text-[var(--text)]">
                 {title}
               </h2>
-              <span className="rounded border border-cyan-400/50 bg-cyan-500/10 px-2 py-0.5 font-hud text-[10px] sm:text-[11px] font-bold text-cyan-300">
+              <span className="rounded border border-[var(--cyan-border)] bg-[var(--cyan-soft)] px-2 py-0.5 font-hud text-[10px] sm:text-[11px] font-bold text-[var(--cyan)]">
                 {count} {badgeLabel}
               </span>
             </div>
 
             <Link
               href={targetHref}
-              className="inline-flex items-center gap-1 rounded-full border border-cyan-400/50 bg-cyan-500/10 px-3 py-1 font-hud text-[10.5px] sm:text-[11px] font-bold text-cyan-300 hover:bg-cyan-500/20 transition-colors"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--cyan-border)] bg-[var(--cyan-soft)] px-3 py-1 font-hud text-[10.5px] sm:text-[11px] font-bold text-[var(--cyan)] hover:brightness-110 transition-all"
             >
               XEM ĐẦY ĐỦ <ChevronRight className="h-3.5 w-3.5" />
             </Link>
@@ -63,7 +64,7 @@ export function CategoryShelf({
           <div className="mt-4 flex justify-center">
             <Link
               href={targetHref}
-              className="inline-flex items-center gap-2 rounded-full border border-cyan-400/45 bg-[var(--surface-2)]/80 px-5 py-2 font-hud text-xs font-bold text-[var(--cyan)] hover:border-cyan-400 hover:bg-cyan-500/15 transition-all"
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-5 py-2 font-hud text-xs font-bold text-[var(--cyan)] shadow-sm hover:border-[var(--cyan)] hover:shadow-[0_6px_18px_var(--neon-shadow)] transition-all"
             >
               <span>
                 {remainingCount > 0

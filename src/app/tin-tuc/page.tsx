@@ -4,8 +4,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   Cpu,
   Flame,
   Search,
@@ -17,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { getStoreShellData } from "@/lib/store-data";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { BlogPostCard } from "@/components/BlogPostCard";
+import { BlogFeedClient } from "@/components/BlogFeedClient";
 import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, getSiteUrl } from "@/lib/seo";
 
@@ -34,39 +32,22 @@ export const metadata: Metadata = {
   },
 };
 
-function buildPageHref(page: number, q: string, sort: string): string {
+function buildPageHref(_page: number, q: string, sort: string): string {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (sort && sort !== "newest") params.set("sort", sort);
-  if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return qs ? `/tin-tuc?${qs}` : "/tin-tuc";
-}
-
-function getVisiblePages(current: number, total: number): Array<number | "ellipsis"> {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-  const pages: Array<number | "ellipsis"> = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-
-  if (start > 2) pages.push("ellipsis");
-  for (let p = start; p <= end; p++) pages.push(p);
-  if (end < total - 1) pages.push("ellipsis");
-  pages.push(total);
-  return pages;
 }
 
 export default async function BlogListPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; q?: string; sort?: string }>;
+  searchParams: Promise<{ q?: string; sort?: string }>;
 }) {
   const resolvedParams = await searchParams;
   const q = (resolvedParams?.q || "").trim();
   const sort = resolvedParams?.sort === "views" ? "views" : "newest";
-  const requestedPage = Math.max(1, Number.parseInt(resolvedParams?.page || "1", 10) || 1);
 
   const where = {
     published: true,
@@ -81,20 +62,15 @@ export default async function BlogListPage({
       : {}),
   };
 
-  const [shell, totalPosts] = await Promise.all([
+  const [shell, totalPosts, posts] = await Promise.all([
     getStoreShellData(),
     prisma.blogPost.count({ where }),
+    prisma.blogPost.findMany({
+      where,
+      orderBy: sort === "views" ? { views: "desc" } : { createdAt: "desc" },
+      take: PAGE_SIZE,
+    }),
   ]);
-
-  const totalPages = Math.max(1, Math.ceil(totalPosts / PAGE_SIZE));
-  const currentPage = Math.min(requestedPage, totalPages);
-
-  const posts = await prisma.blogPost.findMany({
-    where,
-    orderBy: sort === "views" ? { views: "desc" } : { createdAt: "desc" },
-    skip: (currentPage - 1) * PAGE_SIZE,
-    take: PAGE_SIZE,
-  });
 
   const popularTopics = [
     ...new Set(
@@ -106,10 +82,6 @@ export default async function BlogListPage({
       )
     ),
   ].slice(0, 6);
-
-  const startIndex = totalPosts === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
-  const endIndex = Math.min(totalPosts, currentPage * PAGE_SIZE);
-  const visiblePages = getVisiblePages(currentPage, totalPages);
 
   const logoSlot = shell.slotMap.get("store_logo");
   const siteUrl = getSiteUrl();
@@ -129,7 +101,7 @@ export default async function BlogListPage({
       numberOfItems: totalPosts,
       itemListElement: posts.map((post, idx) => ({
         "@type": "ListItem",
-        position: startIndex + idx,
+        position: idx + 1,
         url: `${siteUrl}/tin-tuc/${post.slug}`,
         name: post.title,
       })),
@@ -296,10 +268,7 @@ export default async function BlogListPage({
 
           <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
             <span className="text-xs text-[var(--muted)]">
-              <strong className="text-[var(--text)]">
-                {startIndex}–{endIndex}
-              </strong>{" "}
-              / {totalPosts} bài
+              Tổng <strong className="text-[var(--text)]">{totalPosts}</strong> bài viết
             </span>
 
             <div className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0.5 text-xs">
@@ -354,70 +323,13 @@ export default async function BlogListPage({
             )}
           </div>
         ) : (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-              {posts.map((post) => (
-                <BlogPostCard key={post.id} post={post} />
-              ))}
-            </div>
-
-            {totalPages > 1 && (
-              <nav
-                aria-label="Phân trang bài viết"
-                className="flex flex-wrap items-center justify-center gap-1.5 pt-2"
-              >
-                {currentPage > 1 ? (
-                  <Link
-                    href={buildPageHref(currentPage - 1, q, sort)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-hud text-xs font-bold text-[var(--text)] hover:border-cyan-400/70 hover:text-[var(--cyan)] transition-colors"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" /> Trước
-                  </Link>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-hud text-xs font-bold text-[var(--muted)] opacity-45 cursor-not-allowed">
-                    <ChevronLeft className="h-3.5 w-3.5" /> Trước
-                  </span>
-                )}
-
-                {visiblePages.map((item, idx) =>
-                  item === "ellipsis" ? (
-                    <span
-                      key={`el-${idx}`}
-                      className="px-2 py-2 text-xs text-[var(--muted)]"
-                    >
-                      ...
-                    </span>
-                  ) : (
-                    <Link
-                      key={item}
-                      href={buildPageHref(item, q, sort)}
-                      aria-current={item === currentPage ? "page" : undefined}
-                      className={`min-w-[36px] text-center rounded-xl border px-2.5 py-2 font-hud text-xs font-bold transition-colors ${
-                        item === currentPage
-                          ? "border-cyan-400 bg-cyan-500/20 text-[var(--cyan)]"
-                          : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-cyan-400/60 hover:text-[var(--cyan)]"
-                      }`}
-                    >
-                      {item}
-                    </Link>
-                  )
-                )}
-
-                {currentPage < totalPages ? (
-                  <Link
-                    href={buildPageHref(currentPage + 1, q, sort)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-hud text-xs font-bold text-[var(--text)] hover:border-cyan-400/70 hover:text-[var(--cyan)] transition-colors"
-                  >
-                    Sau <ChevronRight className="h-3.5 w-3.5" />
-                  </Link>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-hud text-xs font-bold text-[var(--muted)] opacity-45 cursor-not-allowed">
-                    Sau <ChevronRight className="h-3.5 w-3.5" />
-                  </span>
-                )}
-              </nav>
-            )}
-          </div>
+          <BlogFeedClient
+            initialPosts={posts}
+            totalPosts={totalPosts}
+            q={q}
+            sort={sort}
+            pageSize={PAGE_SIZE}
+          />
         )}
       </main>
 

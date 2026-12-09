@@ -7,7 +7,6 @@ import {
   Gamepad2,
   HardDrive,
   Layers,
-  Monitor,
   ShieldCheck,
 } from "lucide-react";
 import { SmartMedia } from "./SmartMedia";
@@ -16,7 +15,6 @@ import {
   getShortCpu,
   getShortGpu,
   getShortRam,
-  getShortScreen,
   getShortSsd,
 } from "@/lib/laptop-specs";
 
@@ -65,7 +63,6 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
       : 0;
 
   const shortCpu = getShortCpu(laptop.cpu);
-  const shortScreen = getShortScreen(laptop.screen);
   const shortGpu = getShortGpu(laptop.gpu);
   const shortRam = getShortRam(laptop.ram);
   const shortSsd = getShortSsd(laptop.ssd);
@@ -84,7 +81,7 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
       href={`/laptop/${laptop.slug}`}
       draggable={false}
       onMouseMove={handleMouseMove}
-      className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_6px_20px_rgba(0,0,0,0.18)] transition-all duration-300 hover:-translate-y-1 hover:border-cyan-400/80 hover:shadow-[0_14px_34px_-6px_rgba(37,244,238,0.22),0_0_0_1px_rgba(37,244,238,0.3)]"
+      className="liquid-glass group relative flex h-full flex-col overflow-hidden rounded-2xl transition-all duration-300 hover:-translate-y-1 hover:border-[var(--cyan)] hover:shadow-[inset_0_1px_0_var(--glass-specular),0_16px_36px_-8px_var(--neon-shadow),0_0_0_1px_var(--cyan-border)]"
     >
       {/* Balanced Cursor Spotlight */}
       <span
@@ -112,7 +109,7 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
         {/* Top Badges */}
         <div className="absolute inset-x-2 top-2 flex items-center justify-between gap-1.5">
           {discountPct > 0 ? (
-            <span className="rounded-md bg-rose-500 px-1.5 py-0.5 font-hud text-[10px] font-extrabold text-white shadow">
+            <span className="rounded-md bg-gradient-to-r from-rose-600 to-amber-500 px-1.5 py-0.5 font-hud text-[10px] font-extrabold text-white shadow-sm">
               -{discountPct}%
             </span>
           ) : (
@@ -134,8 +131,8 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
       </div>
 
       {/* Card Body */}
-      <div className="relative z-10 flex flex-1 flex-col justify-between p-2.5 sm:p-3">
-        <div>
+      <div className="relative z-10 flex flex-1 flex-col justify-between p-2 sm:p-2.5">
+        <div className="px-0.5">
           {/* Eyebrow: Brand + Live Stock */}
           <div className="mb-1 flex items-center justify-between gap-1.5">
             <span className="truncate font-hud text-[9.5px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[var(--cyan)]">
@@ -187,33 +184,26 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
           </div>
         </div>
 
-        {/* Compact 5-Spec Panel: Chip, Screen, Card (GPU), RAM, SSD */}
-        <div className="mt-2.5 rounded-xl border hairline-border bg-[var(--surface-2)]/75 px-2 py-1.5 space-y-1 text-[10px] text-[var(--muted)] group-hover:text-[var(--text)] transition-colors">
-          {/* Row 1: Chip + Màn hình */}
-          <div className="grid grid-cols-2 gap-1.5 items-center">
-            <div className="flex items-center gap-1 min-w-0">
+        {/* Compact 4-Spec Panel: Chip + GPU (left, wide) | RAM + SSD (right edge) */}
+        <div className="mt-2 rounded-xl border hairline-border bg-[var(--surface-2)]/75 px-2 py-2 space-y-1.5 text-[10.5px] text-[var(--muted)] group-hover:text-[var(--text)] transition-colors">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1 min-w-0 flex-1">
               <Cpu className="h-3 w-3 shrink-0 text-[var(--cyan)]" />
               <span className="truncate font-semibold">{shortCpu}</span>
             </div>
-            <div className="flex items-center gap-1 min-w-0 justify-end sm:justify-start">
-              <Monitor className="h-3 w-3 shrink-0 text-[var(--cyan)]" />
-              <span className="truncate font-semibold">{shortScreen}</span>
+            <div className="flex items-center gap-1 shrink-0 pl-1">
+              <Layers className="h-3 w-3 shrink-0 text-emerald-400" />
+              <span className="font-semibold whitespace-nowrap">{shortRam}</span>
             </div>
           </div>
-
-          {/* Row 2: Card (GPU) + RAM + Ổ cứng */}
-          <div className="flex items-center justify-between gap-1 pt-1 border-t hairline-border">
-            <div className="flex items-center gap-1 min-w-0 max-w-[46%]">
+          <div className="flex items-center justify-between gap-2 pt-1.5 border-t hairline-border">
+            <div className="flex items-center gap-1 min-w-0 flex-1">
               <Gamepad2 className="h-3 w-3 shrink-0 text-[var(--amber)]" />
-              <span className="truncate font-medium">{shortGpu}</span>
+              <span className="truncate font-semibold">{shortGpu}</span>
             </div>
-            <div className="flex items-center gap-0.5 shrink-0">
-              <Layers className="h-2.5 w-2.5 shrink-0 text-emerald-400" />
-              <span className="font-semibold">{shortRam}</span>
-            </div>
-            <div className="flex items-center gap-0.5 shrink-0">
-              <HardDrive className="h-2.5 w-2.5 shrink-0 text-purple-300" />
-              <span className="font-semibold">{shortSsd}</span>
+            <div className="flex items-center gap-1 shrink-0 pl-1">
+              <HardDrive className="h-3 w-3 shrink-0 text-purple-300" />
+              <span className="font-semibold whitespace-nowrap">{shortSsd}</span>
             </div>
           </div>
         </div>

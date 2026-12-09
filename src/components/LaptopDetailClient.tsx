@@ -150,13 +150,14 @@ export function LaptopDetailMedia({
         {totalCount > 0 ? (
           <Swiper
             modules={[Thumbs, Keyboard]}
+            loop={totalCount > 1}
             onSwiper={(sw) => {
               mainSwiperRef.current = sw;
             }}
             thumbs={{
               swiper: inlineThumbs && !inlineThumbs.destroyed ? inlineThumbs : null,
             }}
-            onSlideChange={(sw) => setSelectedIdx(sw.activeIndex)}
+            onSlideChange={(sw) => setSelectedIdx(sw.realIndex)}
             onClick={() => {
               if (currentUrl) {
                 setZoomScale(1);
@@ -305,7 +306,11 @@ export function LaptopDetailMedia({
                   type="button"
                   onClick={() => {
                     setSelectedIdx(idx);
-                    mainSwiperRef.current?.slideTo(idx);
+                    if (totalCount > 1) {
+                      mainSwiperRef.current?.slideToLoop(idx);
+                    } else {
+                      mainSwiperRef.current?.slideTo(idx);
+                    }
                   }}
                   className={`block w-full aspect-video overflow-hidden rounded-lg border-2 transition-all ${
                     idx === selectedIdx
@@ -355,13 +360,13 @@ export function LaptopDetailMedia({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className="fixed inset-0 z-[120] flex flex-col bg-black/65 text-white backdrop-blur-md select-none"
+                className="fixed inset-0 z-[120] flex flex-col bg-black/20 text-white backdrop-blur-[2px] select-none"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Xem ảnh phóng to"
               >
                 {/* Top HUD Control Bar */}
-                <div className="flex items-center justify-between gap-3 border-b border-cyan-400/20 bg-[#081326]/90 px-4 sm:px-6 py-3 backdrop-blur-md">
+                <div className="flex items-center justify-between gap-3 border-b border-cyan-400/20 bg-[#081326]/75 px-4 sm:px-6 py-3 backdrop-blur-md">
                   <div className="min-w-0 flex items-center gap-3">
                     <span className="shrink-0 rounded-lg border border-[var(--amber)]/50 bg-[var(--amber)]/15 px-2.5 py-1 font-hud text-xs font-extrabold text-[var(--amber)]">
                       {String(selectedIdx + 1).padStart(2, "0")} /{" "}
@@ -435,6 +440,7 @@ export function LaptopDetailMedia({
                   <Swiper
                     modules={[Zoom, Thumbs, Keyboard]}
                     initialSlide={selectedIdx}
+                    loop={totalCount > 1}
                     onSwiper={(sw) => {
                       lightboxSwiperRef.current = sw;
                     }}
@@ -448,8 +454,12 @@ export function LaptopDetailMedia({
                     keyboard={{ enabled: true }}
                     onZoomChange={(_, scale) => setZoomScale(scale)}
                     onSlideChange={(sw) => {
-                      setSelectedIdx(sw.activeIndex);
-                      mainSwiperRef.current?.slideTo(sw.activeIndex);
+                      setSelectedIdx(sw.realIndex);
+                      if (totalCount > 1) {
+                        mainSwiperRef.current?.slideToLoop(sw.realIndex);
+                      } else {
+                        mainSwiperRef.current?.slideTo(sw.realIndex);
+                      }
                       setZoomScale(1);
                     }}
                     grabCursor
@@ -506,7 +516,7 @@ export function LaptopDetailMedia({
                 </motion.div>
 
                 {/* Bottom Floating Thumbnail Dock */}
-                <div className="border-t border-cyan-400/20 bg-[#081326]/95 px-3 sm:px-6 py-3 backdrop-blur-md">
+                <div className="border-t border-cyan-400/20 bg-[#081326]/75 px-3 sm:px-6 py-3 backdrop-blur-md">
                   <div
                     className="mx-auto max-w-4xl"
                     onDragStart={(e) => e.preventDefault()}
@@ -535,7 +545,11 @@ export function LaptopDetailMedia({
                             type="button"
                             onClick={() => {
                               setSelectedIdx(idx);
-                              lightboxSwiperRef.current?.slideTo(idx);
+                              if (totalCount > 1) {
+                                lightboxSwiperRef.current?.slideToLoop(idx);
+                              } else {
+                                lightboxSwiperRef.current?.slideTo(idx);
+                              }
                             }}
                             className={`block h-14 w-full sm:h-16 overflow-hidden rounded-lg border-2 transition-all ${
                               idx === selectedIdx
