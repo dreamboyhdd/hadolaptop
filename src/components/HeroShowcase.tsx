@@ -340,7 +340,7 @@ export function HeroShowcase({
 
                     <div className="flex flex-wrap items-baseline justify-between gap-2 min-h-[26px]">
                       <div className="flex flex-wrap items-baseline gap-2">
-                        <span className="font-hud text-lg font-black leading-none text-[var(--amber)]">
+                        <span className="cyber-price-gradient font-hud text-lg font-black leading-none">
                           {formatVnd(activeLaptop.price)}
                         </span>
                         {hasOrig && activeLaptop.originalPrice && (
@@ -349,13 +349,13 @@ export function HeroShowcase({
                           </span>
                         )}
                         {savings > 0 && (
-                          <span className="text-[10.5px] font-semibold text-rose-400">
+                          <span className="rounded-md border border-rose-400/35 bg-gradient-to-r from-rose-500/15 to-amber-500/15 px-1.5 py-0.5 font-hud text-[10px] font-bold text-[var(--red)]">
                             Tiết kiệm {formatVnd(savings)}
                           </span>
                         )}
                       </div>
                       {activeLaptop.warranty && (
-                        <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-400">
+                        <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--teal)]">
                           <ShieldCheck className="h-3 w-3 shrink-0" />
                           {activeLaptop.warranty.replace(/^Bảo hành\s*/i, "BH ")}
                         </span>
@@ -363,17 +363,25 @@ export function HeroShowcase({
                     </div>
 
                     {/* 4-Spec Telemetry Panel: Chip + GPU (left, wide) | RAM + SSD (right edge) */}
-                    <div className="rounded-xl border hairline-border bg-[var(--surface-2)]/75 px-2.5 py-2 space-y-1.5 text-[11px] text-[var(--muted)] group-hover:text-[var(--text)] transition-colors">
+                    <div className="cyber-spec-hud rounded-xl px-2.5 py-2 space-y-1.5 text-[11px] text-[var(--text)]">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-1 top-1 h-1.5 w-1.5 border-l border-t border-cyan-400/70"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-1 right-1 h-1.5 w-1.5 border-b border-r border-amber-400/70"
+                      />
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0 flex-1">
                           <Cpu className="h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
-                          <span className="truncate font-semibold">
+                          <span className="truncate font-hud font-semibold">
                             {getShortCpu(activeLaptop.cpu)}
                           </span>
                         </div>
                         <div className="flex items-center gap-1 shrink-0 pl-1.5">
-                          <Layers className="h-3 w-3 shrink-0 text-emerald-400" />
-                          <span className="font-semibold whitespace-nowrap">
+                          <Layers className="h-3 w-3 shrink-0 text-[var(--teal)]" />
+                          <span className="font-hud font-semibold whitespace-nowrap">
                             {getShortRam(activeLaptop.ram)}
                           </span>
                         </div>
@@ -381,13 +389,13 @@ export function HeroShowcase({
                       <div className="flex items-center justify-between gap-2 pt-1.5 border-t hairline-border">
                         <div className="flex items-center gap-1.5 min-w-0 flex-1">
                           <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-[var(--amber)]" />
-                          <span className="truncate font-semibold">
+                          <span className="truncate font-hud font-semibold">
                             {getShortGpu(activeLaptop.gpu)}
                           </span>
                         </div>
                         <div className="flex items-center gap-1 shrink-0 pl-1.5">
-                          <HardDrive className="h-3 w-3 shrink-0 text-purple-300" />
-                          <span className="font-semibold whitespace-nowrap">
+                          <HardDrive className="h-3 w-3 shrink-0 text-purple-400" />
+                          <span className="font-hud font-semibold whitespace-nowrap">
                             {getShortSsd(activeLaptop.ssd)}
                           </span>
                         </div>

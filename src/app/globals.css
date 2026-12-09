@@ -670,6 +670,125 @@ h3 {
     0 10px 28px rgba(2, 132, 199, 0.12);
 }
 
+/* Liquid Glass + Multi-Tone Gradient Product Card */
+.cyber-product-card {
+  background-color: var(--surface);
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(56, 189, 248, 0.05) 42%,
+    rgba(129, 140, 248, 0.06) 74%,
+    rgba(247, 195, 79, 0.05) 100%
+  );
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 0;
+  border-radius: 1rem;
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    var(--glass-shadow);
+}
+
+.cyber-product-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.25px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(
+    135deg,
+    rgba(56, 189, 248, 0.78) 0%,
+    rgba(129, 140, 248, 0.5) 48%,
+    rgba(247, 195, 79, 0.72) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0.55;
+  transition: opacity 0.25s ease;
+}
+
+.cyber-product-card:hover::after {
+  opacity: 1;
+}
+
+[data-theme="light"] .cyber-product-card {
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(224, 242, 254, 0.68) 55%,
+    rgba(237, 233, 254, 0.62) 100%
+  );
+}
+
+[data-theme="light"] .cyber-product-card::after {
+  background: linear-gradient(
+    135deg,
+    rgba(2, 132, 199, 0.55) 0%,
+    rgba(109, 40, 217, 0.4) 50%,
+    rgba(180, 83, 9, 0.5) 100%
+  );
+  opacity: 0.62;
+}
+
+[data-theme="light"] .cyber-product-card:hover::after {
+  opacity: 1;
+}
+
+/* Multi-Tone Metallic Gradient Price */
+.cyber-price-gradient {
+  background: linear-gradient(95deg, #fde68a 0%, #f7c34f 48%, #fb923c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(247, 195, 79, 0.22));
+}
+
+[data-theme="light"] .cyber-price-gradient {
+  background: linear-gradient(95deg, #b45309 0%, #d97706 52%, #e11d48 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: none;
+}
+
+/* Inner Cyberpunk HUD Telemetry Spec Panel */
+.cyber-spec-hud {
+  position: relative;
+  background: linear-gradient(
+    135deg,
+    rgba(56, 189, 248, 0.1) 0%,
+    rgba(15, 23, 42, 0.62) 52%,
+    rgba(129, 140, 248, 0.11) 100%
+  );
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.group:hover .cyber-spec-hud {
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 4px 16px rgba(56, 189, 248, 0.14);
+}
+
+[data-theme="light"] .cyber-spec-hud {
+  background: linear-gradient(
+    135deg,
+    rgba(224, 242, 254, 0.78) 0%,
+    rgba(255, 255, 255, 0.86) 52%,
+    rgba(237, 233, 254, 0.72) 100%
+  );
+  border-color: rgba(2, 132, 199, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
 /* Gaming HUD Product Card with Cursor Spotlight Glow & Animated RGB Border */
 .hud-card {
   position: relative;
