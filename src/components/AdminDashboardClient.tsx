@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Sidebar, Menu, MenuItem } from "react-pro-sidebar";
@@ -492,6 +492,7 @@ export function AdminDashboardClient({
   }, []);
 
   const [laptops, setLaptops] = useState<LaptopRow[]>(initialLaptops);
+  const [isRefreshingLaptops, startLaptopRefresh] = useTransition();
   const [categories, setCategories] = useState<CategoryRow[]>(initialCategories);
   const [orders, setOrders] = useState<OrderRow[]>(initialOrders);
   const [reloadingOrders, setReloadingOrders] = useState(false);
@@ -504,6 +505,11 @@ export function AdminDashboardClient({
   const [laptopSort, setLaptopSort] = useState<string>("newest");
   const [laptopPage, setLaptopPage] = useState(1);
   const [laptopPageSize, setLaptopPageSize] = useState(10);
+  const [markingLaptopSoldId, setMarkingLaptopSoldId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLaptops(initialLaptops);
+  }, [initialLaptops]);
 
   const laptopBrandOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -1010,6 +1016,36 @@ export function AdminDashboardClient({
     });
   };
 
+  const handleMarkLaptopSold = async (laptop: LaptopRow) => {
+    if (laptop.status === "SOLD" || markingLaptopSoldId) return;
+
+    setMarkingLaptopSoldId(laptop.id);
+    try {
+      const res = await fetch(`/api/laptops/${laptop.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "SOLD" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("err", data.error || "Không thể cập nhật trạng thái đã bán");
+        return;
+      }
+
+      setLaptops((prev) =>
+        prev.map((item) =>
+          item.id === laptop.id ? { ...item, status: "SOLD" } : item
+        )
+      );
+      router.refresh();
+      notify("ok", `Đã đánh dấu "${laptop.title}" là đã bán`);
+    } catch {
+      notify("err", "Lỗi kết nối khi cập nhật trạng thái đã bán");
+    } finally {
+      setMarkingLaptopSoldId(null);
+    }
+  };
+
   const handleUpdateSlot = async (
     slotKey: string,
     patch: { imageUrl?: string | null; placeholderColor?: string }
@@ -1313,8 +1349,9 @@ export function AdminDashboardClient({
       title: "Sản phẩm",
       dataIndex: "title",
       key: "title",
+      width: 420,
       render: (_, l) => (
-        <div className="flex items-center gap-3 min-w-[240px]">
+        <div className="flex items-center gap-3 min-w-[340px]">
           <SmartMedia
             src={l.coverImageUrl}
             alt={l.title}
@@ -1350,7 +1387,7 @@ export function AdminDashboardClient({
       title: "Giá bán",
       dataIndex: "price",
       key: "price",
-      width: 145,
+      width: 115,
       sorter: (a, b) => a.price - b.price,
       render: (_, l) => (
         <div>
@@ -1369,7 +1406,7 @@ export function AdminDashboardClient({
       title: "Trạng thái",
       dataIndex: "status",
       key: "status",
-      width: 120,
+      width: 100,
       render: (status: string) => {
         const color =
           status === "AVAILABLE"
@@ -1379,14 +1416,22 @@ export function AdminDashboardClient({
             : status === "PREORDER"
             ? "gold"
             : "default";
-        return <Tag color={color}>{status}</Tag>;
+        const label =
+          status === "AVAILABLE"
+            ? "Còn hàng"
+            : status === "SOLD"
+            ? "Đã bán"
+            : status === "PREORDER"
+            ? "Đặt trước"
+            : "Đã ẩn";
+        return <Tag color={color}>{label}</Tag>;
       },
     },
     {
       title: "Lượt xem",
       dataIndex: "views",
       key: "views",
-      width: 105,
+      width: 70,
       sorter: (a, b) => a.views - b.views,
       render: (views: number) => (
         <span className="font-hud text-xs text-[var(--muted)]">{views}</span>
@@ -1395,21 +1440,30 @@ export function AdminDashboardClient({
     {
       title: "Thao tác",
       key: "actions",
-      width: 185,
+      width: 130,
       fixed: "right",
+      align: "center",
       render: (_, l) => (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-end gap-1">
           <Link
             href={`/laptop/${l.slug}`}
             target="_blank"
-            className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud text-[11px] text-[var(--cyan)] hover:border-cyan-400"
+            className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-1 py-1 font-hud text-[11px] text-[var(--cyan)] hover:border-cyan-400"
           >
             Xem
           </Link>
           <button
             type="button"
+            onClick={() => handleMarkLaptopSold(l)}
+            disabled={l.status === "SOLD" || markingLaptopSoldId === l.id}
+            className="whitespace-nowrap rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 px-1 py-1 font-hud text-[11px] text-[var(--red)] hover:bg-[var(--red)]/20 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Đã bán
+          </button>
+          <button
+            type="button"
             onClick={() => openEditLaptop(l)}
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--amber)]/50 bg-[var(--amber)]/10 px-2.5 py-1 font-hud text-[11px] text-[var(--amber)]"
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--amber)]/50 bg-[var(--amber)]/10 px-1 py-1 font-hud text-[11px] text-[var(--amber)]"
           >
             <Edit3 className="h-3 w-3" /> Sửa
           </button>
@@ -1417,7 +1471,7 @@ export function AdminDashboardClient({
             type="button"
             onClick={() => handleDeleteLaptop(l.id)}
             aria-label={`Xóa ${l.title}`}
-            className="inline-flex items-center justify-center rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 p-1.5 text-[var(--red)] hover:bg-[var(--red)]/20"
+            className="inline-flex items-center justify-center rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 p-1 text-[var(--red)] hover:bg-[var(--red)]/20"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -1854,13 +1908,26 @@ export function AdminDashboardClient({
                   Tìm kiếm nhanh, lọc theo danh mục, hãng, trạng thái và phân trang.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={openNewLaptop}
-                className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-4 py-2 font-hud text-xs uppercase"
-              >
-                <Plus className="h-4 w-4" /> Đăng Laptop Mới
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => startLaptopRefresh(() => router.refresh())}
+                  disabled={isRefreshingLaptops}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 font-hud text-xs text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isRefreshingLaptops ? "animate-spin" : ""}`}
+                  />
+                  Làm mới
+                </button>
+                <button
+                  type="button"
+                  onClick={openNewLaptop}
+                  className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-4 py-2 font-hud text-xs uppercase"
+                >
+                  <Plus className="h-4 w-4" /> Đăng Laptop Mới
+                </button>
+              </div>
             </div>
 
             {/* Filter Toolbar (Ant Design Inputs & Selects) */}
@@ -1995,7 +2062,7 @@ export function AdminDashboardClient({
                   size="middle"
                   columns={laptopColumns}
                   dataSource={filteredLaptops}
-                  scroll={{ x: 860 }}
+                  scroll={{ x: 890 }}
                   rowSelection={{
                     selectedRowKeys: selectedLaptopIds,
                     preserveSelectedRowKeys: true,
