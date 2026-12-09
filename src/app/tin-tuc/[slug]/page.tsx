@@ -161,7 +161,7 @@ export default async function BlogDetailPage({
                   {tags.map((t) => (
                     <span
                       key={t}
-                      className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px]"
+                      className="liquid-glass-pill rounded-md px-2 py-0.5 text-[11px]"
                     >
                       {t}
                     </span>
@@ -182,7 +182,7 @@ export default async function BlogDetailPage({
           )}
 
           {post.excerpt && (
-            <p className="rounded-xl border-l-2 border-[var(--amber)] bg-[var(--surface-2)]/60 p-4 text-sm font-medium text-[var(--text)] leading-relaxed">
+            <p className="cyber-hologram-card rounded-xl border-l-2 border-l-[var(--amber)] p-4 text-sm font-medium text-[var(--text)] leading-relaxed">
               {post.excerpt}
             </p>
           )}

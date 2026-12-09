@@ -67,7 +67,7 @@ export function BlogFeedClient({
             type="button"
             onClick={handleLoadMore}
             disabled={loading}
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--cyan-border)] bg-[var(--surface)] px-6 py-2.5 font-hud text-xs font-bold text-[var(--cyan)] shadow-sm transition-all hover:border-[var(--cyan)] hover:bg-[var(--cyan-soft)] disabled:opacity-60"
+            className="liquid-glass-pill-active inline-flex items-center gap-2 rounded-full px-6 py-2.5 font-hud text-xs font-bold hover:shadow-[0_8px_24px_var(--neon-shadow)] disabled:opacity-60"
           >
             {loading ? (
               <>

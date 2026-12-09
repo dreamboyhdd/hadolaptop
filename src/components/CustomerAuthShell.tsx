@@ -69,7 +69,7 @@ export default function CustomerAuthShell({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)]/80 px-3 py-1.5 text-xs font-medium text-[var(--cyan)] hover:border-[var(--cyan)]/60 hover:bg-[var(--surface2)] transition-colors"
+            className="liquid-glass-pill inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--cyan)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Về trang chủ
@@ -92,9 +92,9 @@ export default function CustomerAuthShell({
         >
           <div className="grid grid-cols-1 lg:grid-cols-12">
             {/* Left Showcase Panel */}
-            <div className="lg:col-span-5 relative flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-[var(--border)] bg-gradient-to-br from-[var(--surface2)]/95 via-[var(--surface)]/95 to-[var(--surface)] p-6 sm:p-8">
+            <div className="lg:col-span-5 relative flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-[var(--border)] bg-gradient-to-br from-cyan-500/12 via-indigo-500/10 to-amber-500/10 p-6 sm:p-8">
               <div className="space-y-5">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[var(--teal)]/35 bg-[var(--teal)]/10 px-3 py-1 text-[11px] font-hud uppercase tracking-wider text-[var(--cyan)]">
+                <div className="liquid-glass-pill-active inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-hud uppercase tracking-wider">
                   <Sparkles className="h-3.5 w-3.5 text-[var(--amber)]" />
                   TB Computer // Member Hub
                 </div>
@@ -102,7 +102,7 @@ export default function CustomerAuthShell({
                 <div>
                   <h2 className="text-2xl sm:text-[26px] font-extrabold leading-tight text-[var(--text)]">
                     Trải nghiệm mua Laptop{" "}
-                    <span className="text-[var(--amber)]">chuẩn kỹ thuật</span>
+                    <span className="hud-gradient-text">chuẩn kỹ thuật</span>
                   </h2>
                   <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[var(--muted)]">
                     Đăng nhập để quản lý đơn hàng, lưu thông tin nhận hàng và nhận
@@ -117,7 +117,7 @@ export default function CustomerAuthShell({
                     return (
                       <div
                         key={perk.title}
-                        className="flex items-start gap-3 rounded-xl border border-[var(--border)]/80 bg-[var(--bg)]/45 p-3"
+                        className="liquid-glass flex items-start gap-3 rounded-xl p-3"
                       >
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--teal)]/30 bg-[var(--teal)]/12 text-[var(--cyan)]">
                           <Icon className="h-4 w-4" />
@@ -136,21 +136,21 @@ export default function CustomerAuthShell({
                 </div>
               </div>
 
-              <div className="hidden lg:flex items-center justify-between pt-6 mt-6 border-t border-[var(--border)]/70 text-[11px] font-hud text-[var(--muted)]">
+              <div className="hidden lg:flex items-center justify-between pt-6 mt-6 border-t hairline-border text-[11px] font-hud text-[var(--muted)]">
                 <span>TEST KỸ 100% TRƯỚC KHI GIAO</span>
                 <span className="text-[var(--teal)]">SSL SECURED</span>
               </div>
             </div>
 
             {/* Right Form Panel */}
-            <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 space-y-5 bg-[var(--surface)]/80">
+            <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 space-y-5">
               {/* Segmented Auth Mode Switcher */}
-              <div className="grid grid-cols-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 p-1">
+              <div className="liquid-glass grid grid-cols-2 rounded-xl p-1">
                 <Link
                   href="/tai-khoan/dang-nhap"
                   className={`rounded-lg py-2 text-center text-xs sm:text-sm font-bold transition-all ${
                     mode === "login"
-                      ? "bg-[var(--amber)] text-slate-950 shadow-sm"
+                      ? "hud-btn-gold"
                       : "text-[var(--muted)] hover:text-[var(--text)]"
                   }`}
                 >
@@ -160,7 +160,7 @@ export default function CustomerAuthShell({
                   href="/tai-khoan/dang-ky"
                   className={`rounded-lg py-2 text-center text-xs sm:text-sm font-bold transition-all ${
                     mode === "register"
-                      ? "bg-[var(--amber)] text-slate-950 shadow-sm"
+                      ? "hud-btn-gold"
                       : "text-[var(--muted)] hover:text-[var(--text)]"
                   }`}
                 >

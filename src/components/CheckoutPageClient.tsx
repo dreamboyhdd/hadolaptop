@@ -430,7 +430,7 @@ export function CheckoutPageClient({
             </p>
           </div>
 
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4 text-left text-sm space-y-2">
+          <div className="liquid-glass rounded-2xl p-4 text-left text-sm space-y-2">
             {successOrder.discountAmount ? (
               <div className="flex justify-between text-xs text-[var(--teal)]">
                 <span>Mã giảm giá ({successOrder.couponCode}):</span>
@@ -464,7 +464,7 @@ export function CheckoutPageClient({
               </span>
             </div>
             {isCodDepositOrder && (
-              <div className="flex justify-between text-xs text-cyan-300">
+              <div className="flex justify-between text-xs text-[var(--cyan)]">
                 <span>Còn lại thanh toán khi nhận máy:</span>
                 <span className="font-bold">
                   {formatVnd(
@@ -476,7 +476,7 @@ export function CheckoutPageClient({
                 </span>
               </div>
             )}
-            <div className="flex items-center justify-between pt-1 border-t border-[var(--border)]/60">
+            <div className="flex items-center justify-between pt-1.5 border-t hairline-border">
               <span className="text-[var(--muted)]">Trạng thái thanh toán:</span>
               <span
                 className={`rounded-full border px-2.5 py-0.5 font-hud text-[11px] font-bold ${paymentMeta.badgeClass}`}
@@ -541,7 +541,7 @@ export function CheckoutPageClient({
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 p-4 sm:p-5 text-left space-y-4">
+              <div className="cyber-hologram-card rounded-2xl p-4 sm:p-5 text-left space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-hud text-xs font-bold uppercase text-[var(--cyan)]">
                     <QrCode className="h-4 w-4 text-[var(--amber)]" />
@@ -758,7 +758,7 @@ export function CheckoutPageClient({
                   return (
                     <div
                       key={item.laptopId}
-                      className="flex flex-col sm:flex-row sm:items-center gap-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface)]/90 p-3"
+                      className="liquid-glass flex flex-col sm:flex-row sm:items-center gap-3.5 rounded-2xl p-3.5"
                     >
                       <Link
                         href={`/laptop/${item.slug}`}
@@ -941,14 +941,14 @@ export function CheckoutPageClient({
                     onClick={() =>
                       form.setValue("deliveryMethod", "SHOP_PICKUP")
                     }
-                    className={`rounded-xl border px-3 py-2.5 text-left text-xs transition-colors ${
+                    className={`rounded-xl px-3 py-2.5 text-left text-xs ${
                       deliveryMethod === "SHOP_PICKUP"
-                        ? "border-cyan-400 bg-cyan-500/15 text-[var(--text)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                        ? "liquid-glass-pill-active text-[var(--text)]"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     <div className="font-hud font-bold flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-cyan-400" />
+                      <MapPin className="h-3.5 w-3.5 text-[var(--cyan)]" />
                       Lấy tại shop
                     </div>
                     <div className="mt-0.5 text-[11px] opacity-80 line-clamp-1">
@@ -958,14 +958,14 @@ export function CheckoutPageClient({
                   <button
                     type="button"
                     onClick={() => form.setValue("deliveryMethod", "FREE_CITY_20KM")}
-                    className={`rounded-xl border px-3 py-2.5 text-left text-xs transition-colors ${
+                    className={`rounded-xl px-3 py-2.5 text-left text-xs ${
                       deliveryMethod === "FREE_CITY_20KM"
-                        ? "border-emerald-400 bg-emerald-500/15 text-[var(--text)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                        ? "liquid-glass-pill-active text-[var(--text)]"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     <div className="font-hud font-bold flex items-center gap-1.5">
-                      <Truck className="h-3.5 w-3.5 text-emerald-400" />
+                      <Truck className="h-3.5 w-3.5 text-[var(--teal)]" />
                       Miễn phí nội thành (≤20km)
                     </div>
                     <div className="mt-0.5 text-[11px] opacity-80">
@@ -975,14 +975,14 @@ export function CheckoutPageClient({
                   <button
                     type="button"
                     onClick={() => form.setValue("deliveryMethod", "DELIVERY")}
-                    className={`rounded-xl border px-3 py-2.5 text-left text-xs transition-colors ${
+                    className={`rounded-xl px-3 py-2.5 text-left text-xs ${
                       deliveryMethod === "DELIVERY"
-                        ? "border-cyan-400 bg-cyan-500/15 text-[var(--text)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                        ? "liquid-glass-pill-active text-[var(--text)]"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     <div className="font-hud font-bold flex items-center gap-1.5">
-                      <Truck className="h-3.5 w-3.5 text-cyan-400" />
+                      <Truck className="h-3.5 w-3.5 text-[var(--cyan)]" />
                       Giao tận nơi (COD)
                     </div>
                     <div className="mt-0.5 text-[11px] opacity-80">
@@ -992,8 +992,8 @@ export function CheckoutPageClient({
                 </div>
 
                 {(deliveryMethod === "SHOP_PICKUP" || deliveryMethod === "FREE_CITY_20KM") && (
-                  <div className="mt-2.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 p-3 text-xs space-y-2">
-                    <p className="text-cyan-200 leading-relaxed">
+                  <div className="liquid-glass mt-2.5 rounded-xl border-[var(--cyan-border)] p-3 text-xs space-y-2">
+                    <p className="text-[var(--text)] leading-relaxed">
                       {deliveryMethod === "SHOP_PICKUP" ? (
                         <>
                           <strong>Nhận hàng tại shop ({storeAddress}):</strong> Không bắt buộc đặt cọc. Tuy nhiên bạn có thể đặt cọc trước để Shop <strong>ưu tiên giữ máy</strong> cho bạn, tránh trường hợp hết hàng trước khi bạn tới.
@@ -1049,10 +1049,10 @@ export function CheckoutPageClient({
                   <button
                     type="button"
                     onClick={() => form.setValue("paymentMethod", "COD")}
-                    className={`rounded-xl border px-3 py-2.5 text-left text-xs font-hud transition-colors ${
+                    className={`rounded-xl px-3 py-2.5 text-left text-xs font-hud ${
                       paymentMethod === "COD"
-                        ? "border-[var(--amber)] bg-[var(--amber)]/15 text-[var(--amber)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                        ? "liquid-glass-pill-gold"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     <div className="font-bold flex items-center gap-1.5">
@@ -1074,10 +1074,10 @@ export function CheckoutPageClient({
                     onClick={() =>
                       form.setValue("paymentMethod", "BANK_TRANSFER")
                     }
-                    className={`rounded-xl border px-3 py-2.5 text-left text-xs font-hud transition-colors ${
+                    className={`rounded-xl px-3 py-2.5 text-left text-xs font-hud ${
                       paymentMethod === "BANK_TRANSFER"
-                        ? "border-[var(--amber)] bg-[var(--amber)]/15 text-[var(--amber)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                        ? "liquid-glass-pill-gold"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     <div className="font-bold flex items-center gap-1.5">
@@ -1144,7 +1144,7 @@ export function CheckoutPageClient({
                 placeholder="Ví dụ: Cần cài sẵn Office, nâng cấp RAM 16GB..."
               />
 
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 p-3.5 space-y-1.5 text-xs">
+              <div className="cyber-hologram-card rounded-xl p-3.5 space-y-1.5 text-xs">
                 <div className="flex justify-between text-[var(--muted)]">
                   <span>Tạm tính ({totalItems} sản phẩm):</span>
                   <span>{formatVnd(totalAmount)}</span>
@@ -1194,7 +1194,7 @@ export function CheckoutPageClient({
               <button
                 type="submit"
                 disabled={form.formState.isSubmitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--amber)] px-4 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-[var(--amber)]/20 hover:brightness-110 active:scale-[0.99] transition-all disabled:opacity-60"
+                className="hud-btn-gold hud-chamfer-sm flex w-full items-center justify-center gap-2 px-4 py-3.5 text-sm font-extrabold disabled:opacity-60"
               >
                 {form.formState.isSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

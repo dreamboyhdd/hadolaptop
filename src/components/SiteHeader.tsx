@@ -177,7 +177,7 @@ export function SiteHeader({
         key={item.id}
         href={`/laptop/${item.slug}`}
         onClick={onSelect}
-        className="flex items-center gap-3 rounded-xl border border-transparent bg-[var(--surface-2)]/80 p-2.5 hover:border-cyan-400/60 transition-colors"
+        className="liquid-glass-pill flex items-center gap-3 rounded-xl p-2.5"
       >
         <SmartMedia
           src={item.coverImageUrl}
@@ -238,10 +238,10 @@ export function SiteHeader({
             className="relative hidden md:block flex-1 max-w-md lg:max-w-lg mx-auto"
           >
             <div
-              className={`flex h-10 items-center gap-2.5 hud-chamfer-sm border bg-[var(--surface-2)]/90 px-3.5 transition-all duration-200 ${
+              className={`flex h-10 items-center gap-2.5 hud-chamfer-sm border bg-[var(--input-bg)] backdrop-blur-md px-3.5 transition-all duration-200 shadow-[inset_0_1px_0_var(--glass-specular)] ${
                 desktopDropdownOpen
-                  ? "border-cyan-400 ring-2 ring-cyan-400/25 shadow-[0_0_20px_rgba(37,244,238,0.22)]"
-                  : "border-cyan-400/35 shadow-[inset_0_0_12px_rgba(34,211,238,0.06)] hover:border-cyan-400/70"
+                  ? "border-[var(--cyan)] ring-2 ring-cyan-400/25 shadow-[0_0_22px_var(--neon-shadow)]"
+                  : "border-[var(--cyan-border)] hover:border-[var(--cyan)]"
               }`}
             >
               <Search className="h-4 w-4 text-cyan-400 shrink-0" />
@@ -287,7 +287,7 @@ export function SiteHeader({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 6, scale: 0.98 }}
                   transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute left-0 right-0 top-full mt-2 rounded-2xl border border-cyan-400/40 bg-[var(--surface)] p-3 shadow-2xl z-40"
+                  className="liquid-glass-elevated absolute left-0 right-0 top-full mt-2 rounded-2xl p-3 z-40"
                 >
                   <div className="mb-2 flex items-center justify-between px-1 text-[11px] text-[var(--muted)]">
                     <span>
@@ -339,10 +339,10 @@ export function SiteHeader({
                   setNotifOpen((v) => !v);
                   setNotifSeen(true);
                 }}
-                className={`relative flex h-9 w-9 items-center justify-center hud-chamfer-sm border transition-all duration-200 ${
+                className={`relative flex h-9 w-9 items-center justify-center hud-chamfer-sm text-[var(--amber)] ${
                   notifOpen
-                    ? "border-cyan-400 bg-cyan-500/20 text-[var(--amber)] shadow-[0_0_14px_var(--neon-shadow)]"
-                    : "border-cyan-400/35 bg-[var(--surface-2)]/90 text-[var(--amber)] hover:border-cyan-400 hover:bg-cyan-500/12 hover:shadow-[0_0_14px_var(--neon-shadow)]"
+                    ? "liquid-glass-pill-active"
+                    : "liquid-glass-pill"
                 }`}
                 aria-label="Thông báo máy mới"
                 aria-expanded={notifOpen}
@@ -364,7 +364,7 @@ export function SiteHeader({
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                     role="dialog"
                     aria-label="Thông báo cửa hàng"
-                    className="fixed inset-x-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-96 rounded-2xl border border-cyan-400/40 bg-[var(--surface)] p-3.5 shadow-2xl z-40"
+                    className="liquid-glass-elevated fixed inset-x-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-96 rounded-2xl p-3.5 z-40"
                   >
                     <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
                       <div className="flex items-center gap-2">
@@ -396,7 +396,7 @@ export function SiteHeader({
                             key={item.id}
                             href={`/laptop/${item.slug}`}
                             onClick={() => setNotifOpen(false)}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-transparent bg-[var(--surface-2)]/80 px-3 py-2 text-xs hover:border-cyan-400/50 transition-colors"
+                            className="liquid-glass-pill flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs"
                           >
                             <div className="min-w-0">
                               <div className="font-hud font-semibold text-[var(--text)] line-clamp-1">
@@ -430,7 +430,7 @@ export function SiteHeader({
             <button
               type="button"
               onClick={toggleTheme}
-              className="hidden md:flex h-9 w-9 items-center justify-center hud-chamfer-sm border border-cyan-400/35 bg-[var(--surface-2)]/90 text-[var(--amber)] hover:border-cyan-400 hover:bg-cyan-500/12 hover:shadow-[0_0_14px_var(--neon-shadow)] transition-all duration-200"
+              className="liquid-glass-pill hidden md:flex h-9 w-9 items-center justify-center hud-chamfer-sm text-[var(--amber)]"
               aria-label={theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
               title={theme === "dark" ? "Giao diện sáng" : "Giao diện tối"}
             >
@@ -503,7 +503,7 @@ export function SiteHeader({
         {/* Desktop Secondary Service Navigation Strip */}
         <nav
           aria-label="Điều hướng nhanh dịch vụ"
-          className="hidden md:block border-t border-[var(--border)]/50 bg-[var(--surface)]/75"
+          className="hidden md:block border-t hairline-border"
         >
           <div className="mx-auto flex h-9 max-w-7xl items-center justify-between px-4 sm:px-6 text-xs">
             <div className="flex items-center gap-5">
@@ -554,37 +554,37 @@ export function SiteHeader({
         {/* Mobile Quick-Service Strip (concise 4-item bar) */}
         <nav
           aria-label="Dịch vụ nhanh trên điện thoại"
-          className="md:hidden border-t border-[var(--border)]/50 bg-[var(--surface)]/80"
+          className="md:hidden border-t hairline-border"
         >
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-3 py-1.5 text-[11px]">
             <Link
               href="/laptop"
-              className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud font-semibold text-[var(--text)]"
+              className="liquid-glass-pill shrink-0 rounded-full px-2.5 py-1 font-hud font-semibold text-[var(--text)]"
             >
               Kho máy
             </Link>
             <Link
               href="/thu-cu-doi-moi"
-              className="shrink-0 rounded-full border border-amber-400/45 bg-amber-500/12 px-2.5 py-1 font-hud font-bold text-[var(--amber)]"
+              className="liquid-glass-pill-gold shrink-0 rounded-full px-2.5 py-1 font-hud font-bold"
             >
               Thu cũ đổi mới
             </Link>
             <Link
               href="/dat-lich"
-              className="shrink-0 rounded-full border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-1 font-hud font-semibold text-[var(--cyan)]"
+              className="liquid-glass-pill-active shrink-0 rounded-full px-2.5 py-1 font-hud font-semibold"
             >
               Đặt lịch
             </Link>
             <Link
               href="/tin-tuc"
-              className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud text-[var(--muted)]"
+              className="liquid-glass-pill shrink-0 rounded-full px-2.5 py-1 font-hud text-[var(--muted)]"
             >
               Blog
             </Link>
           </div>
         </nav>
 
-        {/* Mobile Dropdown Drawer (Clean & Concise) */}
+        {/* Mobile Dropdown Drawer (Clean & Concise Liquid Glass) */}
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
@@ -592,13 +592,13 @@ export function SiteHeader({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="md:hidden overflow-hidden border-t border-[var(--border)] bg-[var(--surface)]"
+              className="liquid-glass-elevated md:hidden overflow-hidden border-x-0 border-b-0"
             >
               <div className="px-3.5 py-3 space-y-2.5">
                 <Link
                   href="/laptop"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-between rounded-xl bg-[var(--surface-2)] px-3 py-2 font-hud text-xs font-bold text-[var(--amber)]"
+                  className="liquid-glass-pill-gold flex items-center justify-between rounded-xl px-3 py-2 font-hud text-xs font-bold"
                 >
                   <span className="flex items-center gap-2">
                     <Laptop className="h-4 w-4" /> Tất cả laptop
@@ -613,7 +613,7 @@ export function SiteHeader({
                         key={cat.id}
                         href={`/laptop?category=${cat.slug}`}
                         onClick={() => setMobileMenuOpen(false)}
-                        className="truncate rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/55 px-2.5 py-2 text-xs font-medium text-[var(--text)] hover:border-cyan-400/60"
+                        className="liquid-glass-pill truncate rounded-xl px-2.5 py-2 text-xs font-medium text-[var(--text)]"
                       >
                         {cat.name}
                       </Link>
@@ -625,28 +625,28 @@ export function SiteHeader({
                   <Link
                     href="/thu-cu-doi-moi"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-2.5 py-2 text-center font-hud text-[11px] font-bold text-[var(--amber)]"
+                    className="liquid-glass-pill-gold rounded-xl px-2.5 py-2 text-center font-hud text-[11px] font-bold"
                   >
                     Thu cũ đổi mới
                   </Link>
                   <Link
                     href="/dat-lich"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-2 text-center font-hud text-[11px] font-bold text-[var(--cyan)]"
+                    className="liquid-glass-pill-active rounded-xl px-2.5 py-2 text-center font-hud text-[11px] font-bold"
                   >
                     Đặt lịch xem máy
                   </Link>
                   <Link
                     href="/tra-cuu-don-hang"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 text-center font-hud text-[11px] text-[var(--text)]"
+                    className="liquid-glass-pill rounded-xl px-2.5 py-2 text-center font-hud text-[11px] text-[var(--text)]"
                   >
                     Tra cứu đơn
                   </Link>
                   <Link
                     href="/tin-tuc"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 text-center font-hud text-[11px] text-[var(--text)]"
+                    className="liquid-glass-pill rounded-xl px-2.5 py-2 text-center font-hud text-[11px] text-[var(--text)]"
                   >
                     Blog &amp; Cẩm nang
                   </Link>
@@ -656,7 +656,7 @@ export function SiteHeader({
                   <Link
                     href={user ? "/tai-khoan" : "/tai-khoan/dang-nhap"}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-2 text-[11px] font-semibold text-[var(--cyan)] truncate"
+                    className="liquid-glass-pill-active flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-semibold truncate"
                   >
                     <User className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{user ? user.name : "Tài khoản"}</span>
@@ -664,12 +664,12 @@ export function SiteHeader({
                   <button
                     type="button"
                     onClick={toggleTheme}
-                    className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--surface-2)] px-2.5 py-2 text-[11px] font-semibold text-[var(--text)]"
+                    className="liquid-glass-pill flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-semibold text-[var(--text)]"
                   >
                     {theme === "dark" ? (
                       <Sun className="h-3.5 w-3.5 text-[var(--amber)]" />
                     ) : (
-                      <Moon className="h-3.5 w-3.5 text-cyan-400" />
+                      <Moon className="h-3.5 w-3.5 text-[var(--cyan)]" />
                     )}
                     <span>{theme === "dark" ? "Nền Sáng" : "Nền Tối"}</span>
                   </button>
@@ -696,7 +696,7 @@ export function SiteHeader({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.96 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-xl hud-frame hud-chamfer p-4 shadow-2xl"
+              className="liquid-glass-elevated hud-chamfer w-full max-w-xl p-4"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-2 border-b border-[var(--border)] pb-3">

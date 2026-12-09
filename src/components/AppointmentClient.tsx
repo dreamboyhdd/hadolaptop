@@ -169,10 +169,10 @@ export function AppointmentClient({
             <button
               type="button"
               onClick={() => setType("VIEW_LAPTOP")}
-              className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+              className={`flex items-start gap-3 rounded-xl p-3.5 text-left ${
                 type === "VIEW_LAPTOP"
-                  ? "border-cyan-400 bg-cyan-500/15 text-[var(--text)]"
-                  : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)]"
+                  ? "liquid-glass-pill-active text-[var(--text)]"
+                  : "liquid-glass-pill text-[var(--muted)]"
               }`}
             >
               <Laptop className="h-5 w-5 shrink-0 text-[var(--cyan)] mt-0.5" />
@@ -188,10 +188,10 @@ export function AppointmentClient({
             <button
               type="button"
               onClick={() => setType("REPAIR_SERVICE")}
-              className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+              className={`flex items-start gap-3 rounded-xl p-3.5 text-left ${
                 type === "REPAIR_SERVICE"
-                  ? "border-[var(--amber)] bg-[var(--amber)]/15 text-[var(--text)]"
-                  : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)]"
+                  ? "liquid-glass-pill-gold text-[var(--text)]"
+                  : "liquid-glass-pill text-[var(--muted)]"
               }`}
             >
               <Wrench className="h-5 w-5 shrink-0 text-[var(--amber)] mt-0.5" />
@@ -240,16 +240,16 @@ export function AppointmentClient({
               <label className="mb-1.5 block font-hud text-xs text-[var(--muted)]">
                 Khung giờ dự kiến *
               </label>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 {TIME_SLOTS.map((slot) => (
                   <button
                     key={slot}
                     type="button"
                     onClick={() => setTimeSlot(slot)}
-                    className={`rounded-lg border py-1.5 font-hud text-[11px] transition-colors ${
+                    className={`min-h-[42px] rounded-xl font-hud text-[11px] ${
                       timeSlot === slot
-                        ? "border-[var(--amber)] bg-[var(--amber)]/20 text-[var(--amber)] font-bold"
-                        : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)]"
+                        ? "liquid-glass-pill-gold font-bold"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     {slot}
@@ -316,7 +316,7 @@ export function AppointmentClient({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--amber)] px-6 py-3 text-sm font-extrabold text-slate-950 hover:brightness-110 disabled:opacity-50"
+              className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-6 py-3 text-sm font-extrabold disabled:opacity-50"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

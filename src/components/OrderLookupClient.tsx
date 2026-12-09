@@ -235,16 +235,16 @@ export function OrderLookupClient({
         onSubmit={handleSubmit}
         className="hud-frame hud-chamfer p-5 sm:p-6 space-y-4"
       >
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
+        <div className="liquid-glass grid grid-cols-2 gap-2 rounded-xl p-1">
           <button
             type="button"
             onClick={() => {
               setLookupMode("phone");
               setError("");
             }}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 font-hud text-xs font-bold transition-colors ${
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 font-hud text-xs font-bold transition-all ${
               lookupMode === "phone"
-                ? "bg-[var(--amber)] text-slate-950 shadow"
+                ? "hud-btn-gold"
                 : "text-[var(--muted)] hover:text-[var(--text)]"
             }`}
           >
@@ -257,9 +257,9 @@ export function OrderLookupClient({
               setLookupMode("code");
               setError("");
             }}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 font-hud text-xs font-bold transition-colors ${
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 font-hud text-xs font-bold transition-all ${
               lookupMode === "code"
-                ? "bg-[var(--cyan)] text-slate-950 shadow"
+                ? "hud-btn-cyan"
                 : "text-[var(--muted)] hover:text-[var(--text)]"
             }`}
           >
@@ -313,7 +313,7 @@ export function OrderLookupClient({
         <button
           type="submit"
           disabled={loading}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--amber)] py-3 text-sm font-extrabold text-slate-950 hover:brightness-110 disabled:opacity-50"
+          className="hud-btn-gold hud-chamfer-sm flex w-full items-center justify-center gap-2 py-3 text-sm font-extrabold disabled:opacity-50"
         >
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -341,10 +341,10 @@ export function OrderLookupClient({
                   key={o.orderCode}
                   type="button"
                   onClick={() => setSelectedCode(o.orderCode)}
-                  className={`rounded-xl border p-3 text-left transition-all ${
+                  className={`rounded-xl p-3 text-left ${
                     active
-                      ? "border-cyan-400 bg-cyan-500/15"
-                      : "border-[var(--border)] bg-[var(--surface-2)]/70 hover:border-cyan-400/50"
+                      ? "liquid-glass-pill-active"
+                      : "liquid-glass-pill"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -402,10 +402,10 @@ export function OrderLookupClient({
                 return (
                   <div
                     key={st.key}
-                    className={`rounded-xl border p-3 text-center transition-colors ${
+                    className={`rounded-xl p-3 text-center transition-colors ${
                       done
-                        ? "border-[var(--teal)]/60 bg-[var(--teal)]/15 text-[var(--teal)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)]/50 text-[var(--muted)]"
+                        ? "cyber-hologram-card text-[var(--teal)]"
+                        : "liquid-glass text-[var(--muted)] opacity-75"
                     }`}
                   >
                     <CheckCircle2
@@ -425,8 +425,8 @@ export function OrderLookupClient({
             className={`rounded-2xl p-4 sm:p-5 space-y-3.5 ${
               activeOrder.paymentStatus === "PAID" ||
               activeOrder.paymentStatus === "DEPOSIT_PAID"
-                ? "border-2 border-emerald-400 bg-gradient-to-br from-emerald-500/20 via-emerald-500/10 to-teal-500/15 shadow-[0_0_25px_rgba(16,185,129,0.2)]"
-                : "border border-cyan-400/35 bg-cyan-500/5"
+                ? "liquid-glass border-2 border-emerald-400 bg-gradient-to-br from-emerald-500/20 via-emerald-500/10 to-teal-500/15 shadow-[0_0_25px_rgba(16,185,129,0.2)]"
+                : "cyber-hologram-card"
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -554,7 +554,7 @@ export function OrderLookupClient({
             </div>
           </div>
 
-          <div className="divide-y divide-[var(--border)]/60 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 px-3.5">
+          <div className="liquid-glass divide-y divide-[var(--border)] rounded-xl px-3.5">
             {activeOrder.items.map((item) => (
               <div
                 key={item.id}

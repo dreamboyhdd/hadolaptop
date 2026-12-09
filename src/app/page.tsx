@@ -127,19 +127,21 @@ export default async function HomePage() {
         <section className="mx-auto max-w-7xl px-3 sm:px-6 mt-5 space-y-4">
           <CyberStaggerGrid className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             {[
-              { icon: CheckCircle2, title: "Máy nguyên zin 100%", sub: "Kiểm tra kỹ 15 bước →", color: "text-[var(--teal)]", href: "/quy-trinh-test" },
-              { icon: RefreshCw, title: "Bao test 7 ngày", sub: "Lỗi đổi máy hoặc hoàn tiền", color: "text-cyan-400", href: "/quy-trinh-test" },
-              { icon: ShieldCheck, title: "Bảo hành 12 tháng", sub: "Hỗ trợ phần mềm trọn đời", color: "text-[var(--amber)]", href: "/quy-trinh-test" },
-              { icon: MapPin, title: "Xem máy trực tiếp", sub: "30/7 Nguyễn Hiến Lê, Tân Bình", color: "text-purple-400", href: "/dat-lich" },
+              { icon: CheckCircle2, title: "Máy nguyên zin 100%", sub: "Kiểm tra kỹ 15 bước →", color: "text-[var(--teal)]", bg: "bg-emerald-500/12", href: "/quy-trinh-test" },
+              { icon: RefreshCw, title: "Bao test 7 ngày", sub: "Lỗi đổi máy hoặc hoàn tiền", color: "text-[var(--cyan)]", bg: "bg-[var(--cyan-soft)]", href: "/quy-trinh-test" },
+              { icon: ShieldCheck, title: "Bảo hành 1 - 12 tháng", sub: "Hỗ trợ phần mềm trọn đời", color: "text-[var(--amber)]", bg: "bg-amber-500/12", href: "/quy-trinh-test" },
+              { icon: MapPin, title: "Xem máy trực tiếp", sub: "30/7 Nguyễn Hiến Lê, Tân Bình", color: "text-purple-400", bg: "bg-purple-500/12", href: "/dat-lich" },
             ].map((trust) => {
               const Icon = trust.icon;
               return (
                 <CyberStaggerItem key={trust.title}>
                   <Link
                     href={trust.href}
-                    className="group flex h-full items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 hover:border-cyan-400/70 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_var(--neon-shadow)] transition-all duration-200"
+                    className="liquid-glass group flex h-full items-center gap-3 rounded-2xl px-3.5 py-2.5 hover:border-[var(--cyan)] hover:-translate-y-0.5 hover:shadow-[0_8px_24px_var(--neon-shadow)] transition-all duration-200"
                   >
-                    <Icon className={`h-5 w-5 shrink-0 ${trust.color} group-hover:scale-110 transition-transform`} />
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${trust.bg}`}>
+                      <Icon className={`h-4.5 w-4.5 ${trust.color} group-hover:scale-110 transition-transform`} />
+                    </span>
                     <div className="min-w-0">
                       <div className="text-xs sm:text-[13px] font-bold text-[var(--text)] truncate group-hover:text-[var(--cyan)] transition-colors">
                         {trust.title}
@@ -169,7 +171,7 @@ export default async function HomePage() {
                     <Link
                       key={chip.id || chip.label}
                       href={chip.href}
-                      className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 font-hud text-xs font-medium text-[var(--text)] hover:border-[var(--cyan)] hover:bg-[var(--cyan-soft)] hover:text-[var(--cyan)] transition-colors duration-200"
+                      className="liquid-glass-pill shrink-0 rounded-full px-3.5 py-1.5 font-hud text-xs font-medium text-[var(--text)] hover:text-[var(--cyan)]"
                     >
                       {chip.label}
                     </Link>
@@ -228,17 +230,17 @@ export default async function HomePage() {
                       <CyberStaggerItem key={item.id}>
                         <Link
                           href={`/laptop/${item.slug}`}
-                          className="group flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/80 p-2.5 hover:border-[var(--amber)] hover:translate-x-1 hover:shadow-[0_4px_16px_rgba(242,177,52,0.16)] transition-all duration-200"
+                          className="liquid-glass group flex items-center gap-3 rounded-xl p-2.5 hover:border-[var(--amber)] hover:translate-x-1 hover:shadow-[0_6px_18px_rgba(242,177,52,0.18)] transition-all duration-200"
                         >
                           <span
                             className={`hud-chamfer-sm flex h-8 w-8 shrink-0 items-center justify-center font-hud text-xs font-extrabold ${
                               idx === 0
-                                ? "bg-[var(--amber)] text-black shadow-[0_0_12px_rgba(242,177,52,0.5)]"
+                                ? "bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 text-slate-950 shadow-[0_0_14px_rgba(242,177,52,0.5)]"
                                 : idx === 1
-                                ? "bg-slate-300 text-black"
+                                ? "bg-gradient-to-br from-slate-100 via-slate-300 to-slate-400 text-slate-950 shadow-sm"
                                 : idx === 2
-                                ? "bg-amber-700 text-white"
-                                : "bg-[var(--surface)] text-[var(--muted)] border border-[var(--border)]"
+                                ? "bg-gradient-to-br from-amber-600 to-orange-800 text-white shadow-sm"
+                                : "bg-[var(--surface-2)] text-[var(--muted)] border border-[var(--border)]"
                             }`}
                           >
                             #{idx + 1}
@@ -280,9 +282,9 @@ export default async function HomePage() {
                       <CyberStaggerItem key={item.id}>
                         <Link
                           href={`/laptop/${item.slug}`}
-                          className="group flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/80 p-2.5 hover:border-cyan-400 hover:translate-x-1 hover:shadow-[0_4px_16px_var(--neon-shadow)] transition-all duration-200"
+                          className="liquid-glass group flex items-center gap-3 rounded-xl p-2.5 hover:border-[var(--cyan)] hover:translate-x-1 hover:shadow-[0_6px_18px_var(--neon-shadow)] transition-all duration-200"
                         >
-                          <span className="hud-chamfer-sm flex h-8 w-8 shrink-0 items-center justify-center border border-cyan-400/40 bg-[var(--surface)] font-hud text-xs font-bold text-cyan-300">
+                          <span className="liquid-glass-pill-active hud-chamfer-sm flex h-8 w-8 shrink-0 items-center justify-center font-hud text-xs font-bold">
                             0{idx + 1}
                           </span>
                           <SmartMedia

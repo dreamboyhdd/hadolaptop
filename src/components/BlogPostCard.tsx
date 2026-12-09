@@ -46,7 +46,7 @@ export function BlogPostCard({
     return (
       <Link
         href={`/tin-tuc/${post.slug}`}
-        className="group relative grid grid-cols-1 md:grid-cols-12 overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[0_14px_38px_rgba(0,0,0,0.24)] transition-all duration-300 hover:border-cyan-400/75 hover:shadow-[0_22px_50px_-14px_rgba(37,244,238,0.24)]"
+        className="liquid-glass group relative grid grid-cols-1 md:grid-cols-12 overflow-hidden rounded-[22px] transition-all duration-300 hover:border-[var(--cyan)] hover:shadow-[0_22px_50px_-14px_var(--neon-shadow)]"
       >
         <div className="md:col-span-6 relative aspect-[16/10] md:aspect-auto md:min-h-[260px] md:max-h-[310px] overflow-hidden bg-[#070f1d]">
           <SmartMedia
@@ -110,7 +110,7 @@ export function BlogPostCard({
   return (
     <Link
       href={`/tin-tuc/${post.slug}`}
-      className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_10px_24px_rgba(0,0,0,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-cyan-400/60 hover:shadow-[0_18px_36px_-14px_rgba(37,244,238,0.22)]"
+      className="liquid-glass group relative flex h-full flex-col overflow-hidden rounded-2xl transition-all duration-300 hover:-translate-y-1 hover:border-[var(--cyan)] hover:shadow-[inset_0_1px_0_var(--glass-specular),0_18px_36px_-14px_var(--neon-shadow)]"
     >
       <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#070f1d]">
         <SmartMedia
@@ -157,7 +157,7 @@ export function BlogPostCard({
           <span className="font-hud text-[9.5px] font-bold tracking-wide text-[var(--cyan)]">
             ĐỌC BÀI VIẾT
           </span>
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--amber)] transition-all group-hover:border-[var(--cyan)] group-hover:bg-[var(--cyan)] group-hover:text-slate-950">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--amber)] transition-all group-hover:border-transparent group-hover:bg-gradient-to-br group-hover:from-cyan-400 group-hover:to-indigo-500 group-hover:text-white">
             <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </span>
         </div>

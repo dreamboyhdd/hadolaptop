@@ -225,7 +225,7 @@ export default async function TestProcessPage() {
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/75 p-3.5 flex items-center gap-3">
+            <div className="liquid-glass rounded-2xl p-3.5 flex items-center gap-3">
               <RefreshCw className="h-5 w-5 shrink-0 text-[var(--cyan)]" />
               <div>
                 <div className="font-hud text-xs font-bold text-[var(--text)]">
@@ -236,18 +236,18 @@ export default async function TestProcessPage() {
                 </div>
               </div>
             </div>
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/75 p-3.5 flex items-center gap-3">
+            <div className="liquid-glass rounded-2xl p-3.5 flex items-center gap-3">
               <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--amber)]" />
               <div>
                 <div className="font-hud text-xs font-bold text-[var(--text)]">
-                  Bảo hành phần cứng 12 tháng
+                  Bảo hành phần cứng 1 - 12 tháng
                 </div>
                 <div className="text-[11px] text-[var(--muted)]">
                   Rõ điều kiện, hỗ trợ nhanh tại quầy
                 </div>
               </div>
             </div>
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/75 p-3.5 flex items-center gap-3">
+            <div className="liquid-glass rounded-2xl p-3.5 flex items-center gap-3">
               <Wrench className="h-5 w-5 shrink-0 text-[var(--teal)]" />
               <div>
                 <div className="font-hud text-xs font-bold text-[var(--text)]">
@@ -288,9 +288,9 @@ export default async function TestProcessPage() {
                   {group.steps.map((step) => (
                     <div
                       key={step.num}
-                      className="flex items-start gap-3 rounded-xl border border-[var(--border)]/80 bg-[var(--surface-2)]/65 p-3"
+                      className="liquid-glass flex items-start gap-3 rounded-xl p-3"
                     >
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-400/40 bg-cyan-500/15 font-hud text-xs font-extrabold text-[var(--cyan)]">
+                      <span className="liquid-glass-pill-active flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-hud text-xs font-extrabold">
                         {step.num}
                       </span>
                       <div className="min-w-0">
@@ -322,7 +322,7 @@ export default async function TestProcessPage() {
             {COD_CHECK_TIPS.map((tip, idx) => (
               <div
                 key={idx}
-                className="flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 p-3.5 text-xs sm:text-sm text-[var(--text)]"
+                className="liquid-glass flex items-start gap-2.5 rounded-xl p-3.5 text-xs sm:text-sm text-[var(--text)]"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--teal)] mt-0.5" />
                 <span className="leading-relaxed">{tip}</span>
@@ -341,14 +341,14 @@ export default async function TestProcessPage() {
             </Link>
             <Link
               href="/dat-lich"
-              className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/50 bg-cyan-500/12 px-4 py-2.5 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
+              className="hud-btn-cyan hud-chamfer-sm inline-flex items-center gap-2 px-4 py-2.5 font-hud text-xs font-bold"
             >
               <CalendarClock className="h-4 w-4" />
               Đặt Lịch Xem & Test Trực Tiếp
             </Link>
             <Link
               href="/thu-cu-doi-moi"
-              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 font-hud text-xs font-bold text-[var(--text)] hover:border-[var(--amber)] transition-colors"
+              className="liquid-glass-pill hud-chamfer-sm inline-flex items-center gap-2 px-4 py-2.5 font-hud text-xs font-bold text-[var(--text)]"
             >
               <Sparkles className="h-4 w-4 text-[var(--amber)]" />
               Thu Cũ Đổi Mới
@@ -358,14 +358,14 @@ export default async function TestProcessPage() {
 
         {/* Mini FAQ matching FAQPage JSON-LD */}
         <section className="hud-frame hud-chamfer p-5 sm:p-6 space-y-3">
-          <h2 className="font-hud text-base font-bold text-cyan-300 border-b border-[var(--border)] pb-2.5">
+          <h2 className="font-hud text-base font-bold text-[var(--cyan)] border-b hairline-border pb-2.5">
             CÂU HỎI THƯỜNG GẶP VỀ KIỂM ĐỊNH & ĐỔI TRẢ
           </h2>
           <div className="space-y-3">
             {PROCESS_FAQS.map((item) => (
               <div
                 key={item.question}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/65 p-3.5"
+                className="liquid-glass rounded-xl p-3.5"
               >
                 <h3 className="text-xs sm:text-sm font-bold text-[var(--text)]">
                   {item.question}

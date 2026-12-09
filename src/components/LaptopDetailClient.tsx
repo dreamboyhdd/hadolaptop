@@ -704,16 +704,16 @@ export function LaptopActionBox({
             </span>
           </div>
 
-          {/* Price & Condition */}
-          <div>
+          {/* Price & Condition (Cyber Hologram Glass Showcase) */}
+          <div className="cyber-hologram-card rounded-2xl p-3.5 space-y-2">
             {isFlashSaleActive && (
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/45 bg-red-500/12 px-2.5 py-1.5 font-hud text-[10.5px] font-extrabold uppercase text-red-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-rose-600/20 to-amber-500/20 border border-rose-500/45 px-2.5 py-1.5 font-hud text-[10.5px] font-extrabold uppercase text-[var(--red)]">
                 <span className="inline-flex items-center gap-1.5">
                   <Flame className="h-3.5 w-3.5 animate-pulse" />
                   FLASH SALE ĐANG DIỄN RA
                 </span>
                 {flashRemainingText && (
-                  <span className="rounded bg-red-500/20 px-2 py-0.5 text-red-200">
+                  <span className="rounded-lg bg-gradient-to-r from-rose-600 to-amber-500 px-2 py-0.5 text-white shadow-sm">
                     Còn lại: {flashRemainingText}
                   </span>
                 )}
@@ -723,26 +723,26 @@ export function LaptopActionBox({
               <div className="font-hud text-2xl sm:text-3xl font-extrabold text-[var(--amber)]">
                 {formatVnd(finalUnitPrice)}
               </div>
-              <span className="rounded-md border border-cyan-400/35 bg-cyan-500/10 px-2 py-0.5 font-hud text-[11px] font-semibold text-cyan-300">
+              <span className="liquid-glass-pill-active rounded-lg px-2.5 py-0.5 font-hud text-[11px] font-semibold">
                 {laptop.condition}
               </span>
             </div>
             {Boolean(laptop.originalPrice && laptop.originalPrice > effectiveBasePrice) &&
               laptop.originalPrice && (
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-[var(--muted)] line-through">
                   {formatVnd(laptop.originalPrice)}
                 </span>
-                <span className="rounded bg-[var(--red)]/20 px-2 py-0.5 font-hud text-[11px] font-bold text-[var(--red)]">
+                <span className="rounded-md bg-gradient-to-r from-rose-600 to-amber-500 px-2 py-0.5 font-hud text-[11px] font-bold text-white shadow-sm">
                   -{discountPct}% • Tiết kiệm {formatVnd(laptop.originalPrice - effectiveBasePrice)}
                 </span>
               </div>
             )}
           </div>
 
-          {/* Hardware Upgrade Configurator (Compact collapsible by default) */}
+          {/* Hardware Upgrade Configurator (Compact collapsible Liquid Glass) */}
           {upgradeOptions.length > 0 && !isSold && (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 overflow-hidden">
+            <div className="liquid-glass rounded-xl overflow-hidden">
               <button
                 type="button"
                 onClick={() => setUpgradesOpen((v) => !v)}
@@ -752,7 +752,7 @@ export function LaptopActionBox({
                   <Wrench className="h-3.5 w-3.5 text-[var(--amber)]" />
                   Tùy chọn nâng cấp ({upgradeOptions.length} gói)
                   {chosenUpgrades.length > 0 && (
-                    <span className="rounded bg-[var(--amber)]/15 px-1.5 py-0.5 text-[10px] text-[var(--amber)]">
+                    <span className="liquid-glass-pill-gold rounded px-1.5 py-0.5 text-[10px] font-bold">
                       Đã chọn {chosenUpgrades.length} (+{formatVnd(extraUpgradeCost)})
                     </span>
                   )}
@@ -768,7 +768,7 @@ export function LaptopActionBox({
               </button>
 
               {upgradesOpen && (
-                <div className="border-t border-[var(--border)] p-2.5 grid grid-cols-1 gap-1.5">
+                <div className="border-t hairline-border p-2.5 grid grid-cols-1 gap-1.5">
                   {upgradeOptions.map((opt) => {
                     const active = selectedUpgradeIds.includes(opt.id);
                     return (
@@ -776,10 +776,10 @@ export function LaptopActionBox({
                         key={opt.id}
                         type="button"
                         onClick={() => toggleUpgrade(opt.id)}
-                        className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-left text-xs transition-all ${
+                        className={`flex items-center justify-between rounded-xl px-3 py-2 text-left text-xs ${
                           active
-                            ? "border-[var(--amber)] bg-[var(--amber)]/12 text-[var(--text)]"
-                            : "border-[var(--border)] bg-[var(--surface)]/70 text-[var(--muted)] hover:border-cyan-400/50 hover:text-[var(--text)]"
+                            ? "liquid-glass-pill-gold font-semibold"
+                            : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                         }`}
                       >
                         <span className="font-medium">{opt.label}</span>
@@ -800,7 +800,7 @@ export function LaptopActionBox({
               {quickChips.map((chip, idx) => (
                 <span
                   key={idx}
-                  className="rounded-md border border-[var(--border)] bg-[var(--surface-2)]/80 px-2.5 py-1 font-hud text-[11px] font-medium text-[var(--text)]"
+                  className="liquid-glass-pill rounded-lg px-2.5 py-1 font-hud text-[11px] font-medium text-[var(--text)]"
                 >
                   {chip}
                 </span>
@@ -883,7 +883,7 @@ export function LaptopActionBox({
                 href={setting.zaloUrl || `https://zalo.me/${setting.phone}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 py-2.5 font-hud text-xs font-bold text-cyan-300 hover:bg-cyan-500/20 transition-colors"
+                className="hud-btn-cyan hud-chamfer-sm flex items-center justify-center gap-1.5 py-2.5 font-hud text-xs"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 Chat Zalo
@@ -893,10 +893,10 @@ export function LaptopActionBox({
                   type="button"
                   whileTap={{ scale: 0.98 }}
                   onClick={handleAddToCart}
-                  className={`col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 rounded-lg border py-2.5 px-2 font-hud text-xs font-semibold transition-all ${
+                  className={`col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 rounded-lg py-2.5 px-2 font-hud text-xs font-semibold ${
                     addedFeedback
-                      ? "border-[var(--teal)] bg-[var(--teal)]/15 text-[var(--teal)]"
-                      : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)] hover:border-cyan-400/50 hover:text-[var(--text)]"
+                      ? "border border-[var(--teal)] bg-[var(--teal)]/15 text-[var(--teal)]"
+                      : "liquid-glass-pill text-[var(--text)]"
                   }`}
                 >
                   {addedFeedback ? (
@@ -917,14 +917,14 @@ export function LaptopActionBox({
             <div className="grid grid-cols-2 gap-2">
               <Link
                 href={`/dat-lich?laptopId=${encodeURIComponent(laptop.id)}`}
-                className="flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/80 py-2 font-hud text-[11px] font-bold text-[var(--text)] hover:border-cyan-400 hover:text-[var(--cyan)] transition-colors"
+                className="liquid-glass-pill flex items-center justify-center gap-1.5 rounded-xl py-2 font-hud text-[11px] font-bold text-[var(--text)] hover:text-[var(--cyan)]"
               >
                 <CalendarClock className="h-3.5 w-3.5 text-[var(--amber)]" />
                 Hẹn xem máy
               </Link>
               <Link
                 href={`/thu-cu-doi-moi?target=${encodeURIComponent(laptop.id)}`}
-                className="flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/80 py-2 font-hud text-[11px] font-bold text-[var(--text)] hover:border-[var(--teal)] hover:text-[var(--teal)] transition-colors"
+                className="liquid-glass-pill flex items-center justify-center gap-1.5 rounded-xl py-2 font-hud text-[11px] font-bold text-[var(--text)] hover:text-[var(--teal)]"
               >
                 <Repeat className="h-3.5 w-3.5 text-[var(--teal)]" />
                 Thu cũ lên đời
@@ -933,10 +933,10 @@ export function LaptopActionBox({
           </div>
 
           {/* Store Assurance & Pickup */}
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 p-3 space-y-2 text-xs text-[var(--muted)]">
+          <div className="liquid-glass rounded-xl p-3 space-y-2 text-xs text-[var(--muted)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <RefreshCw className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                <RefreshCw className="h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
                 <span>Bao test 7 ngày đổi trả</span>
               </div>
               <Link
@@ -946,7 +946,7 @@ export function LaptopActionBox({
                 Xem quy trình test 15 bước →
               </Link>
             </div>
-            <div className="flex items-start justify-between gap-2 border-t border-[var(--border)]/70 pt-2">
+            <div className="flex items-start justify-between gap-2 border-t hairline-border pt-2">
               <div className="flex items-start gap-1.5 min-w-0">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--amber)] mt-0.5" />
                 <span className="leading-snug">
@@ -967,10 +967,10 @@ export function LaptopActionBox({
         </div>
       </div>
 
-      {/* Sticky Mobile Buy Bar (chỉ hiện trên mobile khi drawer chưa mở) */}
+      {/* Sticky Mobile Liquid Glass Buy Bar */}
       {!isCheckoutOpen && (
         <div
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-cyan-400/40 bg-[var(--surface)]/95 px-3 py-2.5 backdrop-blur-md shadow-[0_-8px_24px_rgba(0,0,0,0.45)]"
+          className="liquid-glass-elevated md:hidden fixed bottom-0 inset-x-0 z-30 rounded-t-2xl border-b-0 border-t border-[var(--cyan-border)] px-3 py-2.5"
           style={{ paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))" }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1056,7 +1056,9 @@ export function LaptopFaqAccordion({ faqs }: { faqs: FaqItem[] }) {
           return (
             <div
               key={idx}
-              className="rounded-lg border border-cyan-400/35 bg-[var(--surface-2)] overflow-hidden"
+              className={`liquid-glass rounded-xl overflow-hidden transition-all ${
+                isOpen ? "border-[var(--cyan)] shadow-[0_6px_20px_var(--neon-shadow)]" : ""
+              }`}
             >
               <button
                 type="button"
@@ -1064,14 +1066,14 @@ export function LaptopFaqAccordion({ faqs }: { faqs: FaqItem[] }) {
                 className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="font-hud text-xs font-bold text-cyan-400 shrink-0">
+                  <span className="font-hud text-xs font-bold text-[var(--cyan)] shrink-0">
                     {String(idx + 1).padStart(2, "0")}
                   </span>
                   <span className="font-hud text-xs sm:text-sm font-semibold text-[var(--text)]">
                     {faq.question}
                   </span>
                 </div>
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[var(--amber)]/50 text-[var(--amber)] transition-transform duration-200">
+                <span className="liquid-glass-pill-gold flex h-6 w-6 shrink-0 items-center justify-center rounded-md">
                   {isOpen ? <Minus className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
                 </span>
               </button>
@@ -1084,7 +1086,7 @@ export function LaptopFaqAccordion({ faqs }: { faqs: FaqItem[] }) {
                     transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                     className="overflow-hidden"
                   >
-                    <div className="border-t border-[var(--border)] bg-[var(--surface)]/70 px-4 py-3 text-sm text-[var(--muted)] leading-relaxed">
+                    <div className="border-t hairline-border bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--muted)] leading-relaxed">
                       {faq.answer}
                     </div>
                   </motion.div>

@@ -147,7 +147,7 @@ export function LaptopReviewsSection({
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="hud-chamfer-sm inline-flex items-center gap-1.5 border border-cyan-400/50 bg-cyan-500/12 px-3.5 py-2 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
+          className="liquid-glass-pill-active hud-chamfer-sm inline-flex items-center gap-1.5 px-3.5 py-2 font-hud text-xs font-bold"
         >
           <MessageSquarePlus className="h-4 w-4" />
           {showForm ? "Đóng form" : "Viết đánh giá"}
@@ -157,7 +157,7 @@ export function LaptopReviewsSection({
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-xl border border-cyan-400/35 bg-[var(--surface-2)]/70 p-4 space-y-3.5"
+          className="liquid-glass-elevated rounded-2xl p-4 space-y-3.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="font-hud text-xs font-bold text-[var(--text)]">
@@ -191,14 +191,14 @@ export function LaptopReviewsSection({
               onChange={(e) => setReviewerName(e.target.value)}
               placeholder="Họ tên của bạn *"
               required
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
+              className="rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--cyan)]"
             />
             <input
               type="text"
               value={orderCode}
               onChange={(e) => setOrderCode(e.target.value.toUpperCase())}
               placeholder="Mã đơn hàng (nếu có để gắn huy hiệu Đã mua)"
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
+              className="rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--cyan)]"
             />
           </div>
 
@@ -208,7 +208,7 @@ export function LaptopReviewsSection({
             rows={3}
             required
             placeholder="Chia sẻ cảm nhận về ngoại hình máy, hiệu năng, pin, dịch vụ tư vấn..."
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--cyan)]"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -251,7 +251,7 @@ export function LaptopReviewsSection({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--amber)] px-4 py-2 text-xs font-extrabold text-slate-950 hover:brightness-110 disabled:opacity-50"
+              className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold disabled:opacity-50"
             >
               {submitting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -276,7 +276,7 @@ export function LaptopReviewsSection({
             return (
               <div
                 key={rev.id}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-4 space-y-2.5"
+                className="liquid-glass rounded-2xl p-4 space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">

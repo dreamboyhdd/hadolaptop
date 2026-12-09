@@ -37,7 +37,7 @@ export function CatalogMobileFilterWrapper({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/50 bg-cyan-500/12 px-3.5 py-2 font-hud text-xs font-bold text-[var(--cyan)]"
+          className="liquid-glass-pill-active inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-hud text-xs font-bold"
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
           Bộ lọc nâng cao
@@ -50,10 +50,10 @@ export function CatalogMobileFilterWrapper({
 
         <Link
           href={inStockHref}
-          className={`inline-flex items-center gap-1 rounded-xl border px-3 py-2 font-hud text-xs font-bold ${
+          className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 font-hud text-xs font-bold ${
             inStockOnly
-              ? "border-[var(--teal)] bg-[var(--teal)]/20 text-[var(--teal)]"
-              : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
+              ? "border border-[var(--teal)] bg-[var(--teal)]/20 text-[var(--teal)]"
+              : "liquid-glass-pill text-[var(--text)]"
           }`}
         >
           • Còn hàng
@@ -62,7 +62,7 @@ export function CatalogMobileFilterWrapper({
         {activeFilterCount > 0 && (
           <Link
             href={clearAllHref}
-            className="inline-flex items-center gap-1 rounded-xl border border-red-400/40 bg-red-500/10 px-2.5 py-2 font-hud text-xs font-bold text-red-300"
+            className="inline-flex items-center gap-1 rounded-xl border border-rose-400/45 bg-rose-500/12 px-2.5 py-2 font-hud text-xs font-bold text-[var(--red)]"
           >
             <RotateCcw className="h-3 w-3" /> Xoá lọc
           </Link>
@@ -72,16 +72,17 @@ export function CatalogMobileFilterWrapper({
       {/* Desktop full filters */}
       <div className="hidden md:block space-y-3">{children}</div>
 
-      {/* Mobile Slide-Up Filter Drawer */}
+      {/* Mobile Slide-Up Liquid Glass Bottom Sheet */}
       {open && (
-        <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/75 backdrop-blur-sm">
+        <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/45 backdrop-blur-sm">
           <div
             className="flex-1"
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
-          <div className="max-h-[82vh] w-full rounded-t-2xl border-t border-cyan-400/45 bg-[var(--surface)] shadow-2xl flex flex-col">
-            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+          <div className="liquid-glass-elevated max-h-[84vh] w-full rounded-t-3xl border-b-0 flex flex-col">
+            <div className="mx-auto mt-2.5 h-1.5 w-11 rounded-full bg-[var(--border)]" aria-hidden="true" />
+            <div className="flex items-center justify-between border-b hairline-border px-4 py-3">
               <div className="font-hud text-sm font-bold text-[var(--cyan)] flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4" />
                 Bộ lọc Kho Laptop ({activeFilterCount} đang chọn)
@@ -89,7 +90,7 @@ export function CatalogMobileFilterWrapper({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-lg border border-[var(--border)] p-1.5 text-[var(--muted)] hover:text-[var(--text)]"
+                className="liquid-glass-pill rounded-lg p-1.5 text-[var(--muted)] hover:text-[var(--text)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -104,12 +105,12 @@ export function CatalogMobileFilterWrapper({
             >
               {children}
             </div>
-            <div className="border-t border-[var(--border)] p-3 flex items-center justify-between gap-2 bg-[var(--surface-2)]">
+            <div className="border-t hairline-border p-3 flex items-center justify-between gap-2">
               {activeFilterCount > 0 ? (
                 <Link
                   href={clearAllHref}
                   onClick={() => setOpen(false)}
-                  className="rounded-xl border border-red-400/40 px-4 py-2 font-hud text-xs font-bold text-red-300"
+                  className="rounded-xl border border-rose-400/45 bg-rose-500/10 px-4 py-2 font-hud text-xs font-bold text-[var(--red)]"
                 >
                   Xoá hết bộ lọc
                 </Link>

@@ -314,10 +314,10 @@ export function TradeInClient({
                     key={c.value}
                     type="button"
                     onClick={() => setConditionGrade(c.value)}
-                    className={`rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                    className={`rounded-xl px-3 py-2.5 text-left text-xs ${
                       conditionGrade === c.value
-                        ? "border-cyan-400 bg-cyan-500/15 text-[var(--text)] font-semibold"
-                        : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)]"
+                        ? "liquid-glass-pill-gold font-semibold"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     {c.label}
@@ -437,7 +437,7 @@ export function TradeInClient({
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--amber)] py-3 text-sm font-extrabold text-slate-950 hover:brightness-110 disabled:opacity-50"
+              className="hud-btn-gold hud-chamfer-sm flex w-full items-center justify-center gap-2 py-3 text-sm font-extrabold disabled:opacity-50"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -450,13 +450,13 @@ export function TradeInClient({
 
           {/* Right Live Estimate Summary */}
           <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
-            <div className="hud-frame hud-chamfer p-5 space-y-4 border border-cyan-400/40">
+            <div className="hud-frame hud-chamfer p-5 space-y-4">
               <div className="flex items-center gap-2 font-hud text-xs font-bold uppercase text-[var(--cyan)]">
                 <Sparkles className="h-4 w-4 text-[var(--amber)]" />
                 Ước Lượng Giá Thu Tham Khảo
               </div>
 
-              <div className="rounded-xl border border-[var(--amber)]/40 bg-[var(--amber)]/10 p-4 text-center space-y-1">
+              <div className="cyber-hologram-card rounded-2xl p-4 text-center space-y-1">
                 <p className="text-[11px] font-hud uppercase text-[var(--muted)]">
                   Khoảng giá thu dự kiến
                 </p>

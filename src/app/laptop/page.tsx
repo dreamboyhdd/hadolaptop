@@ -29,7 +29,12 @@ import {
   CyberStaggerGrid,
   CyberStaggerItem,
 } from "@/components/CyberMotion";
-import { buildBreadcrumbJsonLd, buildCatalogItemListJsonLd } from "@/lib/seo";
+import {
+  buildBreadcrumbJsonLd,
+  buildCatalogItemListJsonLd,
+  resolveOgImageUrl,
+} from "@/lib/seo";
+import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import {
   buildCatalogCustomFilterHref,
   parseCatalogFiltersConfig,
@@ -46,6 +51,8 @@ export async function generateMetadata({
   const activeCat = params.category?.trim() || "";
   const activeUseCase = params.useCase?.trim() || "";
 
+  const fallbackOg = resolveOgImageUrl(DEFAULT_SLOT_IMAGE_MAP.seo_og_default);
+
   if (activeCat) {
     const category = await prisma.category.findUnique({
       where: { slug: activeCat },
@@ -55,7 +62,7 @@ export async function generateMetadata({
       const title = `${category.name} Tuyển Chọn Giá Tốt`;
       const description =
         category.description ||
-        `Danh sách ${category.name} kiểm tra kỹ 15 bước, bảo hành đến 12 tháng tại Laptop Tân Bình.`;
+        `Danh sách ${category.name} kiểm tra kỹ 15 bước, bảo hành từ 1 đến 12 tháng tại Laptop Tân Bình.`;
       return {
         title,
         description,
@@ -65,6 +72,13 @@ export async function generateMetadata({
         openGraph: {
           title,
           description,
+          images: fallbackOg ? [{ url: fallbackOg, width: 1200, height: 630, alt: title }] : undefined,
+        },
+        twitter: {
+          card: "summary_large_image",
+          title,
+          description,
+          images: fallbackOg ? [fallbackOg] : undefined,
         },
       };
     }
@@ -82,6 +96,13 @@ export async function generateMetadata({
       openGraph: {
         title,
         description: useCaseObj.hint,
+        images: fallbackOg ? [{ url: fallbackOg, width: 1200, height: 630, alt: title }] : undefined,
+      },
+      twitter: {
+        card: "summary_large_image",
+        title,
+        description: useCaseObj.hint,
+        images: fallbackOg ? [fallbackOg] : undefined,
       },
     };
   }
@@ -92,6 +113,19 @@ export async function generateMetadata({
       "Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.",
     alternates: {
       canonical: "/laptop",
+    },
+    openGraph: {
+      title: "Kho Laptop Đang Bán | Laptop Tân Bình",
+      description:
+        "Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.",
+      images: fallbackOg ? [{ url: fallbackOg, width: 1200, height: 630, alt: "Kho Laptop Đang Bán" }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "Kho Laptop Đang Bán | Laptop Tân Bình",
+      description:
+        "Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.",
+      images: fallbackOg ? [fallbackOg] : undefined,
     },
   };
 }
@@ -486,10 +520,10 @@ export default async function CatalogPage({
                   <Link
                     key={task.key}
                     href={buildUrl({ useCase: selected ? "" : task.key })}
-                    className={`w-[210px] sm:w-auto shrink-0 rounded-xl border px-3 py-2 text-left transition-all ${
+                    className={`w-[210px] sm:w-auto shrink-0 rounded-xl px-3 py-2 text-left ${
                       selected
-                        ? "border-cyan-400 bg-cyan-500/15 shadow-[0_0_16px_rgba(37,244,238,0.16)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)]/70 hover:border-cyan-400/60"
+                        ? "liquid-glass-pill-active"
+                        : "liquid-glass-pill"
                     }`}
                   >
                     <div
@@ -515,10 +549,10 @@ export default async function CatalogPage({
             </span>
             <Link
               href={buildUrl({ category: "" })}
-              className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs ${
+              className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
                 !activeCat
-                  ? "border-[var(--amber)] bg-[var(--amber)]/15 text-[var(--amber)]"
-                  : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                  ? "liquid-glass-pill-gold font-bold"
+                  : "liquid-glass-pill text-[var(--muted)]"
               }`}
             >
               Tất cả
@@ -527,10 +561,10 @@ export default async function CatalogPage({
               <Link
                 key={c.id}
                 href={buildUrl({ category: activeCat === c.slug ? "" : c.slug })}
-                className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs ${
+                className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
                   activeCat === c.slug
-                    ? "border-cyan-400 bg-cyan-500/15 text-cyan-300"
-                    : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                    ? "liquid-glass-pill-active font-bold"
+                    : "liquid-glass-pill text-[var(--muted)]"
                 }`}
               >
                 {c.name} ({c.count})
@@ -550,10 +584,10 @@ export default async function CatalogPage({
                     minPrice: isSelected ? "" : b.min,
                     maxPrice: isSelected ? "" : b.max,
                   })}
-                  className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs ${
+                  className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
                     isSelected
-                      ? "border-[var(--amber)] bg-[var(--amber)]/15 text-[var(--amber)] font-bold"
-                      : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
+                      ? "liquid-glass-pill-gold font-bold"
+                      : "liquid-glass-pill text-[var(--text)]"
                   }`}
                 >
                   {b.label}
@@ -567,10 +601,10 @@ export default async function CatalogPage({
                 <Link
                   key={ramOpt}
                   href={buildUrl({ ram: isSelected ? "" : ramOpt })}
-                  className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs ${
+                  className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
                     isSelected
-                      ? "border-cyan-400 bg-cyan-500/15 text-cyan-300 font-bold"
-                      : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
+                      ? "liquid-glass-pill-active font-bold"
+                      : "liquid-glass-pill text-[var(--text)]"
                   }`}
                 >
                   RAM {ramOpt}
@@ -580,10 +614,10 @@ export default async function CatalogPage({
 
             <Link
               href={buildUrl({ gpu: activeGpu === "RTX" ? "" : "RTX" })}
-              className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs ${
+              className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
                 activeGpu === "RTX"
-                  ? "border-purple-400 bg-purple-500/20 text-purple-300 font-bold"
-                  : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
+                  ? "liquid-glass-pill-active font-bold"
+                  : "liquid-glass-pill text-[var(--text)]"
               }`}
             >
               Card rời RTX
@@ -591,10 +625,10 @@ export default async function CatalogPage({
 
             <Link
               href={buildUrl({ inStock: inStockOnly ? "" : "1" })}
-              className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs ${
+              className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
                 inStockOnly
-                  ? "border-[var(--teal)] bg-[var(--teal)]/20 text-[var(--teal)] font-bold"
-                  : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
+                  ? "border border-[var(--teal)] bg-[var(--teal)]/20 text-[var(--teal)] font-bold shadow-sm"
+                  : "liquid-glass-pill text-[var(--text)]"
               }`}
             >
               • Còn hàng
@@ -602,10 +636,10 @@ export default async function CatalogPage({
 
             <Link
               href={buildUrl({ flashSale: flashSaleOnly ? "" : "1" })}
-              className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs ${
+              className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
                 flashSaleOnly
-                  ? "border-red-400 bg-red-500/20 text-red-300 font-bold"
-                  : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-red-400/50"
+                  ? "bg-gradient-to-r from-rose-600 to-amber-500 text-white font-bold shadow-sm"
+                  : "liquid-glass-pill text-[var(--text)] hover:border-rose-400/50"
               }`}
             >
               🔥 Flash Sale
@@ -646,10 +680,10 @@ export default async function CatalogPage({
                   <Link
                     key={cf.id}
                     href={toggleHref}
-                    className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs ${
+                    className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
                       isSelected
-                        ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 font-bold"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-emerald-400/60"
+                        ? "liquid-glass-pill-active font-bold"
+                        : "liquid-glass-pill text-[var(--text)]"
                     }`}
                   >
                     {cf.label}
@@ -660,7 +694,7 @@ export default async function CatalogPage({
           )}
 
           {/* Bộ lọc nâng cao: Trọng lượng, Kích thước màn hình, Tấm nền */}
-          <div className="space-y-2 border-t border-[var(--border)]/60 pt-2.5">
+          <div className="space-y-2 border-t hairline-border pt-2.5">
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
               <span className="shrink-0 font-hud text-[11px] text-[var(--muted)]">
                 Trọng lượng:
@@ -671,10 +705,10 @@ export default async function CatalogPage({
                   <Link
                     key={opt.key}
                     href={buildUrl({ weight: selected ? "" : opt.key })}
-                    className={`shrink-0 rounded-full border px-2.5 py-0.5 font-hud text-[11px] transition-colors ${
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
                       selected
-                        ? "border-cyan-400 bg-cyan-500/15 text-cyan-300 font-bold"
-                        : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)] hover:text-[var(--text)]"
+                        ? "liquid-glass-pill-active font-bold"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     {opt.label}
@@ -691,10 +725,10 @@ export default async function CatalogPage({
                   <Link
                     key={opt.key}
                     href={buildUrl({ screenSize: selected ? "" : opt.key })}
-                    className={`shrink-0 rounded-full border px-2.5 py-0.5 font-hud text-[11px] transition-colors ${
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
                       selected
-                        ? "border-cyan-400 bg-cyan-500/15 text-cyan-300 font-bold"
-                        : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)] hover:text-[var(--text)]"
+                        ? "liquid-glass-pill-active font-bold"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     {opt.label}
@@ -711,10 +745,10 @@ export default async function CatalogPage({
                   <Link
                     key={opt.key}
                     href={buildUrl({ panel: selected ? "" : opt.key })}
-                    className={`shrink-0 rounded-full border px-2.5 py-0.5 font-hud text-[11px] transition-colors ${
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
                       selected
-                        ? "border-purple-400 bg-purple-500/20 text-purple-300 font-bold"
-                        : "border-[var(--border)] bg-[var(--surface-2)]/70 text-[var(--muted)] hover:text-[var(--text)]"
+                        ? "liquid-glass-pill-active font-bold"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     {opt.label}
@@ -726,7 +760,7 @@ export default async function CatalogPage({
           </CatalogMobileFilterWrapper>
 
           {activeChips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)]/60 pt-2.5">
+            <div className="flex flex-wrap items-center gap-1.5 border-t hairline-border pt-2.5">
               <span className="font-hud text-[11px] text-[var(--muted)] mr-1">
                 Đang lọc:
               </span>
@@ -734,7 +768,7 @@ export default async function CatalogPage({
                 <Link
                   key={chip.label}
                   href={chip.clearHref}
-                  className="inline-flex items-center gap-1 rounded-full border border-cyan-400/45 bg-cyan-500/12 px-2.5 py-0.5 font-hud text-[11px] text-cyan-300 hover:border-red-400 hover:text-red-300 transition-colors"
+                  className="liquid-glass-pill-active inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-hud text-[11px] hover:border-red-400 hover:text-red-400 transition-colors"
                 >
                   <span>{chip.label}</span>
                   <span aria-hidden="true" className="font-bold">
@@ -746,7 +780,7 @@ export default async function CatalogPage({
           )}
 
           {/* Hãng & Sắp xếp */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border)]/60">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t hairline-border">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
               <span className="shrink-0 font-hud text-xs text-[var(--muted)] mr-1">Hãng:</span>
               {brands.map((b) => {
@@ -755,10 +789,10 @@ export default async function CatalogPage({
                   <Link
                     key={b}
                     href={buildUrl({ brand: isSelected ? "" : b })}
-                    className={`shrink-0 rounded border px-2.5 py-1 font-hud text-[11px] ${
+                    className={`shrink-0 rounded-lg px-2.5 py-1 font-hud text-[11px] ${
                       isSelected
-                        ? "border-[var(--amber)] bg-[var(--amber)]/15 text-[var(--amber)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                        ? "liquid-glass-pill-gold font-bold"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     {b}
@@ -768,7 +802,7 @@ export default async function CatalogPage({
               {hasAnyFilter && (
                 <Link
                   href="/laptop"
-                  className="shrink-0 inline-flex items-center gap-1 rounded border border-[var(--red)]/40 bg-[var(--red)]/10 px-2.5 py-1 font-hud text-[11px] text-[var(--red)]"
+                  className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--red)]/45 bg-[var(--red)]/10 px-2.5 py-1 font-hud text-[11px] font-bold text-[var(--red)]"
                 >
                   <RotateCcw className="h-3 w-3" /> Xóa lọc
                 </Link>
@@ -786,9 +820,9 @@ export default async function CatalogPage({
                 <Link
                   key={s.key}
                   href={buildUrl({ sort: s.key === "newest" ? "" : s.key })}
-                  className={`shrink-0 rounded px-2.5 py-1 font-hud text-[11px] ${
+                  className={`shrink-0 rounded-lg px-2.5 py-1 font-hud text-[11px] ${
                     sort === s.key
-                      ? "bg-cyan-500/20 text-cyan-300 border border-cyan-400/50"
+                      ? "liquid-glass-pill-active font-bold"
                       : "text-[var(--muted)] hover:text-[var(--text)]"
                   }`}
                 >
@@ -852,12 +886,12 @@ export default async function CatalogPage({
             <CyberReveal delay={0.05}>
               <nav
                 aria-label="Phân trang danh sách laptop"
-                className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
+                className="liquid-glass mt-8 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl px-4 py-3"
               >
               <p className="font-hud text-xs text-[var(--muted)]">
                 Hiển thị <strong className="text-[var(--text)]">{startIdx}–{endIdx}</strong> trong{" "}
                 <strong className="text-[var(--amber)]">{totalCount}</strong> máy • Trang{" "}
-                <strong className="text-cyan-300">
+                <strong className="text-[var(--cyan)]">
                   {currentPage}/{totalPages}
                 </strong>
               </p>
@@ -867,12 +901,12 @@ export default async function CatalogPage({
                   {currentPage > 1 ? (
                     <Link
                       href={buildUrl({ page: String(currentPage - 1) })}
-                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 font-hud text-xs text-[var(--text)] hover:border-cyan-400"
+                      className="liquid-glass-pill inline-flex h-9 items-center gap-1 rounded-xl px-3 font-hud text-xs text-[var(--text)]"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" /> Trước
                     </Link>
                   ) : (
-                    <span className="inline-flex h-9 items-center gap-1 rounded-lg border border-[var(--border)]/50 bg-[var(--surface-2)]/40 px-3 font-hud text-xs text-[var(--muted)] opacity-50">
+                    <span className="inline-flex h-9 items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 font-hud text-xs text-[var(--muted)] opacity-45">
                       <ChevronLeft className="h-3.5 w-3.5" /> Trước
                     </span>
                   )}
@@ -884,10 +918,10 @@ export default async function CatalogPage({
                         key={pageNum}
                         href={buildUrl({ page: String(pageNum) })}
                         aria-current={active ? "page" : undefined}
-                        className={`flex h-9 min-w-[36px] items-center justify-center rounded-lg border px-2.5 font-hud text-xs font-bold transition-colors ${
+                        className={`flex h-9 min-w-[36px] items-center justify-center rounded-xl px-2.5 font-hud text-xs font-bold transition-all ${
                           active
-                            ? "border-[var(--amber)] bg-[var(--amber)] text-black"
-                            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-cyan-400"
+                            ? "hud-btn-gold"
+                            : "liquid-glass-pill text-[var(--text)]"
                         }`}
                       >
                         {pageNum}
@@ -898,12 +932,12 @@ export default async function CatalogPage({
                   {currentPage < totalPages ? (
                     <Link
                       href={buildUrl({ page: String(currentPage + 1) })}
-                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 font-hud text-xs text-[var(--text)] hover:border-cyan-400"
+                      className="liquid-glass-pill inline-flex h-9 items-center gap-1 rounded-xl px-3 font-hud text-xs text-[var(--text)]"
                     >
                       Sau <ChevronRight className="h-3.5 w-3.5" />
                     </Link>
                   ) : (
-                    <span className="inline-flex h-9 items-center gap-1 rounded-lg border border-[var(--border)]/50 bg-[var(--surface-2)]/40 px-3 font-hud text-xs text-[var(--muted)] opacity-50">
+                    <span className="inline-flex h-9 items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 font-hud text-xs text-[var(--muted)] opacity-45">
                       Sau <ChevronRight className="h-3.5 w-3.5" />
                     </span>
                   )}

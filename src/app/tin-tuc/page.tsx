@@ -17,20 +17,37 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { BlogFeedClient } from "@/components/BlogFeedClient";
 import { JsonLd } from "@/components/JsonLd";
-import { buildBreadcrumbJsonLd, getSiteUrl } from "@/lib/seo";
+import { buildBreadcrumbJsonLd, getSiteUrl, resolveOgImageUrl } from "@/lib/seo";
+import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 12;
 
-export const metadata: Metadata = {
-  title: "Tin tức & Cẩm nang chọn Laptop",
-  description:
-    "Kinh nghiệm chọn mua laptop, đánh giá chi tiết, hướng dẫn tối ưu pin và hiệu năng từ đội ngũ kỹ thuật Laptop Tân Bình.",
-  alternates: {
-    canonical: "/tin-tuc",
-  },
-};
+export function generateMetadata(): Metadata {
+  const ogImage = resolveOgImageUrl(DEFAULT_SLOT_IMAGE_MAP.seo_og_default);
+  const title = "Tin tức & Cẩm nang chọn Laptop";
+  const description =
+    "Kinh nghiệm chọn mua laptop, đánh giá chi tiết, hướng dẫn tối ưu pin và hiệu năng từ đội ngũ kỹ thuật Laptop Tân Bình.";
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: "/tin-tuc",
+    },
+    openGraph: {
+      title,
+      description,
+      images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: title }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ogImage ? [ogImage] : undefined,
+    },
+  };
+}
 
 function buildPageHref(_page: number, q: string, sort: string): string {
   const params = new URLSearchParams();
@@ -121,8 +138,8 @@ export default async function BlogListPage({
       />
 
       <main className="flex-1 mx-auto max-w-7xl w-full px-3 sm:px-6 py-5 sm:py-8 space-y-6 sm:space-y-8">
-        {/* Compact Dark-Editorial Hero Header */}
-        <section className="relative isolate overflow-hidden rounded-2xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_16px_44px_rgba(0,0,0,0.28)]">
+        {/* Compact Liquid Glass Editorial Hero Header */}
+        <section className="hud-frame hud-chamfer relative isolate overflow-hidden">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -right-20 -top-24 -z-10 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl"
@@ -154,7 +171,7 @@ export default async function BlogListPage({
                 action="/tin-tuc"
                 method="GET"
                 role="search"
-                className="flex w-full max-w-xl items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/80 p-1.5 focus-within:border-cyan-400/70"
+                className="flex w-full max-w-xl items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--input-bg)] backdrop-blur-md p-1.5 focus-within:border-[var(--cyan)] shadow-[inset_0_1px_0_var(--glass-specular)]"
               >
                 {sort !== "newest" && <input type="hidden" name="sort" value={sort} />}
                 <Search className="ml-2 h-4 w-4 shrink-0 text-[var(--cyan)]" />
@@ -168,7 +185,7 @@ export default async function BlogListPage({
                 />
                 <button
                   type="submit"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--amber)] px-3.5 py-2 font-hud text-xs font-extrabold uppercase text-slate-950 transition hover:brightness-110"
+                  className="hud-btn-gold inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 font-hud text-xs font-extrabold uppercase"
                 >
                   Tìm
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -180,9 +197,9 @@ export default async function BlogListPage({
             <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2">
               <Link
                 href="/tin-tuc?q=ki%E1%BB%83m%20tra"
-                className="group flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 px-3.5 py-2.5 transition-colors hover:border-cyan-400/60"
+                className="liquid-glass-pill group flex items-center gap-3 rounded-xl px-3.5 py-2.5"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-400">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-[var(--teal)]">
                   <ShieldCheck className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -198,9 +215,9 @@ export default async function BlogListPage({
 
               <Link
                 href="/tin-tuc?q=h%E1%BB%87u%20n%C4%83ng"
-                className="group flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 px-3.5 py-2.5 transition-colors hover:border-cyan-400/60"
+                className="liquid-glass-pill group flex items-center gap-3 rounded-xl px-3.5 py-2.5"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-500/12 text-purple-300">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400">
                   <Cpu className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -216,9 +233,9 @@ export default async function BlogListPage({
 
               <Link
                 href="/tin-tuc?q=n%C3%A2ng%20c%E1%BA%A5p"
-                className="group flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 px-3.5 py-2.5 transition-colors hover:border-cyan-400/60"
+                className="liquid-glass-pill group flex items-center gap-3 rounded-xl px-3.5 py-2.5"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/12 text-[var(--amber)]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-[var(--amber)]">
                   <Wrench className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -240,10 +257,10 @@ export default async function BlogListPage({
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             <Link
               href={buildPageHref(1, "", sort)}
-              className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs font-bold transition-colors ${
+              className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs font-bold ${
                 !q
-                  ? "border-cyan-400 bg-cyan-500/15 text-[var(--cyan)]"
-                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--text)]"
+                  ? "liquid-glass-pill-active"
+                  : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
               }`}
             >
               Tất cả
@@ -254,10 +271,10 @@ export default async function BlogListPage({
                 <Link
                   key={topic}
                   href={buildPageHref(1, active ? "" : topic, sort)}
-                  className={`shrink-0 rounded-full border px-3 py-1 font-hud text-xs font-semibold transition-colors ${
+                  className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs font-semibold ${
                     active
-                      ? "border-[var(--amber)] bg-amber-500/15 text-[var(--amber)]"
-                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-cyan-400/50 hover:text-[var(--text)]"
+                      ? "liquid-glass-pill-gold font-bold"
+                      : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                   }`}
                 >
                   {topic}
@@ -271,12 +288,12 @@ export default async function BlogListPage({
               Tổng <strong className="text-[var(--text)]">{totalPosts}</strong> bài viết
             </span>
 
-            <div className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0.5 text-xs">
+            <div className="liquid-glass inline-flex items-center rounded-xl p-0.5 text-xs">
               <Link
                 href={buildPageHref(1, q, "newest")}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-hud font-bold transition-colors ${
                   sort === "newest"
-                    ? "bg-cyan-500/20 text-[var(--cyan)]"
+                    ? "liquid-glass-pill-active"
                     : "text-[var(--muted)] hover:text-[var(--text)]"
                 }`}
               >
@@ -286,7 +303,7 @@ export default async function BlogListPage({
                 href={buildPageHref(1, q, "views")}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-hud font-bold transition-colors ${
                   sort === "views"
-                    ? "bg-amber-500/20 text-[var(--amber)]"
+                    ? "liquid-glass-pill-gold"
                     : "text-[var(--muted)] hover:text-[var(--text)]"
                 }`}
               >

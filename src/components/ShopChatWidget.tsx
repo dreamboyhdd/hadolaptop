@@ -478,7 +478,7 @@ export function ShopChatWidget() {
   return (
     <div
       className={`fixed z-40 flex flex-col items-end gap-3 transition-all ${
-        open ? "bottom-4 right-3 sm:bottom-6 sm:right-6" : "hidden md:flex md:bottom-6 md:right-6"
+        open ? "bottom-20 right-3 sm:bottom-6 sm:right-6" : "hidden md:flex md:bottom-6 md:right-6"
       }`}
     >
       <AnimatePresence>
@@ -488,10 +488,10 @@ export function ShopChatWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="hud-frame hud-chamfer flex h-[490px] max-h-[80vh] w-[calc(100vw-32px)] sm:w-[380px] flex-col overflow-hidden border border-cyan-400/50 bg-[var(--bg)] shadow-[0_0_35px_rgba(37,244,238,0.22)]"
+            className="liquid-glass-elevated hud-chamfer flex h-[490px] max-h-[76vh] w-[calc(100vw-24px)] sm:w-[385px] flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-cyan-400/30 bg-[var(--surface)] px-4 py-3">
+            <div className="flex items-center justify-between border-b hairline-border bg-gradient-to-r from-cyan-500/15 via-indigo-500/12 to-amber-500/10 px-4 py-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/50 bg-cyan-500/15 text-[var(--cyan)]">
                   <MessageCircle className="h-4 w-4" />
@@ -538,8 +538,8 @@ export function ShopChatWidget() {
             </div>
 
             {/* Visitor Info Row */}
-            <div className="grid grid-cols-2 gap-2 border-b border-[var(--border)] bg-[var(--surface-2)]/60 px-3 py-2">
-              <div className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1">
+            <div className="grid grid-cols-2 gap-2 border-b hairline-border bg-[var(--surface-2)] px-3 py-2">
+              <div className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--input-bg)] px-2 py-1">
                 <User className="h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
                 <input
                   type="text"
@@ -549,7 +549,7 @@ export function ShopChatWidget() {
                   className="w-full bg-transparent text-[11px] text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
                 />
               </div>
-              <div className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1">
+              <div className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--input-bg)] px-2 py-1">
                 <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--amber)]" />
                 <input
                   type="tel"
@@ -562,7 +562,7 @@ export function ShopChatWidget() {
             </div>
 
             {/* AI / Human Mode Banner */}
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)]/80 px-3 py-1.5 text-[11px]">
+            <div className="flex items-center justify-between gap-2 border-b hairline-border bg-[var(--surface)] px-3 py-1.5 text-[11px]">
               {chatMode === "AI" ? (
                 <>
                   <span className="inline-flex items-center gap-1 text-[var(--cyan)] font-medium">
@@ -617,7 +617,7 @@ export function ShopChatWidget() {
                         key={q}
                         type="button"
                         onClick={() => handleSend(q)}
-                        className="block w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/80 px-3 py-2 text-left text-xs text-[var(--text)] hover:border-cyan-400 hover:text-[var(--cyan)] transition-colors"
+                        className="liquid-glass-pill block w-full rounded-xl px-3 py-2 text-left text-xs text-[var(--text)]"
                       >
                         {q}
                       </button>
@@ -660,10 +660,10 @@ export function ShopChatWidget() {
                         <div
                           className={`max-w-[84%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
                             isCustomer
-                              ? "rounded-br-sm bg-[var(--amber)] text-slate-950 font-medium"
+                              ? "rounded-br-sm bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-semibold shadow-sm"
                               : isAi
-                              ? "rounded-bl-sm border border-purple-400/40 bg-purple-500/12 text-[var(--text)]"
-                              : "rounded-bl-sm border border-cyan-400/35 bg-[var(--surface-2)] text-[var(--text)]"
+                              ? "rounded-bl-sm border border-purple-400/40 bg-gradient-to-br from-purple-500/20 to-indigo-500/12 backdrop-blur-md text-[var(--text)]"
+                              : "liquid-glass rounded-bl-sm text-[var(--text)]"
                           }`}
                         >
                           <p className="whitespace-pre-wrap break-words">
@@ -734,12 +734,12 @@ export function ShopChatWidget() {
         )}
       </AnimatePresence>
 
-      {/* Floating Cyberpunk Chat Trigger (Desktop; Mobile uses Bottom Footer Dock) */}
+      {/* Floating Cyberpunk Liquid Glass Chat Trigger (Desktop; Mobile uses Bottom Footer Dock) */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Mở khung chat ngay với shop"
-        className="hidden md:flex group relative items-center gap-2.5 px-4 py-2.5 text-xs hud-chamfer-sm border border-cyan-400/65 bg-[var(--surface)]/95 font-hud font-extrabold uppercase tracking-wider text-[var(--cyan)] shadow-[0_0_24px_rgba(37,244,238,0.28)] backdrop-blur-md hover:bg-cyan-400 hover:text-slate-950 hover:shadow-[0_0_28px_rgba(37,244,238,0.55)] active:scale-[0.98] transition-all duration-200"
+        className="liquid-glass-elevated hidden md:flex group relative items-center gap-2.5 px-4 py-2.5 text-xs hud-chamfer-sm border-[var(--cyan-border)] font-hud font-extrabold uppercase tracking-wider text-[var(--cyan)] shadow-[0_8px_28px_var(--neon-shadow)] hover:border-[var(--cyan)] hover:bg-gradient-to-r hover:from-cyan-400 hover:to-teal-400 hover:text-slate-950 active:scale-[0.98] transition-all duration-200"
       >
         <span className="relative flex h-2.5 w-2.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />

@@ -455,7 +455,7 @@ export function CustomerAccountClient({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        className="hud-frame hud-chamfer relative overflow-hidden p-5 sm:p-7"
+        className="cyber-hologram-card hud-chamfer relative overflow-hidden p-5 sm:p-7"
       >
         <div
           aria-hidden="true"
@@ -516,14 +516,14 @@ export function CustomerAccountClient({
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface2)]/70 px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--cyan)]/50 hover:text-[var(--cyan)] transition-colors"
+              className="liquid-glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:text-[var(--cyan)]"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Về shop
             </Link>
 
             <Link
               href="/thanh-toan"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--amber)]/45 bg-[var(--amber)]/12 px-3.5 py-2 text-xs font-semibold text-[var(--amber)] hover:bg-[var(--amber)]/20 transition-colors"
+              className="liquid-glass-pill-gold inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
             >
               <ShoppingBag className="h-3.5 w-3.5" />
               Giỏ hàng {totalItems > 0 ? `(${totalItems})` : ""}
@@ -532,7 +532,7 @@ export function CustomerAccountClient({
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-[var(--red)] hover:bg-rose-500/20 transition-colors"
             >
               <LogOut className="h-3.5 w-3.5" /> Đăng xuất
             </button>
@@ -600,7 +600,7 @@ export function CustomerAccountClient({
       </section>
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] pb-3">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar border-b hairline-border pb-3">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -609,10 +609,10 @@ export function CustomerAccountClient({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+              className={`shrink-0 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all ${
                 isActive
-                  ? "bg-[var(--amber)] text-slate-950 shadow-md shadow-[var(--amber)]/20"
-                  : "border border-[var(--border)] bg-[var(--surface)]/75 text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--cyan)]/40"
+                  ? "hud-btn-gold"
+                  : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -622,7 +622,7 @@ export function CustomerAccountClient({
                   className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
                     isActive
                       ? "bg-slate-950/15 text-slate-950"
-                      : "bg-[var(--surface2)] text-[var(--text)]"
+                      : "bg-[var(--surface-2)] text-[var(--text)]"
                   }`}
                 >
                   {tab.badge}
@@ -654,10 +654,10 @@ export function CustomerAccountClient({
                     key={st.key}
                     type="button"
                     onClick={() => setStatusFilter(st.key)}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
                       active
-                        ? "bg-[var(--cyan)]/20 text-[var(--cyan)] border border-[var(--cyan)]/50"
-                        : "border border-[var(--border)] bg-[var(--surface2)]/40 text-[var(--muted)] hover:text-[var(--text)]"
+                        ? "liquid-glass-pill-active font-bold"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     {st.label} ({count})
@@ -679,7 +679,7 @@ export function CustomerAccountClient({
 
           {filteredOrders.length === 0 ? (
             <div className="hud-frame p-10 text-center space-y-3">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface2)] text-[var(--muted)]">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]">
                 <ShoppingBag className="h-6 w-6" />
               </div>
               <p className="text-sm font-semibold text-[var(--text)]">
@@ -727,7 +727,7 @@ export function CustomerAccountClient({
                     key={order.id}
                     className="hud-frame p-4 sm:p-5 space-y-4 transition-colors hover:border-[var(--cyan)]/40"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)]/80 pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b hairline-border pb-3">
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-hud text-sm font-extrabold text-[var(--amber)]">
@@ -754,7 +754,7 @@ export function CustomerAccountClient({
                       </div>
                     </div>
 
-                    <div className="divide-y divide-[var(--border)]/60 rounded-xl border border-[var(--border)]/70 bg-[var(--bg)]/40 px-3.5">
+                    <div className="liquid-glass divide-y divide-[var(--border)] rounded-xl px-3.5">
                       {order.items.map((item) => (
                         <div
                           key={item.id}
@@ -836,10 +836,10 @@ export function CustomerAccountClient({
                     key={st.key}
                     type="button"
                     onClick={() => setApptFilter(st.key)}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
                       active
-                        ? "bg-[var(--cyan)]/20 text-[var(--cyan)] border border-[var(--cyan)]/50"
-                        : "border border-[var(--border)] bg-[var(--surface2)]/40 text-[var(--muted)] hover:text-[var(--text)]"
+                        ? "liquid-glass-pill-active font-bold"
+                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     {st.label} ({count})
@@ -858,7 +858,7 @@ export function CustomerAccountClient({
 
           {filteredAppointments.length === 0 ? (
             <div className="hud-frame p-10 text-center space-y-3">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface2)] text-[var(--cyan)]">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--cyan)]">
                 <CalendarClock className="h-6 w-6" />
               </div>
               <p className="text-sm font-semibold text-[var(--text)]">
@@ -884,7 +884,7 @@ export function CustomerAccountClient({
                 const st =
                   APPT_STATUS_LABELS[appt.status] || {
                     label: appt.status,
-                    cls: "border-[var(--border)] bg-[var(--surface2)] text-[var(--muted)]",
+                    cls: "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]",
                   };
                 const canModify =
                   appt.status === "PENDING" || appt.status === "CONFIRMED";
@@ -944,7 +944,7 @@ export function CustomerAccountClient({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]/60">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t hairline-border">
                       <a
                         href={`tel:${storePhone}`}
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--teal)] hover:underline"

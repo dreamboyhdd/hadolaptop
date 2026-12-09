@@ -169,7 +169,7 @@ export function HeroShowcase({
               </Link>
               <a
                 href={`tel:${setting.phone}`}
-                className="hud-chamfer-sm inline-flex items-center justify-center gap-2 border border-cyan-400/45 bg-[var(--surface-2)]/85 px-4 py-2.5 font-hud text-xs font-bold uppercase tracking-wider text-[var(--text)] hover:border-cyan-300 hover:bg-cyan-500/15 hover:text-[var(--cyan)] hover:shadow-[0_0_16px_rgba(37,244,238,0.2)] transition-all"
+                className="liquid-glass-pill hud-chamfer-sm inline-flex items-center justify-center gap-2 border-[var(--cyan-border)] px-4 py-2.5 font-hud text-xs font-bold uppercase tracking-wider text-[var(--text)] hover:text-[var(--cyan)]"
               >
                 <Phone className="h-3.5 w-3.5 text-[var(--amber)]" />
                 Gọi {setting.phone}
@@ -178,7 +178,7 @@ export function HeroShowcase({
                 href={setting.googleMapUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hud-chamfer-sm inline-flex items-center justify-center gap-1.5 border border-[var(--border)] bg-[var(--surface-2)]/65 px-4 py-2.5 font-hud text-xs font-bold uppercase tracking-wider text-[var(--muted)] hover:border-[var(--teal)] hover:bg-[var(--teal)]/15 hover:text-[var(--teal)] transition-all"
+                className="liquid-glass-pill hud-chamfer-sm inline-flex items-center justify-center gap-1.5 px-4 py-2.5 font-hud text-xs font-bold uppercase tracking-wider text-[var(--muted)] hover:border-[var(--teal)] hover:text-[var(--teal)]"
               >
                 <MapPin className="h-3.5 w-3.5 text-[var(--teal)]" />
                 Google Map
@@ -200,7 +200,7 @@ export function HeroShowcase({
                   : categories.slice(0, 6);
               if (popularCats.length === 0) return null;
               return (
-                <div className="pt-3.5 border-t border-[var(--border)]/60 space-y-2">
+                <div className="pt-3.5 border-t hairline-border space-y-2">
                   <p className="font-hud text-[10px] uppercase tracking-widest text-[var(--muted)]">
                     // Danh mục phổ biến
                   </p>
@@ -209,7 +209,7 @@ export function HeroShowcase({
                       <Link
                         key={cat.id}
                         href={`/laptop?category=${cat.slug}`}
-                        className="group hud-chamfer-sm inline-flex items-center gap-2 border border-[var(--border)] bg-[var(--surface-2)]/80 px-3 py-1.5 font-hud text-xs font-bold text-[var(--text)] hover:border-cyan-400 hover:bg-cyan-500/10 hover:text-[var(--cyan)] hover:shadow-[0_0_16px_var(--neon-shadow)] transition-all duration-200"
+                        className="liquid-glass-pill group hud-chamfer-sm inline-flex items-center gap-2 px-3 py-1.5 font-hud text-xs font-bold text-[var(--text)] hover:text-[var(--cyan)]"
                       >
                         <Laptop className="h-3.5 w-3.5 text-[var(--cyan)] group-hover:scale-110 transition-transform" />
                         <span>{cat.name}</span>
@@ -231,8 +231,12 @@ export function HeroShowcase({
             transition={{ duration: 0.45, delay: 0.12, ease: EASE_CYBER }}
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
-            className="lg:col-span-5 space-y-3"
+            className="relative lg:col-span-5 space-y-3"
           >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-3 -z-10 rounded-3xl bg-gradient-to-tr from-cyan-500/15 via-indigo-500/10 to-amber-500/15 blur-2xl"
+            />
             <div className="hud-chamfer hud-scanline liquid-glass relative overflow-hidden border border-cyan-400/50 shadow-[0_18px_42px_rgba(37,244,238,0.16)]">
               <div className="aspect-video w-full relative overflow-hidden bg-black/40">
                 <AnimatePresence mode="wait">
@@ -422,10 +426,10 @@ export function HeroShowcase({
                         type="button"
                         onClick={() => setActiveIdx(idx)}
                         title={item.title}
-                        className={`group w-[172px] shrink-0 snap-start sm:w-auto flex items-center gap-2 hud-chamfer-sm border px-2 py-1.5 text-left transition-all duration-200 min-w-0 ${
+                        className={`group w-[172px] shrink-0 snap-start sm:w-auto flex items-center gap-2 hud-chamfer-sm px-2 py-1.5 text-left min-w-0 ${
                           isActive
-                            ? "border-[var(--amber)] bg-[var(--amber)]/12 shadow-[0_0_12px_rgba(242,177,52,0.25)]"
-                            : "border-[var(--border)] bg-[var(--surface)]/75 opacity-85 hover:opacity-100 hover:border-cyan-400/70 hover:bg-cyan-500/10"
+                            ? "liquid-glass-pill-gold"
+                            : "liquid-glass-pill opacity-90 hover:opacity-100"
                         }`}
                       >
                         <div className="h-8 w-10 shrink-0 overflow-hidden rounded border border-[var(--border)] bg-black/40 flex items-center justify-center">
