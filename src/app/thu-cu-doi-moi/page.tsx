@@ -47,6 +47,7 @@ export default async function TradeInPage({
         status: true,
         flashSalePrice: true,
         flashSaleEndsAt: true,
+        badgeText: true,
       },
     }),
   ]);
