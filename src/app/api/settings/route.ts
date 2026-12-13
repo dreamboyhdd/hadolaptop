@@ -3,16 +3,28 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { invalidateStoreShellCache } from "@/lib/store-data";
+import {
+  invalidateAutoFlashSaleMemoryGuard,
+  syncAutoFlashSaleWindow,
+} from "@/lib/auto-flash-sale";
 
 const settingsSchema = z.object({
   storeName: z.string().min(2).max(120).optional(),
+  shortArea: z.string().max(80).optional(),
+  regionName: z.string().max(100).optional(),
   tagline: z.string().max(200).optional(),
   phone: z.string().min(8).max(20).optional(),
   zaloUrl: z.string().max(200).optional(),
+  supportEmail: z.string().max(150).optional(),
   address: z.string().min(4).max(250).optional(),
   googleMapUrl: z.string().max(300).optional(),
   workingHours: z.string().max(120).optional(),
   announcementText: z.string().max(300).optional(),
+  footerDescription: z.string().max(400).optional(),
+  siteUrl: z.string().max(250).optional(),
+  seoTitle: z.string().max(160).optional(),
+  seoDescription: z.string().max(350).optional(),
+  seoKeywords: z.string().max(500).optional(),
   googleSheetsWebhookUrl: z.string().max(500).optional(),
   googleSheetsSecret: z.string().max(150).optional(),
   telegramBotToken: z.string().max(200).optional(),
@@ -27,6 +39,8 @@ const settingsSchema = z.object({
   homeQuickPicksJson: z.string().max(20000).optional(),
   homePopularCategoriesJson: z.string().max(10000).optional(),
   catalogFiltersJson: z.string().max(30000).optional(),
+  testProcessJson: z.string().max(60000).optional(),
+  autoFlashSaleEnabled: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -41,13 +55,18 @@ export async function GET() {
     return NextResponse.json({
       setting: {
         storeName: setting.storeName,
+        shortArea: setting.shortArea,
+        regionName: setting.regionName,
         tagline: setting.tagline,
         phone: setting.phone,
         zaloUrl: setting.zaloUrl,
+        supportEmail: setting.supportEmail,
         address: setting.address,
         googleMapUrl: setting.googleMapUrl,
         workingHours: setting.workingHours,
         announcementText: setting.announcementText,
+        footerDescription: setting.footerDescription,
+        siteUrl: setting.siteUrl,
         bankId: setting.bankId,
         bankAccountNo: setting.bankAccountNo,
         bankAccountName: setting.bankAccountName,
@@ -74,6 +93,11 @@ export async function PATCH(req: NextRequest) {
     update: parsed.data,
     create: { id: "default", ...parsed.data },
   });
+
+  if (parsed.data.autoFlashSaleEnabled !== undefined) {
+    invalidateAutoFlashSaleMemoryGuard();
+    await syncAutoFlashSaleWindow();
+  }
 
   invalidateStoreShellCache();
   return NextResponse.json({ setting });

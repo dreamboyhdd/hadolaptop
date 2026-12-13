@@ -15,6 +15,14 @@ import { ConfigProvider, theme as antdTheme } from "antd";
 import { Toaster, toast } from "sonner";
 import { ShopChatWidget } from "./ShopChatWidget";
 import { NavigationProgress } from "./NavigationProgress";
+import { DEFAULT_BRAND } from "@/lib/brand-defaults";
+
+export interface StoreBrandContext {
+  storeName: string;
+  shortArea: string;
+  address: string;
+  phone: string;
+}
 
 export interface CartUpgradeItem {
   id: string;
@@ -61,6 +69,7 @@ interface StoreContextValue {
   authLoading: boolean;
   cartSyncing: boolean;
   refreshUser: () => Promise<void>;
+  brand: StoreBrandContext;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -99,7 +108,20 @@ function clearGuestCartStorage() {
   }
 }
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
+const DEFAULT_BRAND_CONTEXT: StoreBrandContext = {
+  storeName: DEFAULT_BRAND.storeName,
+  shortArea: DEFAULT_BRAND.shortArea,
+  address: DEFAULT_BRAND.address,
+  phone: DEFAULT_BRAND.phone,
+};
+
+export function StoreProvider({
+  children,
+  brand = DEFAULT_BRAND_CONTEXT,
+}: {
+  children: React.ReactNode;
+  brand?: StoreBrandContext;
+}) {
   const router = useRouter();
   const [cart, setCart] = useState<CartItem[]>([]);
   const isCheckoutOpen = false;
@@ -350,6 +372,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             authLoading,
             cartSyncing,
             refreshUser,
+            brand,
           }}
         >
           <Toaster

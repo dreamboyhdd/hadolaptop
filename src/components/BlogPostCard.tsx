@@ -46,7 +46,7 @@ export function BlogPostCard({
     return (
       <Link
         href={`/tin-tuc/${post.slug}`}
-        className="liquid-glass group relative grid grid-cols-1 md:grid-cols-12 overflow-hidden rounded-[22px] transition-all duration-300 hover:border-[var(--cyan)] hover:shadow-[0_22px_50px_-14px_var(--neon-shadow)]"
+        className="liquid-glass group relative grid grid-cols-1 md:grid-cols-12 overflow-hidden rounded-[22px] transition-[border-color,box-shadow] duration-200 hover:border-[var(--cyan)] hover:shadow-[0_22px_50px_-14px_var(--neon-shadow)]"
       >
         <div className="md:col-span-6 relative aspect-[16/10] md:aspect-auto md:min-h-[260px] md:max-h-[310px] overflow-hidden bg-[#070f1d]">
           <SmartMedia
@@ -110,7 +110,7 @@ export function BlogPostCard({
   return (
     <Link
       href={`/tin-tuc/${post.slug}`}
-      className="liquid-glass group relative flex h-full flex-col overflow-hidden rounded-2xl transition-all duration-300 hover:-translate-y-1 hover:border-[var(--cyan)] hover:shadow-[inset_0_1px_0_var(--glass-specular),0_18px_36px_-14px_var(--neon-shadow)]"
+      className="liquid-glass group relative flex h-full flex-col overflow-hidden rounded-2xl transition-[border-color,box-shadow] duration-200 hover:border-[var(--cyan)] hover:shadow-[inset_0_1px_0_var(--glass-specular),0_18px_36px_-14px_var(--neon-shadow)]"
     >
       <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#070f1d]">
         <SmartMedia

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { AdminDashboardClient } from "@/components/AdminDashboardClient";
 import { DEFAULT_IMAGE_SLOTS } from "@/lib/default-media";
+import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,8 @@ export default async function AdminPage() {
   if (!session) {
     redirect("/admin/login");
   }
+
+  await ensureAutoFlashSaleSynced();
 
   await Promise.all(
     DEFAULT_IMAGE_SLOTS.map((slot) =>

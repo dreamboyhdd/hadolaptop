@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { sendPhoneNotification, syncOrderToGoogleSheets, type OrderWithItems } from "@/lib/integrations";
+import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 
 const testSchema = z.object({
   target: z.enum(["sheets", "notify"]),
@@ -25,9 +26,9 @@ export async function POST(req: NextRequest) {
     orderCode: "TEST-0001",
     userId: null,
     customerName: "Khách Test Hệ Thống",
-    customerPhone: "0817762211",
+    customerPhone: setting?.phone || DEFAULT_BRAND.phone,
     deliveryMethod: "SHOP_PICKUP",
-    shippingAddress: "30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình",
+    shippingAddress: setting?.address || DEFAULT_BRAND.address,
     paymentMethod: "COD",
     paymentStatus: "UNPAID",
     depositAmount: 0,

@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { formatVnd, sanitizeStringsDeep, truncateSafe } from "@/lib/format";
+import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 
 const parseContentSchema = z.object({
   content: z
@@ -94,7 +96,8 @@ function parseVietnamesePrice(raw: string): number {
 
 function buildFallbackParsedFields(
   content: string,
-  categories: Array<{ id: string; name: string }>
+  categories: Array<{ id: string; name: string }>,
+  storeName: string
 ): ParsedLaptopFields & { source: "smart-parser" } {
   const lines = content
     .split(/\r?\n/)
@@ -225,11 +228,11 @@ function buildFallbackParsedFields(
     175
   );
 
-  const metaTitle = truncateClean(`${builtTitle} - ${priceText} | Laptop Tân Bình`, 62);
+  const metaTitle = truncateClean(`${builtTitle} - ${priceText} | ${storeName}`, 62);
   const metaDescription = truncateClean(
     `Mua ${builtTitle}${specJoin ? ` (${specJoin})` : ""} ${
       price > 0 ? `giá ${priceText}` : "giá tốt"
-    }. Kiểm tra máy kỹ, bao test 7 ngày tại Laptop Tân Bình.`,
+    }. Kiểm tra máy kỹ, bao test 7 ngày tại ${storeName}.`,
     155
   );
 
@@ -280,13 +283,19 @@ export async function POST(req: NextRequest) {
   }
 
   const { content, categories } = sanitizeStringsDeep(parsed.data);
+  const setting = await prisma.siteSetting.findUnique({
+    where: { id: "default" },
+    select: { storeName: true },
+  });
+  const storeName = setting?.storeName || DEFAULT_BRAND.storeName;
+
   const safeContentPreview = Array.from(content).slice(0, 4500).join("");
   const catListText =
     categories.length > 0
       ? categories.map((c) => `- id: "${c.id}", name: "${c.name}"`).join("\n")
       : "Không có";
 
-  const prompt = `Bạn là trợ lý nhập liệu chuyên nghiệp cho cửa hàng "Laptop Tân Bình".
+  const prompt = `Bạn là trợ lý nhập liệu chuyên nghiệp cho cửa hàng "${storeName}".
 Dưới đây là "Nội dung bài viết chi tiết" do người bán nhập vào:
 """
 ${safeContentPreview}
@@ -317,7 +326,7 @@ Hãy trích xuất và chuẩn hóa toàn bộ thông tin sản phẩm từ nộ
   "warranty": "Chế độ bảo hành (vd: 12 tháng phần cứng)",
   "gifts": "Quà tặng kèm theo",
   "shortSummary": "Tóm tắt ngắn 1-2 câu (120-180 ký tự)",
-  "metaTitle": "SEO Title 50-62 ký tự có chứa tên máy và Laptop Tân Bình",
+  "metaTitle": "SEO Title 50-62 ký tự có chứa tên máy và ${storeName}",
   "metaDescription": "Meta Description 135-155 ký tự hấp dẫn, chuẩn Google"
 }
 Lưu ý:
@@ -384,5 +393,5 @@ Lưu ý:
     }
   }
 
-  return NextResponse.json(buildFallbackParsedFields(content, categories));
+  return NextResponse.json(buildFallbackParsedFields(content, categories, storeName));
 }

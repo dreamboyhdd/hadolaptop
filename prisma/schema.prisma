@@ -26,10 +26,13 @@ model LaptopPost {
   modelCode        String      @default("")
   categoryId       String
   category         Category    @relation(fields: [categoryId], references: [id])
-  price            Int
-  originalPrice    Int?
-  flashSalePrice   Int?
-  flashSaleEndsAt  DateTime?
+  price                        Int
+  originalPrice                Int?
+  flashSalePrice               Int?
+  flashSaleEndsAt              DateTime?
+  flashSaleBackupPrice         Int?
+  flashSaleBackupOriginalPrice Int?
+  flashSaleAutoSlot            String?
   status           String         @default("AVAILABLE") // AVAILABLE | SOLD | PREORDER | HIDDEN
   featured         Boolean     @default(false)
   condition        String      @default("Like New 99%")
@@ -134,16 +137,24 @@ model OrderItem {
 }
 
 model SiteSetting {
-  id                     String   @id @default("default")
-  storeName              String   @default("Laptop Tân Bình")
-  tagline                String   @default("Laptop Chất Lượng – Giá Tốt Tân Bình")
-  phone                  String   @default("0817762211")
-  zaloUrl                String   @default("https://zalo.me/0817762211")
-  address                String   @default("30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình")
-  googleMapUrl           String   @default("https://maps.app.goo.gl/NAfvD5RhbU7hehMy9")
-  workingHours           String   @default("08:30 – 21:00 (Thứ 2 – Chủ Nhật)")
-  announcementText       String   @default("Cập nhật laptop tuyển chọn mỗi ngày • Bao test 7 ngày, bảo hành phần cứng đến 12 tháng")
-  googleSheetsWebhookUrl String   @default("")
+  id                        String   @id @default("default")
+  storeName                 String   @default("Laptop Tân Bình")
+  shortArea                 String   @default("Tân Bình")
+  regionName                String   @default("TP. Hồ Chí Minh")
+  tagline                   String   @default("Laptop Chất Lượng – Giá Tốt Tân Bình")
+  phone                     String   @default("0817762211")
+  zaloUrl                   String   @default("https://zalo.me/0817762211")
+  supportEmail              String   @default("")
+  address                   String   @default("30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình")
+  googleMapUrl              String   @default("https://maps.app.goo.gl/NAfvD5RhbU7hehMy9")
+  workingHours              String   @default("08:30 – 21:00 (Thứ 2 – Chủ Nhật)")
+  announcementText          String   @default("Cập nhật laptop tuyển chọn mỗi ngày • Bao test 7 ngày, bảo hành phần cứng đến 12 tháng")
+  footerDescription         String   @default("Chuyên laptop văn phòng, kỹ thuật, gaming & đồ họa tuyển chọn nguyên zin, minh bạch từng linh kiện.")
+  siteUrl                   String   @default("")
+  seoTitle                  String   @default("")
+  seoDescription            String   @default("")
+  seoKeywords               String   @default("")
+  googleSheetsWebhookUrl    String   @default("")
   googleSheetsSecret     String   @default("")
   telegramBotToken       String   @default("")
   telegramChatId         String   @default("")
@@ -157,6 +168,8 @@ model SiteSetting {
   homeQuickPicksJson        String   @default("")
   homePopularCategoriesJson String   @default("")
   catalogFiltersJson        String   @default("")
+  testProcessJson           String   @default("")
+  autoFlashSaleEnabled      Boolean  @default(true)
   updatedAt                 DateTime @updatedAt
 }
 
@@ -246,25 +259,34 @@ model ChatMessage {
 }
 
 model TradeInRequest {
-  id             String   @id @default(cuid())
-  customerName   String
-  customerPhone  String
-  deviceBrand    String
-  deviceModel    String
-  cpu            String   @default("")
-  ram            String   @default("")
-  ssd            String   @default("")
-  conditionGrade String   @default("GOOD")
-  estimatedMin   Int      @default(0)
-  estimatedMax   Int      @default(0)
-  targetLaptopId String?
-  targetTitle    String   @default("")
-  note           String   @default("")
-  imageUrls      String   @default("[]")
-  status         String   @default("NEW")
-  adminNote      String   @default("")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                String   @id @default(cuid())
+  customerName      String
+  customerPhone     String
+  deviceBrand       String
+  deviceModel       String
+  cpu               String   @default("")
+  ram               String   @default("")
+  ssd               String   @default("")
+  gpu               String   @default("")
+  batteryInfo       String   @default("")
+  chargerType       String   @default("ORIGINAL")
+  chargerNote       String   @default("")
+  screenSize        String   @default("")
+  screenResolution  String   @default("")
+  screenRefreshRate String   @default("")
+  screenNote        String   @default("")
+  isFullbox         Boolean  @default(false)
+  conditionGrade    String   @default("GOOD")
+  estimatedMin      Int      @default(0)
+  estimatedMax      Int      @default(0)
+  targetLaptopId    String?
+  targetTitle       String   @default("")
+  note              String   @default("")
+  imageUrls         String   @default("[]")
+  status            String   @default("NEW")
+  adminNote         String   @default("")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   @@index([status, createdAt])
 }

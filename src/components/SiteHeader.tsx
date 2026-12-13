@@ -204,9 +204,14 @@ export function SiteHeader({
   return (
     <>
       <header
-        className="sticky top-0 z-30 border-b border-[var(--border)] backdrop-blur-2xl backdrop-saturate-150 shadow-[0_8px_28px_rgba(0,0,0,0.12)] relative"
-        style={{ backgroundColor: "var(--header-bg)" }}
+        className="sticky top-0 z-30 border-b border-[var(--border)] shadow-[0_8px_28px_rgba(0,0,0,0.12)] relative"
       >
+        {/* Backdrop blur on dedicated background layer so child popovers can blur the page behind them */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 backdrop-blur-2xl backdrop-saturate-150"
+          style={{ backgroundColor: "var(--header-bg)" }}
+        />
         {/* Subtle Liquid Glass top/bottom gradient rim */}
         <span
           aria-hidden="true"
@@ -364,7 +369,7 @@ export function SiteHeader({
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                     role="dialog"
                     aria-label="Thông báo cửa hàng"
-                    className="liquid-glass-elevated fixed inset-x-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-96 rounded-2xl p-3.5 z-40"
+                    className="liquid-glass-elevated fixed inset-x-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-96 rounded-2xl p-3.5 z-40 shadow-[0_24px_60px_rgba(2,6,18,0.82)]"
                   >
                     <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
                       <div className="flex items-center gap-2">
@@ -384,7 +389,7 @@ export function SiteHeader({
                     </div>
 
                     {setting.announcementText && (
-                      <div className="mt-2.5 rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2 text-xs text-[var(--text)] leading-relaxed">
+                      <div className="mt-2.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-2 text-xs text-[var(--text)] leading-relaxed">
                         {setting.announcementText}
                       </div>
                     )}
@@ -426,11 +431,11 @@ export function SiteHeader({
               </AnimatePresence>
             </div>
 
-            {/* Theme Toggle (Desktop) */}
+            {/* Theme Toggle (Mobile & Desktop) */}
             <button
               type="button"
               onClick={toggleTheme}
-              className="liquid-glass-pill hidden md:flex h-9 w-9 items-center justify-center hud-chamfer-sm text-[var(--amber)]"
+              className="liquid-glass-pill flex h-9 w-9 items-center justify-center hud-chamfer-sm text-[var(--amber)]"
               aria-label={theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
               title={theme === "dark" ? "Giao diện sáng" : "Giao diện tối"}
             >
@@ -652,27 +657,15 @@ export function SiteHeader({
                   </Link>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5 pt-1 border-t hairline-border">
+                <div className="pt-1 border-t hairline-border">
                   <Link
                     href={user ? "/tai-khoan" : "/tai-khoan/dang-nhap"}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="liquid-glass-pill-active flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-semibold truncate"
+                    className="liquid-glass-pill-active flex w-full items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-semibold truncate"
                   >
                     <User className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{user ? user.name : "Tài khoản"}</span>
                   </Link>
-                  <button
-                    type="button"
-                    onClick={toggleTheme}
-                    className="liquid-glass-pill flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-semibold text-[var(--text)]"
-                  >
-                    {theme === "dark" ? (
-                      <Sun className="h-3.5 w-3.5 text-[var(--amber)]" />
-                    ) : (
-                      <Moon className="h-3.5 w-3.5 text-[var(--cyan)]" />
-                    )}
-                    <span>{theme === "dark" ? "Nền Sáng" : "Nền Tối"}</span>
-                  </button>
                 </div>
               </div>
             </motion.div>

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { formatVnd } from "@/lib/format";
+import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 
 interface AiReplyInput {
   conversationId: string;
@@ -317,9 +318,9 @@ export async function generateShopAiReply(
     }),
   ]);
 
-  const storeName = setting?.storeName || "Laptop Tân Bình";
-  const address = setting?.address || "30/7 Nguyễn Hiến Lê, P.13, Tân Bình";
-  const phone = setting?.phone || "0817762211";
+  const storeName = setting?.storeName || DEFAULT_BRAND.storeName;
+  const address = setting?.address || DEFAULT_BRAND.address;
+  const phone = setting?.phone || DEFAULT_BRAND.phone;
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   if (geminiKey) {

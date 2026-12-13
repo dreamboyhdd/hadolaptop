@@ -9,6 +9,7 @@ import {
   truncateSafe,
 } from "@/lib/format";
 import { stripHtmlAndBase64ToText } from "@/lib/html-content";
+import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 
 const generateBlogSchema = z.object({
   mode: z.enum(["generate", "check"]).optional().default("generate"),
@@ -212,7 +213,8 @@ function findMatchingStoreLaptops(
 function buildFallbackBlog(
   seedContent: string,
   relatedLaptops: LaptopContextRow[],
-  existingPosts: ExistingBlogRow[]
+  existingPosts: ExistingBlogRow[],
+  brand: { storeName: string; address: string; shortArea: string }
 ): GeneratedBlogPayload & { source: "smart-writer" } {
   const existingTitleSet = new Set(
     existingPosts.map((p) => p.title.toLowerCase().trim())
@@ -237,7 +239,7 @@ function buildFallbackBlog(
   } else if (relatedLaptops.length > 1) {
     const brands = Array.from(new Set(relatedLaptops.map((l) => l.brand))).join(", ");
     const candidates = [
-      `So sánh ${relatedLaptops.length} mẫu laptop ${brands} đáng cân nhắc tại Laptop Tân Bình`,
+      `So sánh ${relatedLaptops.length} mẫu laptop ${brands} đáng cân nhắc tại ${brand.storeName}`,
       `Gợi ý chọn nhanh giữa ${relatedLaptops.map((l) => l.modelCode || l.brand).slice(0, 2).join(" và ")} theo đúng nhu cầu`,
     ];
     title =
@@ -274,28 +276,28 @@ function buildFallbackBlog(
 
   if (relatedLaptops.length > 0) {
     sections.push(
-      `## Phân tích cấu hình & Sản phẩm tiêu biểu trong kho\n\nDưới đây là thông số thực tế các mẫu máy phù hợp đang có mặt tại Laptop Tân Bình:\n\n${laptopBlocks.join("\n\n")}`
+      `## Phân tích cấu hình & Sản phẩm tiêu biểu trong kho\n\nDưới đây là thông số thực tế các mẫu máy phù hợp đang có mặt tại ${brand.storeName}:\n\n${laptopBlocks.join("\n\n")}`
     );
   }
 
   sections.push(
-    `## 4 tiêu chí kiểm tra thực tế trước khi xuống tiền\n\n- **Hiệu năng tản nhiệt & CPU**: Ưu tiên kiểm tra nhiệt độ khi mở nhiều tab hoặc chạy tác vụ nặng liên tục trong 10-15 phút.\n- **Khả năng nâng cấp RAM / SSD**: Đảm bảo máy đáp ứng tốt khối lượng công việc tăng thêm trong tương lai.\n- **Màn hình & Bàn phím**: Quan sát độ đều màu nền trắng/đen, test từng phím bấm và độ nảy touchpad.\n- **Chính sách hậu mãi minh bạch**: Chọn nơi bao test đổi trả 7 ngày và bảo hành phần cứng rõ ràng tại 30/7 Nguyễn Hiến Lê, Tân Bình.`
+    `## 4 tiêu chí kiểm tra thực tế trước khi xuống tiền\n\n- **Hiệu năng tản nhiệt & CPU**: Ưu tiên kiểm tra nhiệt độ khi mở nhiều tab hoặc chạy tác vụ nặng liên tục trong 10-15 phút.\n- **Khả năng nâng cấp RAM / SSD**: Đảm bảo máy đáp ứng tốt khối lượng công việc tăng thêm trong tương lai.\n- **Màn hình & Bàn phím**: Quan sát độ đều màu nền trắng/đen, test từng phím bấm và độ nảy touchpad.\n- **Chính sách hậu mãi minh bạch**: Chọn nơi bao test đổi trả 7 ngày và bảo hành phần cứng rõ ràng tại ${brand.address}.`
   );
 
   sections.push(
-    `## Lời khuyên chọn mua tại Laptop Tân Bình\n\nBạn có thể ghé trực tiếp **30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình** hoặc đặt lịch hẹn xem máy trước trên website để kỹ thuật viên cài sẵn phần mềm test hiệu năng cho bạn trải nghiệm miễn phí.`
+    `## Lời khuyên chọn mua tại ${brand.storeName}\n\nBạn có thể ghé trực tiếp **${brand.address}** hoặc đặt lịch hẹn xem máy trước trên website để kỹ thuật viên cài sẵn phần mềm test hiệu năng cho bạn trải nghiệm miễn phí.`
   );
 
   const content = sections.join("\n\n");
   const excerpt = truncateSafe(
     seedContent.trim() ||
       (firstLaptop
-        ? `Phân tích chi tiết ${firstLaptop.title} (${firstLaptop.cpu}, ${firstLaptop.ram}, ${firstLaptop.ssd}) cùng kinh nghiệm chọn máy nguyên zin tại Tân Bình.`
+        ? `Phân tích chi tiết ${firstLaptop.title} (${firstLaptop.cpu}, ${firstLaptop.ram}, ${firstLaptop.ssd}) cùng kinh nghiệm chọn máy nguyên zin tại ${brand.shortArea}.`
         : "Tổng hợp kinh nghiệm kiểm tra và chọn mua laptop nguyên zin phù hợp nhu cầu học tập, làm việc."),
     185
   );
 
-  const tagSet = new Set<string>(["Cẩm nang Laptop", "Laptop Tân Bình"]);
+  const tagSet = new Set<string>(["Cẩm nang Laptop", brand.storeName]);
   for (const l of relatedLaptops) {
     if (l.brand) tagSet.add(l.brand);
     if (l.category?.name) tagSet.add(l.category.name);
@@ -307,7 +309,7 @@ function buildFallbackBlog(
     excerpt,
     content,
     tags: Array.from(tagSet).slice(0, 5).join(", "),
-    metaTitle: truncateSafe(`${title} | Laptop Tân Bình`, 65),
+    metaTitle: truncateSafe(`${title} | ${brand.storeName}`, 65),
     metaDescription: truncateSafe(excerpt, 155),
     source: "smart-writer",
   };
@@ -432,6 +434,15 @@ export async function POST(req: NextRequest) {
   const combinedLaptops = [...selectedLaptops, ...autoDiscoveredLaptops];
   const suggestedLaptopIds = combinedLaptops.map((l) => l.id);
 
+  const setting = await prisma.siteSetting.findUnique({ where: { id: "default" } });
+  const storeName = setting?.storeName || DEFAULT_BRAND.storeName;
+  const address = setting?.address || DEFAULT_BRAND.address;
+  const phone = setting?.phone || DEFAULT_BRAND.phone;
+  const shortArea =
+    setting?.shortArea?.trim() ||
+    address.split(",").pop()?.trim() ||
+    storeName;
+
   const laptopContextText =
     combinedLaptops.length > 0
       ? combinedLaptops
@@ -446,7 +457,7 @@ export async function POST(req: NextRequest) {
               } | Tình trạng: ${l.condition}`
           )
           .join("\n")
-      : "Chưa có máy khớp trực tiếp; hãy tư vấn tổng quan theo phân khúc tại Laptop Tân Bình.";
+      : `Chưa có máy khớp trực tiếp; hãy tư vấn tổng quan theo phân khúc tại ${storeName}.`;
 
   const existingTitlesText =
     existingPosts.length > 0
@@ -456,7 +467,7 @@ export async function POST(req: NextRequest) {
           .join("\n")
       : "Chưa có bài viết cũ.";
 
-  const basePrompt = `Bạn là Biên tập viên SEO & Chuyên gia tư vấn phần cứng cho cửa hàng "Laptop Tân Bình" (30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình, TP.HCM - Hotline 0817762211).
+  const basePrompt = `Bạn là Biên tập viên SEO & Chuyên gia tư vấn phần cứng cho cửa hàng "${storeName}" (${address} - Hotline ${phone}).
 
 Nhiệm vụ: Viết 1 bài Blog / Cẩm nang SEO hoàn toàn mới bằng tiếng Việt dựa trên dữ liệu đầu vào sau:
 1) Đoạn nội dung / ghi chú / từ khóa người dùng cung cấp:
@@ -473,7 +484,7 @@ ${existingTitlesText}
 Yêu cầu cấu trúc & văn phong:
 - Dùng văn phong tự nhiên, chuyên sâu kỹ thuật nhưng dễ hiểu cho người mua tại Việt Nam, không sáo rỗng.
 - Chia bài viết thành các mục rõ ràng bằng Markdown "## Tên mục", có gạch đầu dòng "- **Điểm nhấn**: ..." khi liệt kê. Độ dài nội dung khoảng 500-900 từ.
-- Lồng ghép khéo léo thông số thực tế & giá bán của sản phẩm liên quan (nếu có) và lời mời trải nghiệm tại Laptop Tân Bình.
+- Lồng ghép khéo léo thông số thực tế & giá bán của sản phẩm liên quan (nếu có) và lời mời trải nghiệm tại ${storeName}.
 - Trả về DUY NHẤT 1 JSON hợp lệ (không bọc markdown):
 {
   "title": "Tiêu đề bài viết mới mẻ, thu hút chuẩn SEO (50-85 ký tự)",
@@ -508,7 +519,11 @@ Yêu cầu cấu trúc & văn phong:
   }
 
   if (!result) {
-    const fallback = buildFallbackBlog(seedContent, combinedLaptops, existingPosts);
+    const fallback = buildFallbackBlog(seedContent, combinedLaptops, existingPosts, {
+      storeName,
+      address,
+      shortArea,
+    });
     result = fallback;
     source = fallback.source;
   }
@@ -524,8 +539,8 @@ Yêu cầu cấu trúc & văn phong:
       slug: slugifyVi(result.slug || result.title),
       excerpt: truncateSafe(result.excerpt || result.content, 200),
       content: result.content.trim(),
-      tags: result.tags || "Cẩm nang Laptop, Laptop Tân Bình",
-      metaTitle: truncateSafe(result.metaTitle || `${result.title} | Laptop Tân Bình`, 65),
+      tags: result.tags || `Cẩm nang Laptop, ${storeName}`,
+      metaTitle: truncateSafe(result.metaTitle || `${result.title} | ${storeName}`, 65),
       metaDescription: truncateSafe(result.metaDescription || result.excerpt, 155),
       suggestedLaptopIds,
       overlapPercent: finalCheck.maxOverlapPercent,

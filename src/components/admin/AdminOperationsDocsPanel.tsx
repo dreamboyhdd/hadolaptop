@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Flame,
   FolderTree,
+  Globe,
   Image as ImageIcon,
   Images,
   Laptop,
@@ -17,6 +18,7 @@ import {
   Repeat,
   Search,
   Settings,
+  ShieldCheck,
   ShoppingBag,
   Star,
 } from "lucide-react";
@@ -38,9 +40,36 @@ interface DocSection {
 
 const DOC_SECTIONS: DocSection[] = [
   {
+    id: "branding",
+    tabKey: "branding",
+    title: "1. Quản lý Thương hiệu & SEO Toàn Hệ Thống (Đóng gói White-Label)",
+    badge: "Thương hiệu",
+    badgeColor: "cyan",
+    icon: Globe,
+    summary:
+      "Thay đổi đồng nhất toàn bộ Tên thương hiệu, Khu vực, Địa chỉ, SĐT/Zalo, Logo, Favicon, Ảnh OG chia sẻ MXH và Tên miền SEO trên cả trang khách lẫn trang Admin — sẵn sàng đóng gói bàn giao cho bất kỳ cửa hàng nào.",
+    workflows: [
+      {
+        heading: "A. Đồng bộ Thương hiệu & Liên hệ toàn trang",
+        steps: [
+          "Nhập Tên thương hiệu, Khẩu hiệu (Tagline), Khu vực ngắn (shortArea), Tỉnh/Thành (regionName), Hotline, Link Zalo, Địa chỉ và Link Google Map.",
+          "Khi bấm 'Lưu Thương Hiệu & SEO', toàn bộ Header, Footer, Chat AI, Trang chi tiết máy, Test 15 bước, Sitemap/Robots và JSON-LD Schema đều tự động cập nhật theo thương hiệu mới.",
+        ],
+      },
+      {
+        heading: "B. Bộ Ảnh Nhận Diện & Tên miền SEO / OG Thumbnail",
+        steps: [
+          "Upload trực tiếp Logo thương hiệu, Favicon trình duyệt và Ảnh OG mặc định (1200×630px khi chia sẻ link qua Zalo/Facebook).",
+          "Điền Tên miền chính thức (Site URL, ví dụ https://tenmien-shop.vn) để toàn bộ thẻ Canonical, OpenGraph và Sitemap xuất đúng domain thật thay vì localhost.",
+          "Bấm 'Tự sinh SEO theo thương hiệu' để điền nhanh Meta Title, Meta Description, Keywords và xem trước trực tiếp kết quả Google + thẻ chia sẻ Zalo/Facebook.",
+        ],
+      },
+    ],
+  },
+  {
     id: "orders",
     tabKey: "orders",
-    title: "1. Quy trình Xử lý Đơn hàng & Đối soát VietQR",
+    title: "2. Quy trình Xử lý Đơn hàng & Đối soát VietQR",
     badge: "Cốt lõi",
     badgeColor: "gold",
     icon: ShoppingBag,
@@ -193,17 +222,25 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "marketing",
     tabKey: "marketing",
-    title: "6. Flash Sale & Mã Giảm Giá (Voucher)",
+    title: "6. Flash Sale Tự Động 12 Tiếng (0h & 12h) & Mã Giảm Giá",
     badge: "Khuyến mãi",
     badgeColor: "volcano",
     icon: Flame,
     summary:
-      "Thiết lập chương trình giảm giá theo khung giờ (Flash Sale) và phát hành mã giảm giá tự động trừ tiền ở bước thanh toán.",
+      "Tự động chạy job Flash Sale 2 phiên/ngày (00:00–12:00 & 12:00–24:00) lấy tối đa 5 máy còn hàng, cộng +500.000đ giá niêm yết rồi giảm về đúng giá bán gốc; hết phiên tự trả về giá bình thường.",
     workflows: [
       {
-        heading: "A. Quản lý Flash Sale & Voucher",
+        heading: "A. Job Auto Flash Sale 2 lần/ngày (00:00 & 12:00)",
         steps: [
-          "Chọn sản phẩm cần chạy Flash Sale, nhập giá khuyến mãi và thời điểm kết thúc; có thể gỡ Flash Sale bất cứ lúc nào.",
+          "Mỗi phiên kéo dài đúng 12 tiếng (00:00–12:00 và 12:00–24:00 giờ Việt Nam): Hệ thống lấy tối đa 5 máy đang Còn hàng (còn ≤5 máy lấy hết, >5 máy xoay vòng ngẫu nhiên 5 máy).",
+          "Hệ thống tự sao lưu giá gốc, nâng giá niêm yết lên +500.000đ và đặt Giá Flash Sale đúng bằng giá bán gốc (rẻ hơn giá niêm yết 500.000đ, đồng nhất trên mọi thẻ máy, trang chi tiết và giỏ đặt mua).",
+          "Khi hết 12 tiếng (hoặc khi tắt sale / đánh dấu Đã bán), hệ thống tự động khôi phục chính xác giá bán bình thường ban đầu cho sản phẩm.",
+        ],
+      },
+      {
+        heading: "B. Gán Flash Sale thủ công & Mã Voucher",
+        steps: [
+          "Có thể gán thêm máy vào Flash Sale thủ công (giá sale bắt buộc rẻ hơn giá đang bán) hoặc bấm 'Xoay vòng 5 máy ngay' bất kỳ lúc nào.",
           "Tạo mã Voucher giảm theo % (có giới hạn giảm tối đa) hoặc giảm số tiền cố định, kèm giá trị đơn tối thiểu, số lượt dùng và ngày hết hạn.",
         ],
       },
@@ -211,19 +248,38 @@ const DOC_SECTIONS: DocSection[] = [
   },
   {
     id: "media_cdn",
-    tabKey: "cdn",
-    title: "7. Vị trí ảnh Web & Thư viện CDN",
-    badge: "Media",
+    tabKey: "media",
+    title: "7. Giao diện & Banner Trang Chủ + Thư viện CDN",
+    badge: "Giao diện",
     badgeColor: "geekblue",
     icon: Images,
     summary:
-      "Quản lý toàn bộ hình ảnh dùng trên website, gắn ảnh vào từng slot cố định (Logo, Hero Banner, Promo Banner) và dọn dẹp kho ảnh.",
+      "Quản lý Banner trang chủ (Hero Banner, Promo Banner), cấu hình các dải lọc nhanh / danh mục nổi bật ngoài trang chủ và dọn dẹp kho ảnh CDN.",
     workflows: [
       {
-        heading: "A. Vận hành kho ảnh & Chọn nhiều xoá nhiều",
+        heading: "A. Banner Quảng Cáo, Kệ Trang Chủ & Kho Ảnh CDN",
         steps: [
-          "Tab 'Vị trí ảnh Web' quản lý các banner/logo hệ thống — thay ảnh ngay tại chỗ hoặc chọn từ thư viện.",
-          "Tab 'Thư viện CDN' liệt kê tất cả ảnh đã tải lên với bảng phân trang, tìm kiếm và chức năng chọn nhiều để xoá nhiều ảnh cũ không còn dùng.",
+          "Tab 'Giao diện & Banner' quản lý Hero Banner, Promo Banner và cấu hình các nút lọc nhanh / kệ danh mục trên trang chủ & trang /laptop.",
+          "Tab 'Thư viện CDN' liệt kê toàn bộ ảnh đã tải lên (bấm vào ảnh bất kỳ để mở modal phóng to xem rõ nét) và hỗ trợ chọn nhiều để xoá ảnh cũ.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "testprocess",
+    tabKey: "testprocess",
+    title: "8. Quản lý Quy trình Test 15 Bước",
+    badge: "Kỹ thuật",
+    badgeColor: "cyan",
+    icon: ShieldCheck,
+    summary:
+      "Tùy chỉnh toàn bộ tiêu đề, mô tả, cam kết bảo hành và danh sách 15 bước kiểm định phần cứng hiển thị công khai tại trang /quy-trinh-test.",
+    workflows: [
+      {
+        heading: "A. Chỉnh sửa hoặc khôi phục mẫu 15 bước chuẩn",
+        steps: [
+          "Thêm, sửa, sắp xếp thứ tự các hạng mục kiểm tra máy (Ngoại hình, Màn hình, Pin, SSD, Tản nhiệt, Mainboard...).",
+          "Tự động đồng bộ thương hiệu và hotline hiện tại của shop khi chưa nhập nội dung tùy chỉnh.",
         ],
       },
     ],
@@ -269,24 +325,24 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "settings",
     tabKey: "settings",
-    title: "10. Cài đặt Hệ thống, VietQR, Webhook & Menu Admin",
-    badge: "Hệ thống",
+    title: "11. Tích hợp & Thanh toán (VietQR, Google Sheets, Telegram/ntfy, CDN)",
+    badge: "Tích hợp",
     badgeColor: "orange",
     icon: Settings,
     summary:
-      "Cấu hình thông tin cửa hàng, tài khoản ngân hàng sinh mã VietQR, tiền cọc mặc định, kết nối Google Sheets/Telegram và tùy biến Sidebar.",
+      "Cấu hình tài khoản ngân hàng sinh mã VietQR động, tiền cọc COD mặc định, đồng bộ đơn hàng Google Sheets, cảnh báo Telegram/ntfy và nguồn lưu trữ ảnh CDN.",
     workflows: [
       {
         heading: "A. Cấu hình Thanh toán & Thông báo",
         steps: [
           "Nhập Mã ngân hàng (MB, VCB, TCB...), Số tài khoản và Tên chủ TK để hệ thống tự sinh mã VietQR chính xác số tiền + nội dung đơn.",
-          "Thiết lập Số tiền cọc COD mặc định (ví dụ 500.000đ) và thông tin Google Apps Script Webhook / Telegram Bot / ntfy.",
+          "Thiết lập Số tiền cọc COD mặc định (ví dụ 300.000đ - 500.000đ) và thông tin Google Apps Script Webhook / Telegram Bot / ntfy.",
         ],
       },
       {
         heading: "B. Tùy chỉnh Thanh Menu Admin",
         steps: [
-          "Trong tab Cài đặt, mục 'Cấu hình Menu Quản Trị' cho phép ẩn/hiện từng mục, đổi tên hiển thị hoặc đẩy mục lên/xuống theo thói quen vận hành.",
+          "Bấm 'Cài đặt Sidebar' ở cuối thanh menu trái để ẩn/hiện từng mục, đổi tên hiển thị hoặc sắp xếp thứ tự menu theo thói quen vận hành.",
         ],
       },
     ],

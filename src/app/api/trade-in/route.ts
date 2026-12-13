@@ -5,6 +5,10 @@ import { getAdminSession } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { formatVnd, sanitizeStringsDeep } from "@/lib/format";
 import { sendShopAlertNotification } from "@/lib/integrations";
+import {
+  CHARGER_TYPE_LABELS,
+  estimateTradeInRange,
+} from "@/lib/trade-in-estimate";
 
 const tradeInSchema = z.object({
   customerName: z.string().trim().min(2, "Vui lòng nhập họ tên").max(80),
@@ -17,6 +21,18 @@ const tradeInSchema = z.object({
   cpu: z.string().trim().max(80).optional().default(""),
   ram: z.string().trim().max(40).optional().default(""),
   ssd: z.string().trim().max(40).optional().default(""),
+  gpu: z.string().trim().max(100).optional().default(""),
+  batteryInfo: z.string().trim().max(160).optional().default(""),
+  chargerType: z
+    .enum(["ORIGINAL", "REPLACEMENT", "NONE"])
+    .optional()
+    .default("ORIGINAL"),
+  chargerNote: z.string().trim().max(200).optional().default(""),
+  screenSize: z.string().trim().max(30).optional().default(""),
+  screenResolution: z.string().trim().max(60).optional().default(""),
+  screenRefreshRate: z.string().trim().max(30).optional().default(""),
+  screenNote: z.string().trim().max(220).optional().default(""),
+  isFullbox: z.boolean().optional().default(false),
   conditionGrade: z
     .enum(["EXCELLENT", "GOOD", "FAIR", "POOR"])
     .default("GOOD"),
@@ -24,45 +40,6 @@ const tradeInSchema = z.object({
   note: z.string().trim().max(600).optional().default(""),
   imageUrls: z.array(z.string()).max(15).optional().default([]),
 });
-
-function estimateTradeInRange(input: z.infer<typeof tradeInSchema>): {
-  min: number;
-  max: number;
-} {
-  let base = 4_500_000;
-  const cpu = input.cpu.toLowerCase();
-  const brand = input.deviceBrand.toLowerCase();
-
-  if (/apple|macbook/i.test(brand) || /m[1-4]/i.test(cpu)) {
-    base = /m3|m4/i.test(cpu) ? 16_000_000 : /m2/i.test(cpu) ? 12_500_000 : 9_500_000;
-  } else if (/i9|ultra\s*9|ryzen\s*9/i.test(cpu)) {
-    base = 14_000_000;
-  } else if (/i7|ultra\s*7|ryzen\s*7/i.test(cpu)) {
-    base = 8_500_000;
-  } else if (/i5|ultra\s*5|ryzen\s*5/i.test(cpu)) {
-    base = 6_000_000;
-  } else if (/i3|ryzen\s*3/i.test(cpu)) {
-    base = 3_800_000;
-  }
-
-  if (/32gb/i.test(input.ram)) base += 1_500_000;
-  else if (/16gb/i.test(input.ram)) base += 700_000;
-
-  if (/1tb|2tb/i.test(input.ssd)) base += 800_000;
-  else if (/512gb/i.test(input.ssd)) base += 400_000;
-
-  const gradeMultiplier: Record<string, number> = {
-    EXCELLENT: 1.08,
-    GOOD: 0.95,
-    FAIR: 0.78,
-    POOR: 0.58,
-  };
-  const mid = Math.round((base * (gradeMultiplier[input.conditionGrade] || 0.9)) / 100_000) * 100_000;
-  return {
-    min: Math.max(1_000_000, Math.round((mid * 0.88) / 100_000) * 100_000),
-    max: Math.max(1_500_000, Math.round((mid * 1.12) / 100_000) * 100_000),
-  };
-}
 
 export async function GET() {
   const session = await getAdminSession();
@@ -97,13 +74,18 @@ export async function POST(req: NextRequest) {
   const data = sanitizeStringsDeep(parsed.data);
   const est = estimateTradeInRange(data);
 
+  // Chỉ chấp nhận máy muốn đổi lên khi máy đó đang CÒN HÀNG (AVAILABLE)
+  let validTargetId: string | null = null;
   let targetTitle = "";
   if (data.targetLaptopId) {
-    const target = await prisma.laptopPost.findUnique({
-      where: { id: data.targetLaptopId },
-      select: { title: true },
+    const target = await prisma.laptopPost.findFirst({
+      where: { id: data.targetLaptopId, status: "AVAILABLE" },
+      select: { id: true, title: true },
     });
-    targetTitle = target?.title || "";
+    if (target) {
+      validTargetId = target.id;
+      targetTitle = target.title;
+    }
   }
 
   const record = await prisma.tradeInRequest.create({
@@ -115,16 +97,41 @@ export async function POST(req: NextRequest) {
       cpu: data.cpu,
       ram: data.ram,
       ssd: data.ssd,
+      gpu: data.gpu,
+      batteryInfo: data.batteryInfo,
+      chargerType: data.chargerType,
+      chargerNote: data.chargerNote,
+      screenSize: data.screenSize,
+      screenResolution: data.screenResolution,
+      screenRefreshRate: data.screenRefreshRate,
+      screenNote: data.screenNote,
+      isFullbox: Boolean(data.isFullbox),
       conditionGrade: data.conditionGrade,
       estimatedMin: est.min,
       estimatedMax: est.max,
-      targetLaptopId: data.targetLaptopId || null,
+      targetLaptopId: validTargetId,
       targetTitle,
       note: data.note,
       imageUrls: JSON.stringify(data.imageUrls),
       status: "NEW",
     },
   });
+
+  const screenSummary = [
+    record.screenSize,
+    record.screenResolution,
+    record.screenRefreshRate,
+    record.screenNote,
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
+  const chargerSummary = [
+    CHARGER_TYPE_LABELS[record.chargerType] || record.chargerType,
+    record.chargerNote,
+  ]
+    .filter(Boolean)
+    .join(" — ");
 
   prisma.siteSetting
     .findUnique({ where: { id: "default" } })
@@ -133,9 +140,13 @@ export async function POST(req: NextRequest) {
         "🔄 YÊU CẦU THU CŨ ĐỔI MỚI",
         [
           `👤 Khách: ${record.customerName} (${record.customerPhone})`,
-          `💻 Máy cũ: ${record.deviceBrand} ${record.deviceModel} (${record.cpu} / ${record.ram} / ${record.ssd})`,
+          `💻 Máy cũ: ${record.deviceBrand} ${record.deviceModel}${record.isFullbox ? " [FULLBOX]" : ""}`,
+          `⚙️ Cấu hình: ${[record.cpu, record.ram, record.ssd, record.gpu].filter(Boolean).join(" / ") || "Chưa điền rõ"}`,
+          screenSummary ? `🖥️ Màn hình: ${screenSummary}` : "",
+          record.batteryInfo ? `🔋 Pin: ${record.batteryInfo}` : "",
+          `🔌 Sạc: ${chargerSummary}`,
           `💰 Ước lượng thu: ${formatVnd(est.min)} – ${formatVnd(est.max)}`,
-          targetTitle ? `✨ Muốn lên đời: ${targetTitle}` : "",
+          targetTitle ? `✨ Muốn đổi lên (Sẵn hàng): ${targetTitle}` : "",
           record.note ? `📝 Ghi chú: ${record.note}` : "",
         ],
         setting

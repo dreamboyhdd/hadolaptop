@@ -1,3 +1,5 @@
+import { DEFAULT_BRAND, deriveShortArea } from "./brand-defaults";
+
 export interface SeoBreadcrumbItem {
   name: string;
   path: string;
@@ -17,16 +19,27 @@ export interface SeoReviewItem {
 
 export interface SeoStoreSetting {
   storeName: string;
+  shortArea?: string;
+  regionName?: string;
   tagline: string;
   phone: string;
   zaloUrl: string;
   address: string;
   googleMapUrl: string;
   workingHours: string;
+  siteUrl?: string;
 }
 
-export function getSiteUrl(): string {
+export function getSiteUrl(overrideSiteUrl?: string | null): string {
+  const custom = overrideSiteUrl?.trim();
+  const normalizedCustom =
+    custom && /^https?:\/\//i.test(custom)
+      ? custom
+      : custom
+      ? `https://${custom}`
+      : "";
   const raw =
+    normalizedCustom ||
     process.env.NEXT_PUBLIC_SITE_URL ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
@@ -36,28 +49,32 @@ export function getSiteUrl(): string {
   return raw.replace(/\/+$/, "");
 }
 
-export function toAbsoluteUrl(pathOrUrl?: string | null): string | undefined {
+export function toAbsoluteUrl(
+  pathOrUrl?: string | null,
+  overrideSiteUrl?: string | null
+): string | undefined {
   if (!pathOrUrl) return undefined;
   const trimmed = pathOrUrl.trim();
   if (!trimmed) return undefined;
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  const base = getSiteUrl();
+  const base = getSiteUrl(overrideSiteUrl);
   return trimmed.startsWith("/") ? `${base}${trimmed}` : `${base}/${trimmed}`;
 }
 
 export function resolveOgImageUrl(
   imageUrl?: string | null,
-  fallbackUrl: string | null = "/defaults/og-image.png"
+  fallbackUrl: string | null = "/defaults/og-image.png",
+  overrideSiteUrl?: string | null
 ): string | undefined {
   const candidate = imageUrl?.trim();
   if (candidate && !candidate.startsWith("data:")) {
-    return toAbsoluteUrl(candidate);
+    return toAbsoluteUrl(candidate, overrideSiteUrl);
   }
   const fallback = fallbackUrl?.trim();
   if (fallback && !fallback.startsWith("data:")) {
-    return toAbsoluteUrl(fallback);
+    return toAbsoluteUrl(fallback, overrideSiteUrl);
   }
-  return toAbsoluteUrl("/defaults/og-image.png");
+  return toAbsoluteUrl("/defaults/og-image.png", overrideSiteUrl);
 }
 
 export function serializeJsonLd(data: unknown): string {
@@ -110,7 +127,10 @@ function resolveEffectivePrice(
   };
 }
 
-export function buildBreadcrumbJsonLd(items: SeoBreadcrumbItem[]) {
+export function buildBreadcrumbJsonLd(
+  items: SeoBreadcrumbItem[],
+  overrideSiteUrl?: string | null
+) {
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -118,7 +138,7 @@ export function buildBreadcrumbJsonLd(items: SeoBreadcrumbItem[]) {
       "@type": "ListItem",
       position: idx + 1,
       name: item.name,
-      item: toAbsoluteUrl(item.path),
+      item: toAbsoluteUrl(item.path, overrideSiteUrl),
     })),
   };
 }
@@ -127,13 +147,19 @@ export function buildComputerStoreJsonLd(
   setting: SeoStoreSetting,
   options?: { logoUrl?: string | null; heroImageUrl?: string | null }
 ) {
-  const siteUrl = getSiteUrl();
+  const siteUrl = getSiteUrl(setting.siteUrl);
   const { opens, closes } = parseWorkingHoursRange(setting.workingHours);
+  const locality = deriveShortArea(
+    setting.shortArea,
+    setting.address,
+    setting.storeName
+  );
+  const region = setting.regionName?.trim() || DEFAULT_BRAND.regionName;
   const images = Array.from(
     new Set(
       [
-        toAbsoluteUrl(options?.logoUrl),
-        toAbsoluteUrl(options?.heroImageUrl),
+        toAbsoluteUrl(options?.logoUrl, setting.siteUrl),
+        toAbsoluteUrl(options?.heroImageUrl, setting.siteUrl),
       ].filter((img): img is string => Boolean(img))
     )
   );
@@ -151,8 +177,8 @@ export function buildComputerStoreJsonLd(
     address: {
       "@type": "PostalAddress",
       streetAddress: setting.address,
-      addressLocality: "Quận Tân Bình",
-      addressRegion: "TP. Hồ Chí Minh",
+      addressLocality: locality,
+      addressRegion: region,
       addressCountry: "VN",
     },
     openingHoursSpecification: [
@@ -176,8 +202,10 @@ export function buildComputerStoreJsonLd(
   };
 }
 
-export function buildWebSiteJsonLd(setting: Pick<SeoStoreSetting, "storeName" | "tagline">) {
-  const siteUrl = getSiteUrl();
+export function buildWebSiteJsonLd(
+  setting: Pick<SeoStoreSetting, "storeName" | "tagline" | "siteUrl">
+) {
+  const siteUrl = getSiteUrl(setting.siteUrl);
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
@@ -218,9 +246,10 @@ export function buildProductJsonLd(input: {
   coverImageUrl: string | null;
   galleryImages: string[];
   storeName: string;
+  siteUrl?: string | null;
   reviews: SeoReviewItem[];
 }) {
-  const siteUrl = getSiteUrl();
+  const siteUrl = getSiteUrl(input.siteUrl);
   const productUrl = `${siteUrl}/laptop/${input.slug}`;
   const { effectivePrice, isFlashSaleActive } = resolveEffectivePrice(
     input.price,
@@ -234,7 +263,7 @@ export function buildProductJsonLd(input: {
   const images = Array.from(
     new Set(
       [input.coverImageUrl, ...input.galleryImages]
-        .map((url) => toAbsoluteUrl(url))
+        .map((url) => toAbsoluteUrl(url, input.siteUrl))
         .filter((url): url is string => Boolean(url))
     )
   );
@@ -346,6 +375,7 @@ export function buildCatalogItemListJsonLd(input: {
   pageTitle: string;
   pageDescription: string;
   pagePath: string;
+  siteUrl?: string | null;
   items: Array<{
     title: string;
     slug: string;
@@ -356,7 +386,8 @@ export function buildCatalogItemListJsonLd(input: {
     coverImageUrl: string | null;
   }>;
 }) {
-  const pageUrl = toAbsoluteUrl(input.pagePath) || getSiteUrl();
+  const pageUrl =
+    toAbsoluteUrl(input.pagePath, input.siteUrl) || getSiteUrl(input.siteUrl);
   return {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
@@ -375,14 +406,14 @@ export function buildCatalogItemListJsonLd(input: {
         return {
           "@type": "ListItem",
           position: idx + 1,
-          url: toAbsoluteUrl(`/laptop/${item.slug}`),
+          url: toAbsoluteUrl(`/laptop/${item.slug}`, input.siteUrl),
           name: item.title,
-          image: toAbsoluteUrl(item.coverImageUrl),
+          image: toAbsoluteUrl(item.coverImageUrl, input.siteUrl),
           item: {
             "@type": "Product",
             name: item.title,
-            url: toAbsoluteUrl(`/laptop/${item.slug}`),
-            image: toAbsoluteUrl(item.coverImageUrl),
+            url: toAbsoluteUrl(`/laptop/${item.slug}`, input.siteUrl),
+            image: toAbsoluteUrl(item.coverImageUrl, input.siteUrl),
             offers: {
               "@type": "Offer",
               priceCurrency: "VND",
@@ -405,12 +436,13 @@ export function buildBlogPostingJsonLd(input: {
   createdAt: Date;
   updatedAt: Date;
   storeName: string;
+  siteUrl?: string | null;
   logoUrl?: string | null;
 }) {
-  const siteUrl = getSiteUrl();
+  const siteUrl = getSiteUrl(input.siteUrl);
   const articleUrl = `${siteUrl}/tin-tuc/${input.slug}`;
-  const imageUrl = toAbsoluteUrl(input.coverImageUrl);
-  const publisherLogoUrl = toAbsoluteUrl(input.logoUrl);
+  const imageUrl = toAbsoluteUrl(input.coverImageUrl, input.siteUrl);
+  const publisherLogoUrl = toAbsoluteUrl(input.logoUrl, input.siteUrl);
 
   return {
     "@context": "https://schema.org",

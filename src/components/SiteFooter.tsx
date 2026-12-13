@@ -12,14 +12,27 @@ import {
 } from "lucide-react";
 import type { HeaderCategory, HeaderSetting } from "./SiteHeader";
 import { CyberReveal } from "./CyberMotion";
+import { deriveShortArea } from "@/lib/brand-defaults";
 
 interface SiteFooterProps {
-  setting: HeaderSetting & { workingHours: string };
+  setting: HeaderSetting & {
+    workingHours: string;
+    shortArea?: string;
+    footerDescription?: string;
+  };
   categories: HeaderCategory[];
   recentLaptops: Array<{ id: string; title: string; slug: string; createdAt: Date | string }>;
 }
 
-export function SiteFooter({ setting, categories, recentLaptops }: SiteFooterProps) {
+export function SiteFooter({ setting, categories }: SiteFooterProps) {
+  const shortArea = deriveShortArea(
+    setting.shortArea,
+    setting.address,
+    setting.storeName
+  );
+  const footerDesc =
+    setting.footerDescription?.trim() ||
+    "Chuyên laptop văn phòng, kỹ thuật, gaming & đồ họa tuyển chọn nguyên zin, minh bạch từng linh kiện.";
   const assurances = [
     { icon: CheckCircle2, label: "Test kỹ 15 bước", color: "text-[var(--cyan)]" },
     { icon: RefreshCw, label: "Bao test 7 ngày", color: "text-emerald-400" },
@@ -57,12 +70,11 @@ export function SiteFooter({ setting, categories, recentLaptops }: SiteFooterPro
                 {setting.storeName}
               </h3>
               <span className="rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2 py-0.5 font-hud text-[10px] font-bold text-emerald-300">
-                Tân Bình
+                {shortArea}
               </span>
             </div>
             <p className="text-xs sm:text-[13px] text-[var(--muted)] leading-relaxed max-w-sm">
-              {setting.tagline}. Chuyên laptop văn phòng, kỹ thuật, gaming &amp; đồ họa
-              tuyển chọn nguyên zin, minh bạch từng linh kiện.
+              {setting.tagline}. {footerDesc}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <a
@@ -156,7 +168,7 @@ export function SiteFooter({ setting, categories, recentLaptops }: SiteFooterPro
           {/* Col 4: Store Info */}
           <div className="md:col-span-2 lg:col-span-3 space-y-3 text-xs sm:text-[13px] text-[var(--muted)]">
             <h4 className="font-hud text-xs font-bold uppercase tracking-wider text-[var(--text)]">
-              Cửa hàng Tân Bình
+              Cửa hàng {shortArea}
             </h4>
             <div className="liquid-glass rounded-xl p-3.5 space-y-2.5">
               <div className="flex items-start gap-2">
@@ -180,7 +192,7 @@ export function SiteFooter({ setting, categories, recentLaptops }: SiteFooterPro
         {/* Bottom Legal Line */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-2 border-t hairline-border pt-4 text-[11px] sm:text-xs text-[var(--muted)] md:pr-36">
           <p className="text-center sm:text-left">
-            © 2026 {setting.storeName} • Laptop tuyển chọn nguyên zin
+            © {new Date().getFullYear()} {setting.storeName} • Laptop tuyển chọn nguyên zin
           </p>
           <p className="text-center sm:text-right opacity-85">
             {setting.address}

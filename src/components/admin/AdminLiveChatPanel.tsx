@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { formatDateTimeVi } from "@/lib/format";
 import { ChatImageBubble } from "../ChatImageBubble";
+import { useStore } from "../StoreProvider";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
 
 export interface AdminChatConversation {
@@ -49,6 +50,7 @@ interface AdminLiveChatPanelProps {
 export function AdminLiveChatPanel({
   onUnreadCountChange,
 }: AdminLiveChatPanelProps) {
+  const { brand } = useStore();
   const [conversations, setConversations] = useState<AdminChatConversation[]>(
     []
   );
@@ -539,7 +541,7 @@ export function AdminLiveChatPanel({
                 <div className="flex flex-wrap gap-1.5">
                   {[
                     "Chào bạn, mẫu này hiện đang còn hàng sẵn tại shop ạ!",
-                    "Bạn có thể ghé 30/7 Nguyễn Hiến Lê, P.13, Tân Bình để test máy trực tiếp nhé.",
+                    `Bạn có thể ghé ${brand.address} để test máy trực tiếp nhé.`,
                     "Shop hỗ trợ nâng cấp RAM/SSD giá ưu đãi và bảo hành 12 tháng ạ.",
                   ].map((tpl) => (
                     <button

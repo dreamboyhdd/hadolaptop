@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React from "react";
 import Link from "next/link";
 import {
   Cpu,
@@ -47,8 +47,6 @@ export interface LaptopCardData {
 }
 
 export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
-  const cardRef = useRef<HTMLAnchorElement | null>(null);
-
   const isSold = laptop.status === "SOLD";
   const hasOriginalPrice = Boolean(
     laptop.originalPrice && laptop.originalPrice > laptop.price
@@ -67,35 +65,25 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
   const shortRam = getShortRam(laptop.ram);
   const shortSsd = getShortSsd(laptop.ssd);
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    const el = cardRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${e.clientX - rect.left}px`);
-    el.style.setProperty("--my", `${e.clientY - rect.top}px`);
-  };
-
   return (
     <Link
-      ref={cardRef}
       href={`/laptop/${laptop.slug}`}
       draggable={false}
-      onMouseMove={handleMouseMove}
-      className="cyber-product-card group relative flex h-full flex-col overflow-hidden rounded-2xl transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[inset_0_1px_0_var(--glass-specular),0_18px_38px_-8px_var(--neon-shadow)]"
+      className="cyber-product-card group relative flex h-full flex-col overflow-hidden rounded-2xl transition-shadow duration-200 ease-out"
     >
-      {/* Multi-Tone Cursor Spotlight */}
+      {/* Cool Sapphire-Indigo Ambient Hover Sheen */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        className="pointer-events-none absolute inset-0 z-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
         style={{
           background:
-            "radial-gradient(240px circle at var(--mx, 50%) var(--my, 32%), rgba(56, 189, 248, 0.14), rgba(129, 140, 248, 0.06) 45%, transparent 72%)",
+            "radial-gradient(85% 50% at 50% 0%, rgba(56, 189, 248, 0.12), transparent 72%), radial-gradient(85% 45% at 50% 100%, rgba(99, 102, 241, 0.1), transparent 72%)",
         }}
       />
 
       {/* Image Showcase Stage */}
       <div className="relative z-10 aspect-[16/10] w-full overflow-hidden bg-[#070f1d]">
-        <div className="h-full w-full transition-transform duration-500 ease-out group-hover:scale-105">
+        <div className="h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.03]">
           <SmartMedia
             src={laptop.coverImageUrl}
             alt={laptop.title}
@@ -177,50 +165,64 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
                 </span>
               )}
             </div>
-            <div className="min-h-[18px] flex items-center">
-              {savings > 0 ? (
-                <span className="inline-flex items-center rounded-md border border-rose-400/35 bg-gradient-to-r from-rose-500/15 to-amber-500/15 px-1.5 py-0.5 font-hud text-[9.5px] font-bold text-[var(--red)]">
-                  Tiết kiệm {formatVnd(savings)}
-                </span>
-              ) : laptop.warranty ? (
-                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-500/10 px-1.5 py-0.5 font-hud text-[9.5px] font-semibold text-[var(--teal)]">
-                  <ShieldCheck className="h-2.5 w-2.5 shrink-0" />
-                  {laptop.warranty.replace(/^Bảo hành\s*/i, "BH ")}
-                </span>
-              ) : null}
-            </div>
+            {(savings > 0 || laptop.warranty) && (
+              <div className="flex items-center pt-0.5">
+                {savings > 0 ? (
+                  <span className="inline-flex items-center rounded-md border border-rose-400/35 bg-gradient-to-r from-rose-500/15 to-amber-500/15 px-1.5 py-0.5 font-hud text-[9.5px] font-bold text-[var(--red)]">
+                    Tiết kiệm {formatVnd(savings)}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-500/10 px-1.5 py-0.5 font-hud text-[9.5px] font-semibold text-[var(--teal)]">
+                    <ShieldCheck className="h-2.5 w-2.5 shrink-0" />
+                    {laptop.warranty?.replace(/^Bảo hành\s*/i, "BH ")}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Compact 4-Spec Cyberpunk HUD Telemetry Box: Chip + GPU (left, wide) | RAM + SSD (right edge) */}
-        <div className="cyber-spec-hud mt-2.5 rounded-xl px-2 py-2 space-y-1.5 text-[10.5px] text-[var(--text)]">
+        {/* Compact 4-Spec Cyberpunk HUD Telemetry Cells: CPU + RAM | GPU + SSD */}
+        <div className="cyber-spec-hud mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] gap-1.5 rounded-xl p-1.5 text-[10.5px]">
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-1 top-1 h-1.5 w-1.5 border-l border-t border-cyan-400/70"
+            className="pointer-events-none absolute left-1 top-1 h-1.5 w-1.5 border-l border-t border-cyan-400/75"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-1 right-1 h-1.5 w-1.5 border-b border-r border-amber-400/70"
+            className="pointer-events-none absolute bottom-1 right-1 h-1.5 w-1.5 border-b border-r border-amber-400/75"
           />
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1 min-w-0 flex-1">
-              <Cpu className="h-3 w-3 shrink-0 text-[var(--cyan)]" />
-              <span className="truncate font-hud font-semibold">{shortCpu}</span>
-            </div>
-            <div className="flex items-center gap-1 shrink-0 pl-1">
-              <Layers className="h-3 w-3 shrink-0 text-[var(--teal)]" />
-              <span className="font-hud font-semibold whitespace-nowrap">{shortRam}</span>
-            </div>
+          <div className="cyber-spec-cell flex items-center gap-1.5 min-w-0 rounded-lg px-1.5 py-1">
+            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-cyan-500/15 text-[var(--cyan)]">
+              <Cpu className="h-2.5 w-2.5" />
+            </span>
+            <span className="truncate font-hud font-bold text-[var(--text)]">
+              {shortCpu}
+            </span>
           </div>
-          <div className="flex items-center justify-between gap-2 pt-1.5 border-t hairline-border">
-            <div className="flex items-center gap-1 min-w-0 flex-1">
-              <Gamepad2 className="h-3 w-3 shrink-0 text-[var(--amber)]" />
-              <span className="truncate font-hud font-semibold">{shortGpu}</span>
-            </div>
-            <div className="flex items-center gap-1 shrink-0 pl-1">
-              <HardDrive className="h-3 w-3 shrink-0 text-purple-400" />
-              <span className="font-hud font-semibold whitespace-nowrap">{shortSsd}</span>
-            </div>
+          <div className="cyber-spec-cell flex items-center gap-1 shrink-0 rounded-lg px-1.5 py-1">
+            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-emerald-500/15 text-[var(--teal)]">
+              <Layers className="h-2.5 w-2.5" />
+            </span>
+            <span className="font-hud font-extrabold text-[var(--teal)] whitespace-nowrap">
+              {shortRam}
+            </span>
+          </div>
+          <div className="cyber-spec-cell flex items-center gap-1.5 min-w-0 rounded-lg px-1.5 py-1">
+            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-amber-500/15 text-[var(--amber)]">
+              <Gamepad2 className="h-2.5 w-2.5" />
+            </span>
+            <span className="truncate font-hud font-extrabold text-[var(--amber)]">
+              {shortGpu}
+            </span>
+          </div>
+          <div className="cyber-spec-cell flex items-center gap-1 shrink-0 rounded-lg px-1.5 py-1">
+            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-purple-500/15 text-purple-300">
+              <HardDrive className="h-2.5 w-2.5" />
+            </span>
+            <span className="font-hud font-bold text-purple-300 whitespace-nowrap">
+              {shortSsd}
+            </span>
           </div>
         </div>
       </div>

@@ -96,12 +96,20 @@ export async function POST(
     data.content || (data.imageUrl ? "[Hình ảnh]" : "")
   }`.slice(0, 160);
 
+  const settingForBrand = await prisma.siteSetting
+    .findUnique({
+      where: { id: "default" },
+      select: { storeName: true },
+    })
+    .catch(() => null);
+  const activeStoreName = settingForBrand?.storeName || "Shop Laptop";
+
   const [msg] = await prisma.$transaction([
     prisma.chatMessage.create({
       data: {
         conversationId: id,
         senderRole: "ADMIN",
-        senderName: "Shop Laptop Tân Bình",
+        senderName: `Shop ${activeStoreName}`,
         content: data.content,
         imageUrl: data.imageUrl,
       },

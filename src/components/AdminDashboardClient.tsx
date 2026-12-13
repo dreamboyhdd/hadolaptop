@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState, useTransition } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Sidebar, Menu, MenuItem } from "react-pro-sidebar";
@@ -58,18 +58,24 @@ import {
   Table2,
   FolderCog,
   BookOpen,
+  ShieldCheck,
+  Globe,
+  ZoomIn,
 } from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { SmartMedia } from "./SmartMedia";
+import { AdminBrandingAndSeoPanel } from "./admin/AdminBrandingAndSeoPanel";
 import { AdminLiveChatPanel } from "./admin/AdminLiveChatPanel";
 import { AdminTradeInAndApptsPanel } from "./admin/AdminTradeInAndApptsPanel";
 import { AdminMarketingAndReviewsPanel } from "./admin/AdminMarketingAndReviewsPanel";
 import { AdminOperationsDocsPanel } from "./admin/AdminOperationsDocsPanel";
 import { AdminStorefrontConfigPanel } from "./admin/AdminStorefrontConfigPanel";
+import { AdminTestProcessPanel } from "./admin/AdminTestProcessPanel";
 import { BlogRichEditor } from "./admin/BlogRichEditor";
 import { BulkSelectionBar } from "./admin/BulkSelectionBar";
 import { DeleteConfirmModal } from "./admin/DeleteConfirmModal";
 import { FaqPresetModal } from "./admin/FaqPresetModal";
+import { DEFAULT_BRAND, buildDefaultLaptopFaqs } from "@/lib/brand-defaults";
 import { formatDateTimeVi, formatVnd, parseJsonSafe } from "@/lib/format";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { getDeliveryMethodLabel, getPaymentStatusMeta } from "@/lib/payment";
@@ -77,6 +83,7 @@ import { playNotificationChime } from "@/lib/sound";
 
 type TabKey =
   | "overview"
+  | "branding"
   | "laptops"
   | "categories"
   | "media"
@@ -87,6 +94,7 @@ type TabKey =
   | "blog"
   | "reviews"
   | "chat"
+  | "testprocess"
   | "settings"
   | "docs";
 
@@ -110,6 +118,10 @@ interface LaptopRow {
   category: CategoryRow;
   price: number;
   originalPrice: number | null;
+  flashSalePrice?: number | null;
+  flashSaleEndsAt?: Date | string | null;
+  flashSaleBackupPrice?: number | null;
+  flashSaleAutoSlot?: string | null;
   status: string;
   featured: boolean;
   condition: string;
@@ -137,6 +149,7 @@ interface LaptopRow {
   metaDescription: string | null;
   views: number;
   ordersCount: number;
+  createdAt?: Date | string;
 }
 
 interface OrderRow {
@@ -193,13 +206,21 @@ interface MediaAssetRow {
 
 interface SettingRow {
   storeName: string;
+  shortArea?: string;
+  regionName?: string;
   tagline: string;
   phone: string;
   zaloUrl: string;
+  supportEmail?: string;
   address: string;
   googleMapUrl: string;
   workingHours: string;
   announcementText: string;
+  footerDescription?: string;
+  siteUrl?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
   googleSheetsWebhookUrl: string;
   googleSheetsSecret: string;
   telegramBotToken: string;
@@ -210,6 +231,8 @@ interface SettingRow {
   homeQuickPicksJson?: string;
   homePopularCategoriesJson?: string;
   catalogFiltersJson?: string;
+  testProcessJson?: string;
+  autoFlashSaleEnabled?: boolean;
   bankId?: string;
   bankAccountNo?: string;
   bankAccountName?: string;
@@ -227,29 +250,6 @@ interface AdminDashboardClientProps {
 }
 
 const COLOR_PRESETS = ["#102a43", "#1e1b4b", "#0f292e", "#2d1b3d", "#172554", "#1f2937"];
-
-const DEFAULT_LAPTOP_FAQS: Array<{ question: string; answer: string }> = [
-  {
-    question: "Máy có được bao test và bảo hành chính thức không?",
-    answer:
-      "Có. Toàn bộ máy được bao test 7 ngày 1 đổi 1 (hoặc hoàn tiền 100% nếu có lỗi phần cứng) và bảo hành phần cứng tại cửa hàng 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.",
-  },
-  {
-    question: "Tôi có thể kiểm tra cấu hình thực tế, pin và ổ cứng trước khi mua không?",
-    answer:
-      "Hoàn toàn được. Bạn có thể test trực tiếp tại shop bằng CPU-Z, CrystalDiskInfo, kiểm tra độ chai pin, màn hình và ngoại hình thoải mái trước khi thanh toán.",
-  },
-  {
-    question: "Cửa hàng có hỗ trợ nâng cấp RAM/SSD và cài phần mềm không?",
-    answer:
-      "Có. Shop hỗ trợ nâng cấp RAM/SSD giá ưu đãi theo nhu cầu và cài đặt miễn phí Windows, Office cùng các phần mềm văn phòng/đồ họa trọn đời máy.",
-  },
-  {
-    question: "Tôi ở xa hoặc bận có thể đặt giao tận nơi và kiểm tra máy rồi mới trả tiền không?",
-    answer:
-      "Có. Shop giao nhanh nội thành TP.HCM trong 1–2 giờ và hỗ trợ ship COD toàn quốc, cho phép mở kiểm tra đúng máy, đúng cấu hình trước khi thanh toán.",
-  },
-];
 
 const laptopFormSchema = z.object({
   title: z.string().trim().min(3, "Tiêu đề tối thiểu 3 ký tự").max(200),
@@ -285,7 +285,10 @@ const laptopFormSchema = z.object({
       z.object({
         id: z.string().default(""),
         label: z.string(),
-        price: z.coerce.number().int().min(0).default(0),
+        price: z
+          .union([z.coerce.number().int().min(0), z.literal(""), z.null()])
+          .optional()
+          .default(""),
       })
     )
     .default([]),
@@ -341,6 +344,7 @@ interface SidebarPrefs {
 
 const DEFAULT_MENU_CONFIG: SidebarMenuItemConfig[] = [
   { key: "overview", visible: true, customLabel: "" },
+  { key: "branding", visible: true, customLabel: "" },
   { key: "laptops", visible: true, customLabel: "" },
   { key: "categories", visible: true, customLabel: "" },
   { key: "media", visible: true, customLabel: "" },
@@ -351,6 +355,7 @@ const DEFAULT_MENU_CONFIG: SidebarMenuItemConfig[] = [
   { key: "blog", visible: true, customLabel: "" },
   { key: "reviews", visible: true, customLabel: "" },
   { key: "chat", visible: true, customLabel: "" },
+  { key: "testprocess", visible: true, customLabel: "" },
   { key: "settings", visible: true, customLabel: "" },
   { key: "docs", visible: true, customLabel: "" },
 ];
@@ -389,6 +394,8 @@ export function AdminDashboardClient({
   const [selectedCdnIds, setSelectedCdnIds] = useState<string[]>([]);
   const [cdnViewMode, setCdnViewMode] = useState<"table" | "grid">("table");
   const [faqPresetModalOpen, setFaqPresetModalOpen] = useState(false);
+  const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
   const [deletingItem, setDeletingItem] = useState(false);
   const [sidebarPrefs, setSidebarPrefs] = useState<SidebarPrefs>(DEFAULT_SIDEBAR_PREFS);
   const [sidebarSettingsOpen, setSidebarSettingsOpen] = useState(false);
@@ -411,6 +418,14 @@ export function AdminDashboardClient({
           ),
           ...DEFAULT_MENU_CONFIG.filter((d) => !existingKeys.has(d.key)),
         ];
+        if (!existingKeys.has("branding")) {
+          const brandIdx = mergedMenu.findIndex((m) => m.key === "branding");
+          const ovIdx = mergedMenu.findIndex((m) => m.key === "overview");
+          if (brandIdx !== -1 && ovIdx !== -1 && brandIdx > ovIdx + 1) {
+            const [brandItem] = mergedMenu.splice(brandIdx, 1);
+            mergedMenu.splice(ovIdx + 1, 0, brandItem);
+          }
+        }
         if (!existingKeys.has("cdn")) {
           const cdnIdx = mergedMenu.findIndex((m) => m.key === "cdn");
           const mediaIdx = mergedMenu.findIndex((m) => m.key === "media");
@@ -492,7 +507,7 @@ export function AdminDashboardClient({
   }, []);
 
   const [laptops, setLaptops] = useState<LaptopRow[]>(initialLaptops);
-  const [isRefreshingLaptops, startLaptopRefresh] = useTransition();
+  const [reloadingLaptops, setReloadingLaptops] = useState(false);
   const [categories, setCategories] = useState<CategoryRow[]>(initialCategories);
   const [orders, setOrders] = useState<OrderRow[]>(initialOrders);
   const [reloadingOrders, setReloadingOrders] = useState(false);
@@ -532,7 +547,11 @@ export function AdminDashboardClient({
       ) {
         return false;
       }
-      if (laptopStatusFilter !== "ALL" && l.status !== laptopStatusFilter) return false;
+      if (laptopStatusFilter === "FEATURED") {
+        if (!l.featured) return false;
+      } else if (laptopStatusFilter !== "ALL" && l.status !== laptopStatusFilter) {
+        return false;
+      }
       if (tokens.length > 0) {
         const haystack = `${l.title} ${l.brand} ${l.modelCode} ${l.cpu} ${l.ram} ${l.ssd} ${l.slug}`.toLowerCase();
         for (const t of tokens) {
@@ -542,6 +561,24 @@ export function AdminDashboardClient({
       return true;
     });
 
+    const getStatusRank = (status: string) => {
+      if (status === "AVAILABLE") return 0;
+      if (status === "PREORDER") return 1;
+      if (status === "SOLD") return 2;
+      if (status === "HIDDEN") return 3;
+      return 4;
+    };
+
+    if (laptopSort === "featured") {
+      return [...list].sort((a, b) => {
+        if (a.featured !== b.featured) return a.featured ? -1 : 1;
+        const diff = getStatusRank(a.status) - getStatusRank(b.status);
+        if (diff !== 0) return diff;
+        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return tb - ta;
+      });
+    }
     if (laptopSort === "price_asc") {
       return [...list].sort((a, b) => a.price - b.price);
     }
@@ -554,7 +591,21 @@ export function AdminDashboardClient({
     if (laptopSort === "orders") {
       return [...list].sort((a, b) => b.ordersCount - a.ordersCount);
     }
-    return list;
+    if (laptopSort === "created_desc") {
+      return [...list].sort((a, b) => {
+        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return tb - ta;
+      });
+    }
+    // Mặc định đưa máy Còn hàng (AVAILABLE) lên đầu, giữ thứ tự mới nhất trong từng nhóm
+    return [...list].sort((a, b) => {
+      const diff = getStatusRank(a.status) - getStatusRank(b.status);
+      if (diff !== 0) return diff;
+      const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return tb - ta;
+    });
   }, [
     laptops,
     laptopSearch,
@@ -680,28 +731,58 @@ export function AdminDashboardClient({
     const start = (safeCdnPage - 1) * cdnPageSize;
     return filteredAssets.slice(start, start + cdnPageSize);
   }, [filteredAssets, safeCdnPage, cdnPageSize]);
-  const [setting, setSetting] = useState<SettingRow>(
-    initialSetting || {
-      storeName: "Laptop Tân Bình",
-      tagline: "Laptop Chất Lượng – Giá Tốt Tân Bình",
-      phone: "0817762211",
-      zaloUrl: "https://zalo.me/0817762211",
-      address: "30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình",
-      googleMapUrl: "https://maps.app.goo.gl/NAfvD5RhbU7hehMy9",
-      workingHours: "08:30 – 21:00 (Thứ 2 – Chủ Nhật)",
-      announcementText: "",
-      googleSheetsWebhookUrl: "",
-      googleSheetsSecret: "",
-      telegramBotToken: "",
-      telegramChatId: "",
-      ntfyServerUrl: "https://ntfy.sh",
-      ntfyTopic: "",
-      cdnProvider: "local",
-      bankId: "",
-      bankAccountNo: "",
-      bankAccountName: "",
-      codDepositAmount: 300000,
-    }
+  const [setting, setSetting] = useState<SettingRow>({
+    storeName: initialSetting?.storeName || DEFAULT_BRAND.storeName,
+    shortArea: initialSetting?.shortArea ?? DEFAULT_BRAND.shortArea,
+    regionName: initialSetting?.regionName ?? DEFAULT_BRAND.regionName,
+    tagline: initialSetting?.tagline || DEFAULT_BRAND.tagline,
+    phone: initialSetting?.phone || DEFAULT_BRAND.phone,
+    zaloUrl: initialSetting?.zaloUrl || DEFAULT_BRAND.zaloUrl,
+    supportEmail: initialSetting?.supportEmail ?? DEFAULT_BRAND.supportEmail,
+    address: initialSetting?.address || DEFAULT_BRAND.address,
+    googleMapUrl: initialSetting?.googleMapUrl || DEFAULT_BRAND.googleMapUrl,
+    workingHours: initialSetting?.workingHours || DEFAULT_BRAND.workingHours,
+    announcementText: initialSetting?.announcementText ?? DEFAULT_BRAND.announcementText,
+    footerDescription: initialSetting?.footerDescription ?? DEFAULT_BRAND.footerDescription,
+    siteUrl: initialSetting?.siteUrl ?? DEFAULT_BRAND.siteUrl,
+    seoTitle: initialSetting?.seoTitle ?? DEFAULT_BRAND.seoTitle,
+    seoDescription: initialSetting?.seoDescription ?? DEFAULT_BRAND.seoDescription,
+    seoKeywords: initialSetting?.seoKeywords ?? DEFAULT_BRAND.seoKeywords,
+    googleSheetsWebhookUrl: initialSetting?.googleSheetsWebhookUrl || "",
+    googleSheetsSecret: initialSetting?.googleSheetsSecret || "",
+    telegramBotToken: initialSetting?.telegramBotToken || "",
+    telegramChatId: initialSetting?.telegramChatId || "",
+    ntfyServerUrl: initialSetting?.ntfyServerUrl || "https://ntfy.sh",
+    ntfyTopic: initialSetting?.ntfyTopic || "",
+    cdnProvider: initialSetting?.cdnProvider || "local",
+    homeQuickPicksJson: initialSetting?.homeQuickPicksJson,
+    homePopularCategoriesJson: initialSetting?.homePopularCategoriesJson,
+    catalogFiltersJson: initialSetting?.catalogFiltersJson,
+    testProcessJson: initialSetting?.testProcessJson,
+    autoFlashSaleEnabled: initialSetting?.autoFlashSaleEnabled ?? true,
+    bankId: initialSetting?.bankId || "",
+    bankAccountNo: initialSetting?.bankAccountNo || "",
+    bankAccountName: initialSetting?.bankAccountName || "",
+    codDepositAmount: initialSetting?.codDepositAmount ?? 300000,
+  });
+
+  useEffect(() => {
+    if (!previewImage) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPreviewImage(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewImage]);
+
+  const defaultLaptopFaqs = useMemo(
+    () =>
+      buildDefaultLaptopFaqs({
+        storeName: setting.storeName,
+        address: setting.address,
+        regionName: setting.regionName,
+      }),
+    [setting.storeName, setting.address, setting.regionName]
   );
 
   // Laptop Modal Form State (React Hook Form + Zod + Ant Design)
@@ -742,7 +823,7 @@ export function AdminDashboardClient({
     placeholderColor: "#102a43",
     metaTitle: "",
     metaDescription: "",
-    faqs: DEFAULT_LAPTOP_FAQS,
+    faqs: defaultLaptopFaqs,
   };
 
   const laptopHookForm = useForm<LaptopFormValues>({
@@ -881,7 +962,10 @@ export function AdminDashboardClient({
 
   const openNewLaptop = () => {
     setEditingId(null);
-    laptopHookForm.reset(emptyLaptopDefaults);
+    laptopHookForm.reset({
+      ...emptyLaptopDefaults,
+      faqs: defaultLaptopFaqs,
+    });
     setEditorOpen(true);
   };
 
@@ -1072,6 +1156,26 @@ export function AdminDashboardClient({
     });
   };
 
+  const handleReloadLaptops = async () => {
+    setReloadingLaptops(true);
+    try {
+      const res = await fetch("/api/laptops?includeHidden=1&all=1", {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.laptops)) {
+        setLaptops(data.laptops);
+        notify("ok", `Đã tải lại ${data.laptops.length} bài viết laptop mới nhất!`);
+      } else {
+        notify("err", data.error || "Không thể tải lại danh sách laptop");
+      }
+    } catch {
+      notify("err", "Lỗi kết nối khi tải lại danh sách laptop");
+    } finally {
+      setReloadingLaptops(false);
+    }
+  };
+
   const handleReloadOrders = async () => {
     setReloadingOrders(true);
     try {
@@ -1112,18 +1216,34 @@ export function AdminDashboardClient({
     }
   };
 
+  const saveCurrentSettings = async () => {
+    setSavingSettings(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(setting),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (data.setting) {
+          setSetting((prev) => ({ ...prev, ...data.setting }));
+        }
+        router.refresh();
+        notify("ok", "Đã lưu cấu hình đồng bộ toàn hệ thống!");
+      } else {
+        notify("err", data.error || "Lưu cấu hình thất bại");
+      }
+    } catch {
+      notify("err", "Lỗi kết nối khi lưu cấu hình");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch("/api/settings", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(setting),
-    });
-    if (res.ok) {
-      notify("ok", "Đã lưu cấu hình cửa hàng & tích hợp!");
-    } else {
-      notify("err", "Lưu cấu hình thất bại");
-    }
+    await saveCurrentSettings();
   };
 
   const handleTestIntegration = async (target: "sheets" | "notify") => {
@@ -1352,13 +1472,33 @@ export function AdminDashboardClient({
       width: 420,
       render: (_, l) => (
         <div className="flex items-center gap-3 min-w-[340px]">
-          <SmartMedia
-            src={l.coverImageUrl}
-            alt={l.title}
-            placeholderColor={l.placeholderColor}
-            compact
-            className="h-12 w-20 shrink-0 rounded-lg border border-[var(--border)]"
-          />
+          <button
+            type="button"
+            disabled={!l.coverImageUrl}
+            onClick={() =>
+              l.coverImageUrl &&
+              setPreviewImage({ url: l.coverImageUrl, title: l.title })
+            }
+            title={l.coverImageUrl ? "Bấm để xem ảnh lớn" : "Chưa có ảnh"}
+            className={`group relative h-12 w-20 shrink-0 overflow-hidden rounded-lg border border-[var(--border)] text-left ${
+              l.coverImageUrl
+                ? "cursor-zoom-in hover:border-cyan-400 transition-colors"
+                : "cursor-default"
+            }`}
+          >
+            <SmartMedia
+              src={l.coverImageUrl}
+              alt={l.title}
+              placeholderColor={l.placeholderColor}
+              compact
+              className="h-full w-full"
+            />
+            {l.coverImageUrl && (
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity">
+                <ZoomIn className="h-4 w-4 text-cyan-300" />
+              </span>
+            )}
+          </button>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <Tag color="cyan" className="!m-0 !text-[10px]">
@@ -1387,20 +1527,41 @@ export function AdminDashboardClient({
       title: "Giá bán",
       dataIndex: "price",
       key: "price",
-      width: 115,
+      width: 130,
       sorter: (a, b) => a.price - b.price,
-      render: (_, l) => (
-        <div>
-          <div className="font-hud text-xs sm:text-sm font-bold text-[var(--amber)]">
-            {formatVnd(l.price)}
-          </div>
-          {l.originalPrice && l.originalPrice > l.price && (
-            <div className="text-[11px] text-[var(--muted)] line-through">
-              {formatVnd(l.originalPrice)}
+      render: (_, l) => {
+        const isFlashActive = Boolean(
+          l.status === "AVAILABLE" &&
+            l.flashSalePrice &&
+            l.flashSalePrice > 0 &&
+            l.flashSaleEndsAt &&
+            new Date(l.flashSaleEndsAt).getTime() > Date.now()
+        );
+        const activePrice = isFlashActive ? (l.flashSalePrice as number) : l.price;
+        const strikePrice = isFlashActive
+          ? Math.max(l.price, l.originalPrice || 0)
+          : l.originalPrice && l.originalPrice > l.price
+          ? l.originalPrice
+          : null;
+
+        return (
+          <div>
+            {isFlashActive && (
+              <Tag color="volcano" className="!m-0 !mb-0.5 !px-1.5 !text-[9px] font-bold">
+                ⚡ FLASH SALE
+              </Tag>
+            )}
+            <div className="font-hud text-xs sm:text-sm font-bold text-[var(--amber)]">
+              {formatVnd(activePrice)}
             </div>
-          )}
-        </div>
-      ),
+            {strikePrice && strikePrice > activePrice && (
+              <div className="text-[11px] text-[var(--muted)] line-through">
+                {formatVnd(strikePrice)}
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: "Trạng thái",
@@ -1440,40 +1601,44 @@ export function AdminDashboardClient({
     {
       title: "Thao tác",
       key: "actions",
-      width: 130,
+      width: 265,
       fixed: "right",
       align: "center",
       render: (_, l) => (
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
           <Link
             href={`/laptop/${l.slug}`}
             target="_blank"
-            className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-1 py-1 font-hud text-[11px] text-[var(--cyan)] hover:border-cyan-400"
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-2 font-hud text-[11px] font-semibold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
           >
+            <ExternalLink className="h-3 w-3 shrink-0" />
             Xem
           </Link>
           <button
             type="button"
-            onClick={() => handleMarkLaptopSold(l)}
-            disabled={l.status === "SOLD" || markingLaptopSoldId === l.id}
-            className="whitespace-nowrap rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 px-1 py-1 font-hud text-[11px] text-[var(--red)] hover:bg-[var(--red)]/20 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => openEditLaptop(l)}
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/10 px-2 font-hud text-[11px] font-semibold text-[var(--amber)] hover:bg-amber-500/20 transition-colors"
           >
-            Đã bán
+            <Edit3 className="h-3 w-3 shrink-0" />
+            Sửa
           </button>
           <button
             type="button"
-            onClick={() => openEditLaptop(l)}
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--amber)]/50 bg-[var(--amber)]/10 px-1 py-1 font-hud text-[11px] text-[var(--amber)]"
+            onClick={() => handleMarkLaptopSold(l)}
+            disabled={l.status === "SOLD" || markingLaptopSoldId === l.id}
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-purple-400/45 bg-purple-500/10 px-2 font-hud text-[11px] font-semibold text-purple-300 hover:bg-purple-500/20 disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
           >
-            <Edit3 className="h-3 w-3" /> Sửa
+            <CheckCircle2 className="h-3 w-3 shrink-0" />
+            Đã bán
           </button>
           <button
             type="button"
             onClick={() => handleDeleteLaptop(l.id)}
             aria-label={`Xóa ${l.title}`}
-            className="inline-flex items-center justify-center rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 p-1 text-[var(--red)] hover:bg-[var(--red)]/20"
+            title="Xóa bài viết"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-3.5 w-3.5 shrink-0" />
           </button>
         </div>
       ),
@@ -1487,7 +1652,12 @@ export function AdminDashboardClient({
       key: "preview",
       width: 96,
       render: (_, a) => (
-        <div className="h-12 w-20 overflow-hidden rounded border border-[var(--border)] bg-black/40">
+        <button
+          type="button"
+          onClick={() => setPreviewImage({ url: a.url, title: a.filename })}
+          title="Bấm để xem ảnh lớn"
+          className="group relative h-12 w-20 overflow-hidden rounded border border-[var(--border)] bg-black/40 cursor-zoom-in hover:border-cyan-400 transition-colors"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={a.url}
@@ -1495,7 +1665,10 @@ export function AdminDashboardClient({
             loading="lazy"
             className="h-full w-full object-cover"
           />
-        </div>
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity">
+            <ZoomIn className="h-4 w-4 text-cyan-300" />
+          </span>
+        </button>
       ),
     },
     {
@@ -1575,7 +1748,7 @@ export function AdminDashboardClient({
             type="button"
             onClick={() => handleDeleteAsset(a.id)}
             aria-label={`Xóa ${a.filename}`}
-            className="inline-flex items-center justify-center rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 p-1.5 text-[var(--red)] hover:bg-[var(--red)]/20"
+            className="inline-flex items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 p-1.5 text-red-400 hover:bg-red-500/20"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -1587,6 +1760,10 @@ export function AdminDashboardClient({
   const availableCount = laptops.filter((l) => l.status === "AVAILABLE").length;
   const newOrderCount = orders.filter((o) => o.status === "NEW").length;
 
+  const brandSlotKeys = ["store_logo", "store_favicon", "seo_og_default"];
+  const brandSlots = slots.filter((s) => brandSlotKeys.includes(s.slotKey));
+  const bannerSlots = slots.filter((s) => !brandSlotKeys.includes(s.slotKey));
+
   const navCatalog: Record<
     TabKey,
     {
@@ -1596,9 +1773,10 @@ export function AdminDashboardClient({
     }
   > = {
     overview: { defaultLabel: "Tổng quan", icon: LayoutDashboard },
+    branding: { defaultLabel: "Thương hiệu & SEO", icon: Globe },
     laptops: { defaultLabel: "Bài viết Laptop", icon: Laptop, badge: laptops.length },
     categories: { defaultLabel: "Quản lý Danh mục", icon: FolderTree, badge: categories.length },
-    media: { defaultLabel: "Vị trí ảnh Web", icon: ImageIcon, badge: slots.length },
+    media: { defaultLabel: "Giao diện & Banner", icon: ImageIcon, badge: bannerSlots.length },
     cdn: { defaultLabel: "Thư viện CDN", icon: Images, badge: assets.length },
     orders: { defaultLabel: "Đơn hàng", icon: ShoppingBag, badge: orders.length },
     tradein: { defaultLabel: "Thu cũ & Lịch hẹn", icon: Repeat },
@@ -1606,7 +1784,8 @@ export function AdminDashboardClient({
     blog: { defaultLabel: "Blog & SEO", icon: Newspaper },
     reviews: { defaultLabel: "Đánh giá khách", icon: Star },
     chat: { defaultLabel: "Live Chat", icon: MessageCircle, badge: chatUnreadCount },
-    settings: { defaultLabel: "Cài đặt & Tích hợp", icon: Settings },
+    testprocess: { defaultLabel: "Test 15 bước", icon: ShieldCheck },
+    settings: { defaultLabel: "Tích hợp & Thanh toán", icon: Settings },
     docs: { defaultLabel: "Tài liệu vận hành", icon: BookOpen },
   };
 
@@ -1633,7 +1812,7 @@ export function AdminDashboardClient({
 
   return (
     <div
-      className={`min-h-screen flex bg-[var(--bg)] text-[var(--text)] ${
+      className={`min-h-screen md:h-screen md:overflow-hidden flex bg-[var(--bg)] text-[var(--text)] ${
         sidebarPrefs.position === "right" ? "md:flex-row-reverse" : "md:flex-row"
       }`}
     >
@@ -1787,9 +1966,9 @@ export function AdminDashboardClient({
       </Sidebar>
 
       {/* Main Content Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col md:h-screen md:overflow-y-auto">
         {/* Top Bar (exact h-16 matching sidebar header) */}
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/95 px-4 sm:px-6 backdrop-blur-md">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:px-6 backdrop-blur-xl">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1882,17 +2061,76 @@ export function AdminDashboardClient({
               </h2>
               <ol className="list-decimal list-inside space-y-2 text-sm text-[var(--muted)]">
                 <li>
-                  Vào tab <strong className="text-[var(--text)]">Ảnh & Vị trí</strong> để upload Logo, Banner trang chủ, hoặc vào từng bài viết để thêm ảnh thật cho laptop (khi chưa upload, web tự hiện khối màu nền gọn đẹp).
+                  Vào tab{" "}
+                  <button
+                    type="button"
+                    onClick={() => setTab("branding")}
+                    className="font-semibold text-[var(--cyan)] underline hover:text-[var(--amber)]"
+                  >
+                    Thương hiệu &amp; SEO
+                  </button>{" "}
+                  để thiết lập Tên shop, SĐT/Zalo, Địa chỉ, Logo, Favicon, Ảnh OG chia sẻ link và Tên miền chuẩn SEO đồng bộ toàn trang.
                 </li>
                 <li>
-                  Vào tab <strong className="text-[var(--text)]">Cài đặt & Tích hợp</strong> để dán link <strong className="text-[var(--text)]">Google Sheets Webhook</strong> và <strong className="text-[var(--text)]">Telegram Bot / ntfy</strong> để nhận thông báo đơn hàng trực tiếp về điện thoại.
+                  Vào tab{" "}
+                  <button
+                    type="button"
+                    onClick={() => setTab("media")}
+                    className="font-semibold text-[var(--cyan)] underline hover:text-[var(--amber)]"
+                  >
+                    Giao diện &amp; Banner
+                  </button>{" "}
+                  để cập nhật Hero Banner, Promo Banner và cấu hình các kệ lọc nhanh trên trang chủ.
                 </li>
                 <li>
-                  Vào tab <strong className="text-[var(--text)]">Laptop</strong> để đăng thêm bài viết laptop mới kèm cấu hình, giá bán và thẻ SEO.
+                  Vào tab{" "}
+                  <button
+                    type="button"
+                    onClick={() => setTab("settings")}
+                    className="font-semibold text-[var(--cyan)] underline hover:text-[var(--amber)]"
+                  >
+                    Tích hợp &amp; Thanh toán
+                  </button>{" "}
+                  để điền tài khoản VietQR động, Google Sheets Webhook và Telegram Bot / ntfy báo đơn về điện thoại.
                 </li>
               </ol>
             </div>
           </div>
+        )}
+
+        {/* TAB 1B: BRANDING & GLOBAL SEO (WHITE-LABEL READY) */}
+        {tab === "branding" && (
+          <AdminBrandingAndSeoPanel
+            setting={{
+              storeName: setting.storeName,
+              shortArea: setting.shortArea || "",
+              regionName: setting.regionName || "",
+              tagline: setting.tagline,
+              phone: setting.phone,
+              zaloUrl: setting.zaloUrl,
+              supportEmail: setting.supportEmail || "",
+              address: setting.address,
+              googleMapUrl: setting.googleMapUrl,
+              workingHours: setting.workingHours,
+              announcementText: setting.announcementText,
+              footerDescription: setting.footerDescription || "",
+              siteUrl: setting.siteUrl || "",
+              seoTitle: setting.seoTitle || "",
+              seoDescription: setting.seoDescription || "",
+              seoKeywords: setting.seoKeywords || "",
+            }}
+            onChangeSetting={(patch) =>
+              setSetting((prev) => ({ ...prev, ...patch }))
+            }
+            onSaveSetting={saveCurrentSettings}
+            saving={savingSettings}
+            brandSlots={brandSlots}
+            uploadingImage={uploadingImage}
+            onUploadSlotFile={uploadFile}
+            onUpdateSlot={handleUpdateSlot}
+            onOpenCdn={() => setTab("cdn")}
+            onPreviewImage={(url, title) => setPreviewImage({ url, title })}
+          />
         )}
 
         {/* TAB 2: LAPTOPS CRUD */}
@@ -1911,14 +2149,14 @@ export function AdminDashboardClient({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => startLaptopRefresh(() => router.refresh())}
-                  disabled={isRefreshingLaptops}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 font-hud text-xs text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={handleReloadLaptops}
+                  disabled={reloadingLaptops}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/45 bg-cyan-500/12 px-3 py-1.5 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
                 >
                   <RefreshCw
-                    className={`h-3.5 w-3.5 ${isRefreshingLaptops ? "animate-spin" : ""}`}
+                    className={`h-3.5 w-3.5 ${reloadingLaptops ? "animate-spin" : ""}`}
                   />
-                  Làm mới
+                  {reloadingLaptops ? "Đang tải..." : "Tải lại"}
                 </button>
                 <button
                   type="button"
@@ -1986,6 +2224,7 @@ export function AdminDashboardClient({
                     options={[
                       { value: "ALL", label: "Mọi trạng thái" },
                       { value: "AVAILABLE", label: "Còn hàng" },
+                      { value: "FEATURED", label: "Nổi bật Carousel" },
                       { value: "SOLD", label: "Đã bán" },
                       { value: "PREORDER", label: "Đặt trước" },
                       { value: "HIDDEN", label: "Đã ẩn" },
@@ -2002,7 +2241,9 @@ export function AdminDashboardClient({
                     }}
                     className="!w-full"
                     options={[
-                      { value: "newest", label: "Mới nhất" },
+                      { value: "newest", label: "Còn hàng lên đầu" },
+                      { value: "featured", label: "Nổi bật Carousel" },
+                      { value: "created_desc", label: "Mới đăng nhất" },
                       { value: "price_asc", label: "Giá tăng dần" },
                       { value: "price_desc", label: "Giá giảm dần" },
                       { value: "views", label: "Xem nhiều" },
@@ -2013,7 +2254,7 @@ export function AdminDashboardClient({
               </div>
 
               {hasLaptopFilter && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)]/60 pt-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t hairline-border pt-2 text-xs">
                   <span className="text-[var(--muted)]">
                     Tìm thấy{" "}
                     <strong className="text-[var(--amber)]">
@@ -2024,7 +2265,7 @@ export function AdminDashboardClient({
                   <button
                     type="button"
                     onClick={resetLaptopFilters}
-                    className="rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 px-2.5 py-1 font-hud text-[11px] text-[var(--red)] hover:bg-[var(--red)]/20"
+                    className="rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1 font-hud text-[11px] text-red-400 hover:bg-red-500/20"
                   >
                     Xóa bộ lọc
                   </button>
@@ -2062,7 +2303,7 @@ export function AdminDashboardClient({
                   size="middle"
                   columns={laptopColumns}
                   dataSource={filteredLaptops}
-                  scroll={{ x: 890 }}
+                  scroll={{ x: 980 }}
                   rowSelection={{
                     selectedRowKeys: selectedLaptopIds,
                     preserveSelectedRowKeys: true,
@@ -2151,14 +2392,14 @@ export function AdminDashboardClient({
                     <button
                       type="button"
                       onClick={() => openEditCategory(cat)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--amber)]/50 bg-[var(--amber)]/10 px-3 py-1.5 font-hud text-xs text-[var(--amber)]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/10 px-3 py-1.5 font-hud text-xs text-[var(--amber)]"
                     >
                       <Edit3 className="h-3.5 w-3.5" /> Sửa
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDeleteCategory(cat.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 px-2.5 py-1.5 font-hud text-xs text-[var(--red)]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1.5 font-hud text-xs text-red-400"
                       title="Xóa danh mục"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -2170,30 +2411,48 @@ export function AdminDashboardClient({
           </div>
         )}
 
-        {/* TAB 3: IMAGE SLOTS */}
+        {/* TAB 3: STOREFRONT BANNERS & HOMEPAGE LAYOUT */}
         {tab === "media" && (
-          <div className="space-y-4">
+          <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-hud text-lg font-bold text-[var(--amber)]">
-                  Các vị trí dùng hình ảnh trên Website ({slots.length})
+                  Giao diện Trang Chủ &amp; Banner Quảng Cáo ({bannerSlots.length} banner)
                 </h2>
                 <p className="text-xs text-[var(--muted)]">
-                  Cấu hình Logo, Banner trang chủ và các khối hiển thị cố định trên giao diện khách hàng.
+                  Quản lý Banner hiển thị trên trang chủ và cấu hình các nút chọn nhanh / danh mục nổi bật. (Logo, Favicon &amp; Ảnh OG SEO nằm tại tab{" "}
+                  <button
+                    type="button"
+                    onClick={() => setTab("branding")}
+                    className="font-semibold text-[var(--cyan)] underline hover:text-[var(--amber)]"
+                  >
+                    Thương hiệu &amp; SEO
+                  </button>
+                  ).
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setTab("cdn")}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3.5 py-2 font-hud text-xs font-semibold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
-              >
-                <Images className="h-3.5 w-3.5" />
-                Mở Thư viện CDN ({assets.length}) →
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTab("branding")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/10 px-3.5 py-2 font-hud text-xs font-semibold text-[var(--amber)] hover:bg-amber-500/20 transition-colors"
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  Đổi Logo / Favicon / OG SEO →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("cdn")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3.5 py-2 font-hud text-xs font-semibold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
+                >
+                  <Images className="h-3.5 w-3.5" />
+                  Mở Thư viện CDN ({assets.length}) →
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {slots.map((slot) => {
+              {bannerSlots.map((slot) => {
                 const defaultUrl = DEFAULT_SLOT_IMAGE_MAP[slot.slotKey] || null;
                 const effectiveUrl = slot.imageUrl || defaultUrl;
                 const isCustom = Boolean(slot.imageUrl);
@@ -2222,7 +2481,18 @@ export function AdminDashboardClient({
                       </div>
                     </div>
 
-                    <div className="aspect-video w-full overflow-hidden rounded-lg border border-[var(--border)]">
+                    <div
+                      onClick={() =>
+                        effectiveUrl &&
+                        setPreviewImage({ url: effectiveUrl, title: slot.label })
+                      }
+                      title={effectiveUrl ? "Bấm để xem ảnh lớn" : undefined}
+                      className={`group relative aspect-video w-full overflow-hidden rounded-lg border border-[var(--border)] ${
+                        effectiveUrl
+                          ? "cursor-zoom-in hover:border-cyan-400 transition-colors"
+                          : ""
+                      }`}
+                    >
                       <SmartMedia
                         src={effectiveUrl}
                         alt={slot.label}
@@ -2230,6 +2500,11 @@ export function AdminDashboardClient({
                         placeholderLabel={slot.label}
                         className="h-full w-full"
                       />
+                      {effectiveUrl && (
+                        <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded bg-black/65 px-2 py-1 font-hud text-[10px] text-cyan-300 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <ZoomIn className="h-3.5 w-3.5" /> Xem lớn
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2276,6 +2551,19 @@ export function AdminDashboardClient({
                 );
               })}
             </div>
+
+            <AdminStorefrontConfigPanel
+              categories={categories}
+              initialHomeQuickPicksJson={setting.homeQuickPicksJson}
+              initialHomePopularCategoriesJson={setting.homePopularCategoriesJson}
+              initialCatalogFiltersJson={setting.catalogFiltersJson}
+              onSaved={(updated) =>
+                setSetting((prev) => ({
+                  ...prev,
+                  ...updated,
+                }))
+              }
+            />
           </div>
         )}
 
@@ -2433,14 +2721,28 @@ export function AdminDashboardClient({
                               : "border-[var(--border)] bg-[var(--surface-2)]"
                           }`}
                         >
-                          <div className="relative aspect-video overflow-hidden rounded bg-black/40">
+                          <div className="relative aspect-video overflow-hidden rounded bg-black/40 group">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={a.url}
                               alt={a.altText}
                               loading="lazy"
-                              className="h-full w-full object-cover"
+                              onClick={() =>
+                                setPreviewImage({ url: a.url, title: a.filename })
+                              }
+                              title="Bấm để xem ảnh lớn"
+                              className="h-full w-full object-cover cursor-zoom-in"
                             />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewImage({ url: a.url, title: a.filename })
+                              }
+                              title="Phóng to ảnh"
+                              className="absolute right-1 bottom-1 rounded bg-black/70 p-1 text-cyan-300 opacity-0 group-hover:opacity-100 transition-opacity"
+                            >
+                              <ZoomIn className="h-3.5 w-3.5" />
+                            </button>
                             <div className="absolute left-1.5 top-1.5 rounded bg-black/65 p-0.5 leading-none">
                               <Checkbox
                                 checked={isSelected}
@@ -2912,7 +3214,9 @@ export function AdminDashboardClient({
             section="marketing"
             laptops={laptops}
             notify={notify}
-            onRefreshLaptops={() => router.refresh()}
+            onRefreshLaptops={handleReloadLaptops}
+            storeName={setting.storeName}
+            siteUrl={setting.siteUrl}
           />
         )}
 
@@ -2922,6 +3226,8 @@ export function AdminDashboardClient({
             section="blog"
             laptops={laptops}
             notify={notify}
+            storeName={setting.storeName}
+            siteUrl={setting.siteUrl}
           />
         )}
 
@@ -2931,6 +3237,8 @@ export function AdminDashboardClient({
             section="reviews"
             laptops={laptops}
             notify={notify}
+            storeName={setting.storeName}
+            siteUrl={setting.siteUrl}
           />
         )}
 
@@ -2939,75 +3247,124 @@ export function AdminDashboardClient({
           <AdminLiveChatPanel onUnreadCountChange={setChatUnreadCount} />
         )}
 
-        {/* TAB 5: SETTINGS & INTEGRATIONS */}
+        {/* TAB 4.6: TEST 15 BƯỚC */}
+        {tab === "testprocess" && (
+          <AdminTestProcessPanel
+            initialTestProcessJson={setting.testProcessJson}
+            notify={notify}
+            onSaved={(testProcessJson) =>
+              setSetting((prev) => ({
+                ...prev,
+                testProcessJson,
+              }))
+            }
+          />
+        )}
+
+        {/* TAB 5: INTEGRATIONS & PAYMENTS */}
         {tab === "settings" && (
           <div className="space-y-6">
+          <div className="hud-frame rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 border-cyan-400/35">
+            <div className="space-y-0.5">
+              <div className="font-hud text-xs font-bold uppercase tracking-wider text-[var(--cyan)] flex items-center gap-1.5">
+                <Globe className="h-4 w-4" />
+                Quản lý Thương hiệu, Tên miền &amp; SEO đã được tách riêng rõ ràng
+              </div>
+              <p className="text-xs text-[var(--muted)]">
+                Đổi Tên shop, Địa chỉ, Hotline, Zalo, Logo, Favicon, Ảnh OG và SEO toàn trang tại tab <strong>Thương hiệu &amp; SEO</strong>; chỉnh kệ trang chủ tại tab <strong>Giao diện &amp; Banner</strong>.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTab("branding")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/45 bg-cyan-500/12 px-3 py-1.5 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20"
+              >
+                <Globe className="h-3.5 w-3.5" />
+                Mở Thương hiệu &amp; SEO →
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("media")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/12 px-3 py-1.5 font-hud text-xs font-bold text-[var(--amber)] hover:bg-amber-500/20"
+              >
+                <ImageIcon className="h-3.5 w-3.5" />
+                Giao diện &amp; Banner →
+              </button>
+            </div>
+          </div>
+
           <form onSubmit={handleSaveSettings} className="space-y-6">
+            {/* Cấu hình VietQR Động cho thanh toán */}
             <div className="hud-frame hud-chamfer p-5 space-y-4">
-              <h2 className="font-hud text-base font-bold text-[var(--amber)]">
-                Thông tin cửa hàng & SEO
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex items-center gap-2">
+                <QrCode className="h-5 w-5 text-emerald-400" />
+                <h2 className="font-hud text-base font-bold text-emerald-300">
+                  1. Cấu hình Tài Khoản Ngân Hàng VietQR Động &amp; Tiền Cọc COD
+                </h2>
+              </div>
+              <p className="text-xs text-[var(--muted)]">
+                Khi khách chọn Chuyển khoản ngân hàng ở trang /thanh-toan, hệ thống tự động tạo mã QR VietQR chứa sẵn số tiền và mã đơn hàng.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                    Tên cửa hàng
+                    Mã Ngân Hàng (VietQR Bank ID)
                   </label>
                   <input
                     type="text"
-                    value={setting.storeName}
+                    value={setting.bankId || ""}
                     onChange={(e) =>
-                      setSetting({ ...setting, storeName: e.target.value })
+                      setSetting({ ...setting, bankId: e.target.value })
                     }
+                    placeholder="MB, VCB, TCB, ACB, TPB..."
                     className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                    SĐT / Hotline
+                    Số tài khoản nhận tiền
                   </label>
                   <input
                     type="text"
-                    value={setting.phone}
-                    onChange={(e) => setSetting({ ...setting, phone: e.target.value })}
-                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                    Địa chỉ cửa hàng
-                  </label>
-                  <input
-                    type="text"
-                    value={setting.address}
+                    value={setting.bankAccountNo || ""}
                     onChange={(e) =>
-                      setSetting({ ...setting, address: e.target.value })
+                      setSetting({ ...setting, bankAccountNo: e.target.value })
                     }
+                    placeholder="Nhập số tài khoản ngân hàng"
                     className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                    Link Google Map
+                    Tên chủ tài khoản (Không dấu)
                   </label>
                   <input
                     type="text"
-                    value={setting.googleMapUrl}
+                    value={setting.bankAccountName || ""}
                     onChange={(e) =>
-                      setSetting({ ...setting, googleMapUrl: e.target.value })
+                      setSetting({ ...setting, bankAccountName: e.target.value })
                     }
-                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
+                    placeholder="NGUYEN VAN A"
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm uppercase"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                    Link Zalo
+                    Mức đặt cọc giao hàng COD (VNĐ — 0 để tắt)
                   </label>
                   <input
-                    type="text"
-                    value={setting.zaloUrl}
+                    type="number"
+                    min={0}
+                    step={50000}
+                    value={setting.codDepositAmount ?? 300000}
                     onChange={(e) =>
-                      setSetting({ ...setting, zaloUrl: e.target.value })
+                      setSetting({
+                        ...setting,
+                        codDepositAmount: Math.max(0, Number(e.target.value) || 0),
+                      })
                     }
+                    placeholder="300000"
                     className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
                   />
                 </div>
@@ -3018,12 +3375,12 @@ export function AdminDashboardClient({
             <div className="hud-frame hud-chamfer p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-hud text-base font-bold text-[var(--teal)]">
-                  Đồng bộ đơn hàng về Google Sheets
+                  2. Đồng bộ đơn hàng về Google Sheets
                 </h2>
                 <button
                   type="button"
                   onClick={() => handleTestIntegration("sheets")}
-                  className="rounded-lg border border-[var(--teal)]/60 bg-[var(--teal)]/15 px-3 py-1.5 font-hud text-xs text-[var(--teal)]"
+                  className="rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-3 py-1.5 font-hud text-xs text-[var(--teal)]"
                 >
                   Gửi dòng Test vào Sheets
                 </button>
@@ -3054,11 +3411,11 @@ export function AdminDashboardClient({
               </details>
             </div>
 
-            {/* Thông báo về điện thoại */}
+            {/* Thông báo về điện thoại & CDN */}
             <div className="hud-frame hud-chamfer p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-hud text-base font-bold text-cyan-300">
-                  Nhận thông báo khách mua hàng trên điện thoại
+                  3. Nhận thông báo đơn hàng trên điện thoại &amp; Nguồn lưu ảnh CDN
                 </h2>
                 <button
                   type="button"
@@ -3108,7 +3465,7 @@ export function AdminDashboardClient({
                     onChange={(e) =>
                       setSetting({ ...setting, ntfyTopic: e.target.value })
                     }
-                    placeholder="vd: laptop-tan-binh-orders-0817762211"
+                    placeholder="vd: shop-laptop-orders-secret"
                     className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
                   />
                 </div>
@@ -3131,103 +3488,15 @@ export function AdminDashboardClient({
               </div>
             </div>
 
-            {/* Cấu hình VietQR Động cho thanh toán */}
-            <div className="hud-frame hud-chamfer p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <QrCode className="h-5 w-5 text-emerald-400" />
-                <h2 className="font-hud text-base font-bold text-emerald-300">
-                  Cấu hình Tài Khoản Ngân Hàng VietQR Động (NEW-04)
-                </h2>
-              </div>
-              <p className="text-xs text-[var(--muted)]">
-                Khi khách chọn Chuyển khoản ngân hàng ở trang /thanh-toan, hệ thống tự động tạo mã QR VietQR chứa sẵn số tiền và mã đơn hàng.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                    Mã Ngân Hàng (VietQR Bank ID)
-                  </label>
-                  <input
-                    type="text"
-                    value={setting.bankId || ""}
-                    onChange={(e) =>
-                      setSetting({ ...setting, bankId: e.target.value })
-                    }
-                    placeholder="MB, VCB, TCB, ACB, TPB..."
-                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                    Số tài khoản nhận tiền
-                  </label>
-                  <input
-                    type="text"
-                    value={setting.bankAccountNo || ""}
-                    onChange={(e) =>
-                      setSetting({ ...setting, bankAccountNo: e.target.value })
-                    }
-                    placeholder="Ví dụ: 0817762211"
-                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                    Tên chủ tài khoản (Không dấu)
-                  </label>
-                  <input
-                    type="text"
-                    value={setting.bankAccountName || ""}
-                    onChange={(e) =>
-                      setSetting({ ...setting, bankAccountName: e.target.value })
-                    }
-                    placeholder="NGUYEN VAN A"
-                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                    Mức đặt cọc giao hàng COD (VNĐ — 0 để tắt)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={50000}
-                    value={setting.codDepositAmount ?? 300000}
-                    onChange={(e) =>
-                      setSetting({
-                        ...setting,
-                        codDepositAmount: Math.max(0, Number(e.target.value) || 0),
-                      })
-                    }
-                    placeholder="300000"
-                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-            </div>
-
             <button
               type="submit"
-              className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-6 py-3 font-hud text-sm uppercase"
+              disabled={savingSettings}
+              className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-6 py-3 font-hud text-sm uppercase disabled:opacity-60"
             >
               <CheckCircle2 className="h-4 w-4" />
-              Lưu Tất Cả Cấu Hình
+              {savingSettings ? "Đang lưu cấu hình..." : "Lưu Cấu Hình Tích Hợp & Thanh Toán"}
             </button>
           </form>
-
-          <AdminStorefrontConfigPanel
-            categories={categories}
-            initialHomeQuickPicksJson={setting.homeQuickPicksJson}
-            initialHomePopularCategoriesJson={setting.homePopularCategoriesJson}
-            initialCatalogFiltersJson={setting.catalogFiltersJson}
-            onSaved={(updated) =>
-              setSetting((prev) => ({
-                ...prev,
-                ...updated,
-              }))
-            }
-          />
           </div>
         )}
 
@@ -3488,7 +3757,7 @@ export function AdminDashboardClient({
                               upgradeFieldArray.append({
                                 id: `upg-${Date.now()}-ram8`,
                                 label: "Nâng cấp thêm RAM +8GB",
-                                price: 550000,
+                                price: "",
                               })
                             }
                             className="rounded border border-cyan-400/40 bg-cyan-500/10 px-2 py-1 font-hud text-[10px] font-bold text-cyan-300 hover:bg-cyan-500/20"
@@ -3501,7 +3770,7 @@ export function AdminDashboardClient({
                               upgradeFieldArray.append({
                                 id: `upg-${Date.now()}-ssd512`,
                                 label: "Nâng cấp SSD 512GB NVMe",
-                                price: 650000,
+                                price: "",
                               })
                             }
                             className="rounded border border-cyan-400/40 bg-cyan-500/10 px-2 py-1 font-hud text-[10px] font-bold text-cyan-300 hover:bg-cyan-500/20"
@@ -3514,10 +3783,10 @@ export function AdminDashboardClient({
                               upgradeFieldArray.append({
                                 id: `upg-${Date.now()}`,
                                 label: "",
-                                price: 0,
+                                price: "",
                               })
                             }
-                            className="inline-flex items-center gap-1 rounded border border-[var(--amber)]/50 bg-[var(--amber)]/15 px-2.5 py-1 font-hud text-[10px] font-bold text-[var(--amber)] hover:bg-[var(--amber)]/25"
+                            className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 font-hud text-[10px] font-bold text-[var(--amber)] hover:bg-amber-500/25"
                           >
                             <Plus className="h-3 w-3" /> Thêm gói
                           </button>
@@ -3544,13 +3813,12 @@ export function AdminDashboardClient({
                                 />
                               </div>
                               <div className="col-span-4">
-                                <input
-                                  type="number"
-                                  min={0}
+                                <RhfNumber
+                                  control={laptopHookForm.control}
+                                  name={`upgradeOptions.${idx}.price`}
                                   step={50000}
-                                  {...laptopHookForm.register(`upgradeOptions.${idx}.price`)}
+                                  currency
                                   placeholder="Giá cộng thêm (VNĐ)"
-                                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs text-[var(--amber)] font-hud"
                                 />
                               </div>
                               <div className="col-span-1 flex justify-end">
@@ -3615,7 +3883,21 @@ export function AdminDashboardClient({
                       </div>
 
                       <div className="flex flex-col sm:flex-row items-center gap-4">
-                        <div className="w-44 aspect-video overflow-hidden rounded-lg border border-[var(--border)] shrink-0">
+                        <div
+                          onClick={() =>
+                            watchedCover &&
+                            setPreviewImage({
+                              url: watchedCover,
+                              title: watchedTitle || "Ảnh bìa sản phẩm",
+                            })
+                          }
+                          title={watchedCover ? "Bấm để xem ảnh lớn" : undefined}
+                          className={`w-44 aspect-video overflow-hidden rounded-lg border border-[var(--border)] shrink-0 ${
+                            watchedCover
+                              ? "cursor-zoom-in hover:border-cyan-400 transition-colors"
+                              : ""
+                          }`}
+                        >
                           <SmartMedia
                             src={watchedCover || null}
                             alt="Preview"
@@ -3692,7 +3974,18 @@ export function AdminDashboardClient({
                                 className="relative aspect-video overflow-hidden rounded border border-[var(--border)]"
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={url} alt="" className="h-full w-full object-cover" />
+                                <img
+                                  src={url}
+                                  alt=""
+                                  onClick={() =>
+                                    setPreviewImage({
+                                      url,
+                                      title: `${watchedTitle || "Album sản phẩm"} (#${idx + 1})`,
+                                    })
+                                  }
+                                  title="Bấm để xem ảnh lớn"
+                                  className="h-full w-full object-cover cursor-zoom-in"
+                                />
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -3731,10 +4024,10 @@ export function AdminDashboardClient({
                           <button
                             type="button"
                             onClick={() => {
-                              faqFieldArray.replace(DEFAULT_LAPTOP_FAQS);
-                              toast.success("Đã nạp bộ 4 câu hỏi FAQ mặc định!");
+                              faqFieldArray.replace(defaultLaptopFaqs);
+                              toast.success("Đã nạp bộ 4 câu hỏi FAQ mặc định theo thương hiệu!");
                             }}
-                            className="inline-flex items-center gap-1 rounded border border-[var(--amber)]/50 bg-[var(--amber)]/10 px-2.5 py-1 font-hud text-[11px] text-[var(--amber)] hover:bg-[var(--amber)]/20"
+                            className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-500/10 px-2.5 py-1 font-hud text-[11px] text-[var(--amber)] hover:bg-amber-500/20"
                           >
                             Nạp bộ FAQ mẫu
                           </button>
@@ -3850,10 +4143,13 @@ export function AdminDashboardClient({
                               Xem trước trên Google
                             </div>
                             <div className="text-[11px] text-[var(--teal)] truncate">
-                              laptoptanbinh.vn/laptop/{watchedSlug || "tu-dong-tao-slug"}
+                              {(setting.siteUrl?.trim() || "https://tenmien-cua-ban.vn")
+                                .replace(/^https?:\/\//i, "")
+                                .replace(/\/+$/, "")}
+                              /laptop/{watchedSlug || "tu-dong-tao-slug"}
                             </div>
                             <div className="text-sm font-semibold text-cyan-300 line-clamp-1">
-                              {watchedMetaTitle || `${watchedTitle} | Laptop Tân Bình`}
+                              {watchedMetaTitle || `${watchedTitle} | ${setting.storeName}`}
                             </div>
                             <div className="text-xs text-[var(--muted)] line-clamp-2">
                               {watchedMetaDescription ||
@@ -4289,6 +4585,53 @@ export function AdminDashboardClient({
           toast.success(`Đã áp dụng bộ ${faqs.length} câu hỏi FAQ!`);
         }}
       />
+
+      {/* ADMIN LARGE IMAGE PREVIEW MODAL */}
+      {previewImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewImage.title}
+          onClick={() => setPreviewImage(null)}
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex max-h-[92vh] max-w-[94vw] flex-col items-center gap-3"
+          >
+            <div className="flex w-full max-w-4xl items-center justify-between gap-3 rounded-xl border border-cyan-400/35 bg-[#070d1c]/95 px-4 py-2.5 text-slate-100 shadow-2xl">
+              <div className="min-w-0 truncate font-hud text-xs sm:text-sm font-bold text-cyan-300">
+                {previewImage.title}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={previewImage.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 font-hud text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                >
+                  <ExternalLink className="h-3 w-3" /> Mở tab mới
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewImage(null)}
+                  aria-label="Đóng xem ảnh lớn"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-slate-200 hover:border-red-400/50 hover:bg-red-500/20 hover:text-red-200"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewImage.url}
+              alt={previewImage.title}
+              className="max-h-[80vh] max-w-[92vw] rounded-xl border border-white/15 bg-[#050811]/90 object-contain shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

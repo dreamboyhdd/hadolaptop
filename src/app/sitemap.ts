@@ -1,15 +1,15 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
+import { getSiteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(
-    /\/+$/,
-    ""
-  );
-
-  const [laptops, categories, blogPosts] = await Promise.all([
+  const [setting, laptops, categories, blogPosts] = await Promise.all([
+    prisma.siteSetting.findUnique({
+      where: { id: "default" },
+      select: { siteUrl: true },
+    }),
     prisma.laptopPost.findMany({
       where: { status: { not: "HIDDEN" } },
       select: { slug: true, updatedAt: true },
@@ -22,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       select: { slug: true, updatedAt: true },
     }),
   ]);
+  const siteUrl = getSiteUrl(setting?.siteUrl);
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {

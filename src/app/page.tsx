@@ -21,6 +21,11 @@ import {
 import { buildGoogleMapEmbedUrl, formatVnd } from "@/lib/format";
 import { parseHomeQuickPicks } from "@/lib/storefront-config";
 import { buildComputerStoreJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
+import {
+  ensureAutoFlashSaleSynced,
+  normalizeLaptopDisplayPricing,
+} from "@/lib/auto-flash-sale";
+import { deriveShortArea } from "@/lib/brand-defaults";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +36,9 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [{ setting, slotMap, categories, recentLaptops }, allLaptops, latestBlogs] = await Promise.all([
+  await ensureAutoFlashSaleSynced();
+
+  const [{ setting, slotMap, categories, recentLaptops }, rawLaptops, latestBlogs] = await Promise.all([
     getStoreShellData(),
     prisma.laptopPost.findMany({
       where: { status: { not: "HIDDEN" } },
@@ -60,6 +67,32 @@ export default async function HomePage() {
   const heroSlot = slotMap.get("hero_banner");
   const promoSlot = slotMap.get("promo_banner");
 
+  const nowDate = new Date();
+  const nowMs = nowDate.getTime();
+  const flashSaleItems = rawLaptops
+    .filter(
+      (l) =>
+        l.status === "AVAILABLE" &&
+        l.flashSalePrice != null &&
+        l.flashSalePrice > 0 &&
+        l.flashSalePrice < l.price &&
+        l.flashSaleEndsAt != null &&
+        l.flashSaleEndsAt > nowDate
+    )
+    .map((l) => ({
+      ...l,
+      flashSalePrice: l.flashSalePrice as number,
+      flashSaleEndsAt: (l.flashSaleEndsAt as Date).toISOString(),
+    }));
+
+  // Đồng bộ giá Flash Sale trên toàn bộ kệ sản phẩm Trang chủ (Hero, Danh mục, Máy mới, Xem nhiều)
+  const allLaptops = rawLaptops.map((l) => normalizeLaptopDisplayPricing(l, nowMs));
+  const shortArea = deriveShortArea(
+    setting.shortArea,
+    setting.address,
+    setting.storeName
+  );
+
   const availableCount = allLaptops.filter((l) => l.status === "AVAILABLE").length;
   const totalViews = allLaptops.reduce((sum, l) => sum + l.views, 0);
   const totalOrders = allLaptops.reduce((sum, l) => sum + l.ordersCount, 0);
@@ -71,22 +104,6 @@ export default async function HomePage() {
     .filter((l) => l.status === "AVAILABLE")
     .slice(0, 5);
   const topViews = [...allLaptops].sort((a, b) => b.views - a.views).slice(0, 5);
-
-  const nowDate = new Date();
-  const flashSaleItems = allLaptops
-    .filter(
-      (l) =>
-        l.status === "AVAILABLE" &&
-        l.flashSalePrice != null &&
-        l.flashSalePrice > 0 &&
-        l.flashSaleEndsAt != null &&
-        l.flashSaleEndsAt > nowDate
-    )
-    .map((l) => ({
-      ...l,
-      flashSalePrice: l.flashSalePrice as number,
-      flashSaleEndsAt: (l.flashSaleEndsAt as Date).toISOString(),
-    }));
 
   const storeJsonLd = buildComputerStoreJsonLd(setting, {
     logoUrl: logoSlot?.imageUrl,
@@ -130,14 +147,14 @@ export default async function HomePage() {
               { icon: CheckCircle2, title: "Máy nguyên zin 100%", sub: "Kiểm tra kỹ 15 bước →", color: "text-[var(--teal)]", bg: "bg-emerald-500/12", href: "/quy-trinh-test" },
               { icon: RefreshCw, title: "Bao test 7 ngày", sub: "Lỗi đổi máy hoặc hoàn tiền", color: "text-[var(--cyan)]", bg: "bg-[var(--cyan-soft)]", href: "/quy-trinh-test" },
               { icon: ShieldCheck, title: "Bảo hành 1 - 12 tháng", sub: "Hỗ trợ phần mềm trọn đời", color: "text-[var(--amber)]", bg: "bg-amber-500/12", href: "/quy-trinh-test" },
-              { icon: MapPin, title: "Xem máy trực tiếp", sub: "30/7 Nguyễn Hiến Lê, Tân Bình", color: "text-purple-400", bg: "bg-purple-500/12", href: "/dat-lich" },
+              { icon: MapPin, title: "Xem máy trực tiếp", sub: setting.address, color: "text-purple-400", bg: "bg-purple-500/12", href: "/dat-lich" },
             ].map((trust) => {
               const Icon = trust.icon;
               return (
                 <CyberStaggerItem key={trust.title}>
                   <Link
                     href={trust.href}
-                    className="liquid-glass group flex h-full items-center gap-3 rounded-2xl px-3.5 py-2.5 hover:border-[var(--cyan)] hover:-translate-y-0.5 hover:shadow-[0_8px_24px_var(--neon-shadow)] transition-all duration-200"
+                    className="liquid-glass group flex h-full items-center gap-3 rounded-2xl px-3.5 py-2.5 hover:border-[var(--cyan)] hover:shadow-[0_8px_24px_var(--neon-shadow)] transition-[border-color,box-shadow] duration-200"
                   >
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${trust.bg}`}>
                       <Icon className={`h-4.5 w-4.5 ${trust.color} group-hover:scale-110 transition-transform`} />
@@ -364,7 +381,7 @@ export default async function HomePage() {
                   <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--teal)]/50 bg-[var(--teal)]/15 px-3 py-1 font-hud text-xs text-[var(--teal)]">
                     <NeonPulseBeacon />
                     <ShieldCheck className="h-4 w-4" />
-                    ĐẾN TRẢI NGHIỆM MÁY TRỰC TIẾP TẠI TÂN BÌNH
+                    ĐẾN TRẢI NGHIỆM MÁY TRỰC TIẾP TẠI {shortArea.toUpperCase()}
                   </div>
                   <h2 className="font-hud text-xl sm:text-2xl font-bold text-[var(--text)]">
                     {setting.address}

@@ -33,14 +33,18 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const post = await getBlogPostBySlug(slug);
+  const [post, { setting, slotMap }] = await Promise.all([
+    getBlogPostBySlug(slug),
+    getStoreShellData(),
+  ]);
   if (!post || !post.published) return { title: "Không tìm thấy bài viết" };
   const title = post.metaTitle || post.title;
   const description = post.metaDescription || post.excerpt;
   const canonicalPath = `/tin-tuc/${post.slug}`;
   const ogImage = resolveOgImageUrl(
     post.coverImageUrl,
-    DEFAULT_SLOT_IMAGE_MAP.seo_og_default
+    slotMap.get("seo_og_default")?.imageUrl || DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
+    setting.siteUrl
   );
 
   return {
@@ -53,7 +57,7 @@ export async function generateMetadata({
       title,
       description,
       type: "article",
-      url: toAbsoluteUrl(canonicalPath),
+      url: toAbsoluteUrl(canonicalPath, setting.siteUrl),
       publishedTime: post.createdAt.toISOString(),
       modifiedTime: post.updatedAt.toISOString(),
       images: ogImage
@@ -110,14 +114,18 @@ export default async function BlogDetailPage({
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
     storeName: shell.setting.storeName,
+    siteUrl: shell.setting.siteUrl,
     logoUrl: logoSlot?.imageUrl,
   });
 
-  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-    { name: "Trang chủ", path: "/" },
-    { name: "Tin tức & Cẩm nang", path: "/tin-tuc" },
-    { name: post.title, path: `/tin-tuc/${post.slug}` },
-  ]);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Trang chủ", path: "/" },
+      { name: "Tin tức & Cẩm nang", path: "/tin-tuc" },
+      { name: post.title, path: `/tin-tuc/${post.slug}` },
+    ],
+    shell.setting.siteUrl
+  );
 
   return (
     <div className="min-h-screen flex flex-col hud-hex-bg">

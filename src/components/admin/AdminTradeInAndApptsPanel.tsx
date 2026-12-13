@@ -6,15 +6,18 @@ import {
   CalendarClock,
   CheckCircle2,
   Edit3,
+  ExternalLink,
   Phone,
   RefreshCw,
   Repeat,
   Search,
   Trash2,
   Wrench,
+  X,
 } from "lucide-react";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
 import { formatDateTimeVi, formatVnd, parseJsonSafe } from "@/lib/format";
+import { CHARGER_TYPE_LABELS } from "@/lib/trade-in-estimate";
 
 interface TradeInRow {
   id: string;
@@ -25,10 +28,20 @@ interface TradeInRow {
   cpu: string;
   ram: string;
   ssd: string;
+  gpu?: string;
+  batteryInfo?: string;
+  chargerType?: string;
+  chargerNote?: string;
+  screenSize?: string;
+  screenResolution?: string;
+  screenRefreshRate?: string;
+  screenNote?: string;
+  isFullbox?: boolean;
   conditionGrade: string;
   estimatedMin: number;
   estimatedMax: number;
   targetLaptopId: string | null;
+  targetTitle?: string;
   note: string;
   imageUrls: string;
   status: string;
@@ -93,7 +106,7 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
     return tradeIns.filter((item) => {
       if (tradeStatusFilter !== "ALL" && item.status !== tradeStatusFilter) return false;
       if (q) {
-        const hay = `${item.customerName} ${item.customerPhone} ${item.deviceBrand} ${item.deviceModel} ${item.cpu}`.toLowerCase();
+        const hay = `${item.customerName} ${item.customerPhone} ${item.deviceBrand} ${item.deviceModel} ${item.cpu} ${item.gpu || ""} ${item.targetTitle || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -143,6 +156,7 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
     title: string;
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [previewImg, setPreviewImg] = useState<{ url: string; title: string } | null>(null);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -290,10 +304,10 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
           type="button"
           onClick={fetchAll}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 font-hud text-xs text-[var(--text)] hover:border-cyan-400"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/45 bg-cyan-500/12 px-3 py-1.5 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          Làm mới
+          {loading ? "Đang tải..." : "Tải lại"}
         </button>
       </div>
 
@@ -347,8 +361,32 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
                     <div>
-                      <div className="font-hud text-sm font-bold text-[var(--text)]">
-                        {item.deviceBrand} — {item.deviceModel}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-hud text-sm font-bold text-[var(--text)]">
+                          {item.deviceBrand} — {item.deviceModel}
+                        </span>
+                        {item.isFullbox && (
+                          <span className="rounded-full border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 font-hud text-[10px] font-bold text-[var(--amber)]">
+                            FULLBOX
+                          </span>
+                        )}
+                        {item.chargerType && (
+                          <span
+                            className={`rounded-full border px-2 py-0.5 font-hud text-[10px] font-bold ${
+                              item.chargerType === "ORIGINAL"
+                                ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-300"
+                                : item.chargerType === "REPLACEMENT"
+                                ? "border-amber-400/45 bg-amber-500/15 text-[var(--amber)]"
+                                : "border-red-400/45 bg-red-500/15 text-red-300"
+                            }`}
+                          >
+                            {item.chargerType === "ORIGINAL"
+                              ? "Sạc chính hãng"
+                              : item.chargerType === "REPLACEMENT"
+                              ? "Sạc lô"
+                              : "Không sạc"}
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-[var(--muted)] mt-0.5">
                         Gửi lúc {formatDateTimeVi(item.createdAt)} • Ngoại hình:{" "}
@@ -416,9 +454,56 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
                         </a>
                       </div>
                       <div className="text-[var(--muted)]">
-                        Cấu hình: {item.cpu || "Chưa rõ CPU"} •{" "}
-                        {item.ram || "Chưa rõ RAM"} • {item.ssd || "Chưa rõ SSD"}
+                        <strong className="text-[var(--text)]">Cấu hình:</strong>{" "}
+                        {[
+                          item.cpu || "Chưa rõ CPU",
+                          item.ram || "Chưa rõ RAM",
+                          item.ssd || "Chưa rõ SSD",
+                          item.gpu ? `GPU: ${item.gpu}` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" • ")}
                       </div>
+                      {(item.screenSize ||
+                        item.screenResolution ||
+                        item.screenRefreshRate ||
+                        item.screenNote) && (
+                        <div className="text-[var(--muted)]">
+                          <strong className="text-[var(--text)]">Màn hình:</strong>{" "}
+                          {[
+                            item.screenSize,
+                            item.screenResolution,
+                            item.screenRefreshRate,
+                            item.screenNote,
+                          ]
+                            .filter(Boolean)
+                            .join(" • ")}
+                        </div>
+                      )}
+                      {item.batteryInfo && (
+                        <div className="text-[var(--muted)]">
+                          <strong className="text-[var(--text)]">Pin:</strong>{" "}
+                          {item.batteryInfo}
+                        </div>
+                      )}
+                      {(item.chargerType || item.chargerNote) && (
+                        <div className="text-[var(--muted)]">
+                          <strong className="text-[var(--text)]">Sạc:</strong>{" "}
+                          {[
+                            item.chargerType
+                              ? CHARGER_TYPE_LABELS[item.chargerType] || item.chargerType
+                              : "",
+                            item.chargerNote,
+                          ]
+                            .filter(Boolean)
+                            .join(" — ")}
+                        </div>
+                      )}
+                      {item.targetTitle && (
+                        <div className="text-emerald-300 font-medium">
+                          ✨ Muốn đổi lên (Sẵn hàng): <strong>{item.targetTitle}</strong>
+                        </div>
+                      )}
                       {item.note && (
                         <div className="text-cyan-300">Ghi chú khách: {item.note}</div>
                       )}
@@ -437,19 +522,25 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
                       {photos.length > 0 && (
                         <div className="flex flex-wrap gap-2 pt-1">
                           {photos.map((url, idx) => (
-                            <a
+                            <button
                               key={idx}
-                              href={url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="block h-14 w-14 overflow-hidden rounded-lg border border-[var(--border)]"
+                              type="button"
+                              onClick={() =>
+                                setPreviewImg({
+                                  url,
+                                  title: `${item.deviceBrand} ${item.deviceModel} — Ảnh #${idx + 1}`,
+                                })
+                              }
+                              title="Bấm để xem ảnh lớn"
+                              className="block h-14 w-14 overflow-hidden rounded-lg border border-[var(--border)] cursor-zoom-in hover:border-cyan-400 transition-colors"
                             >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={url}
                                 alt="Ảnh thu cũ"
                                 className="h-full w-full object-cover"
                               />
-                            </a>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -725,6 +816,51 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDelete}
       />
+
+      {previewImg && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewImg.title}
+          onClick={() => setPreviewImg(null)}
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex max-h-[92vh] max-w-[94vw] flex-col items-center gap-3"
+          >
+            <div className="flex w-full max-w-4xl items-center justify-between gap-3 rounded-xl border border-cyan-400/35 bg-[#070d1c]/95 px-4 py-2.5 text-slate-100 shadow-2xl">
+              <div className="min-w-0 truncate font-hud text-xs sm:text-sm font-bold text-cyan-300">
+                {previewImg.title}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={previewImg.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 font-hud text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                >
+                  <ExternalLink className="h-3 w-3" /> Mở tab mới
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewImg(null)}
+                  aria-label="Đóng xem ảnh lớn"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-slate-200 hover:border-red-400/50 hover:bg-red-500/20 hover:text-red-200"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewImg.url}
+              alt={previewImg.title}
+              className="max-h-[80vh] max-w-[92vw] rounded-xl border border-white/15 bg-[#050811]/90 object-contain shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

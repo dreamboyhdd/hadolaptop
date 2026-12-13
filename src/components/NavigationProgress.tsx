@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
 
 /**
  * Top Cyberpunk Neon Progress Bar + delayed floating status badge during App Router navigation.
@@ -124,22 +123,40 @@ export function NavigationProgress() {
     <>
       <div
         aria-hidden="true"
-        className="fixed inset-x-0 top-0 z-[9999] h-[3px] pointer-events-none bg-transparent"
+        className="on-dark-bg fixed inset-x-0 top-0 z-[9999] h-[2.5px] pointer-events-none bg-transparent"
       >
         <div
-          className="h-full bg-gradient-to-r from-[var(--cyan)] via-purple-400 to-[var(--amber)] shadow-[0_0_14px_rgba(37,244,238,0.85)] transition-all duration-200 ease-out"
+          className="relative h-full bg-gradient-to-r from-cyan-400 via-indigo-400 to-teal-300 shadow-[0_0_12px_rgba(56,189,248,0.8)] transition-[width] duration-200 ease-out"
           style={{ width: `${progress}%` }}
-        />
+        >
+          <span className="absolute right-0 top-1/2 h-2 w-8 -translate-y-1/2 rounded-full bg-white/80 blur-[3px]" />
+        </div>
       </div>
 
       {showPill && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-[9998] pointer-events-none inline-flex items-center gap-2 rounded-full border border-cyan-400/55 bg-[var(--surface)]/95 px-4 py-1.5 font-hud text-xs font-bold text-[var(--cyan)] shadow-[0_6px_24px_rgba(6,16,31,0.65)] backdrop-blur-md"
+          aria-label="Đang chuyển trang"
+          className="on-dark-bg fixed inset-0 z-[9998] flex items-center justify-center bg-[#050811]/55 backdrop-blur-[2px] transition-opacity duration-150"
         >
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber)]" />
-          <span>Đang chuyển trang...</span>
+          <span className="relative flex h-11 w-11 items-center justify-center">
+            <span
+              className="on-dark-bg absolute inset-0 rounded-full border-[2.5px] animate-spin drop-shadow-[0_0_10px_rgba(56,189,248,0.75)]"
+              style={{
+                borderColor: "rgba(56, 189, 248, 0.2)",
+                borderTopColor: "#38bdf8",
+                borderRightColor: "#818cf8",
+              }}
+            />
+            <span
+              className="on-dark-bg h-6 w-6 rounded-full border-2 animate-[spin_0.75s_linear_infinite_reverse]"
+              style={{
+                borderColor: "transparent",
+                borderBottomColor: "rgba(94, 234, 212, 0.88)",
+              }}
+            />
+          </span>
         </div>
       )}
     </>

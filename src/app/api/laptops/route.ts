@@ -10,6 +10,8 @@ import {
   hasAdvancedPostFilter,
 } from "@/lib/laptop-filter";
 import { invalidateStoreShellCache } from "@/lib/store-data";
+import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
+import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 
 const laptopInputSchema = z.object({
   title: z.string().min(3).max(200),
@@ -57,6 +59,7 @@ const laptopInputSchema = z.object({
 });
 
 export async function GET(req: NextRequest) {
+  await ensureAutoFlashSaleSynced();
   const { searchParams } = new URL(req.url);
   const category = searchParams.get("category");
   const brand = searchParams.get("brand");
@@ -83,6 +86,19 @@ export async function GET(req: NextRequest) {
   if (includeHidden) {
     const session = await getAdminSession();
     canViewHidden = Boolean(session);
+  }
+
+  if (canViewHidden && searchParams.get("all") === "1") {
+    const allLaptops = await prisma.laptopPost.findMany({
+      include: { category: true },
+      orderBy: { createdAt: "desc" },
+    });
+    return NextResponse.json({
+      laptops: allLaptops,
+      total: allLaptops.length,
+      page: 1,
+      totalPages: 1,
+    });
   }
 
   const minPrice = minPriceRaw && Number.isFinite(Number(minPriceRaw)) ? Number(minPriceRaw) : null;
@@ -176,6 +192,12 @@ export async function POST(req: NextRequest) {
   const finalSlug = slugRes.slug;
 
   try {
+    const setting = await prisma.siteSetting.findUnique({
+      where: { id: "default" },
+      select: { storeName: true },
+    });
+    const storeName = setting?.storeName || DEFAULT_BRAND.storeName;
+
     const laptop = await prisma.laptopPost.create({
       data: {
         title: data.title,
@@ -211,7 +233,7 @@ export async function POST(req: NextRequest) {
         coverImageUrl: data.coverImageUrl || null,
         galleryImages: JSON.stringify(data.galleryImages ?? []),
         placeholderColor: data.placeholderColor,
-        metaTitle: data.metaTitle || `${data.title} | Laptop Tân Bình`,
+        metaTitle: data.metaTitle || `${data.title} | ${storeName}`,
         metaDescription:
           data.metaDescription || truncateSafe(data.shortSummary, 155),
       },

@@ -6,6 +6,8 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { sendPhoneNotification, syncOrderToGoogleSheets } from "@/lib/integrations";
 import { parseJsonSafe } from "@/lib/format";
 import { computeCouponDiscount } from "@/lib/coupon";
+import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
+import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 
 const createOrderSchema = z.object({
   customerName: z.string().trim().min(2, "Vui lòng nhập họ tên").max(100),
@@ -50,10 +52,15 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  await ensureAutoFlashSaleSynced();
+  const setting = await prisma.siteSetting.findUnique({ where: { id: "default" } });
+  const storePhone = setting?.phone || DEFAULT_BRAND.phone;
+  const storeAddress = setting?.address || DEFAULT_BRAND.address;
+
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   if (!checkRateLimit(`order:${ip}`, 8, 10 * 60 * 1000)) {
     return NextResponse.json(
-      { error: "Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau vài phút hoặc gọi 0817762211." },
+      { error: `Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau vài phút hoặc gọi ${storePhone}.` },
       { status: 429 }
     );
   }
@@ -106,27 +113,16 @@ export async function POST(req: NextRequest) {
     const baseUnitPrice =
       laptop.flashSalePrice &&
       laptop.flashSalePrice > 0 &&
+      laptop.flashSalePrice < laptop.price &&
       laptop.flashSaleEndsAt &&
       laptop.flashSaleEndsAt > nowCheck
         ? laptop.flashSalePrice
         : laptop.price;
 
-    // Verify selected hardware upgrades against laptop.upgradeOptions (or standard shop upgrades)
-    const parsedUpgrades = parseJsonSafe<
+    // Verify selected hardware upgrades against laptop.upgradeOptions
+    const availableUpgrades = parseJsonSafe<
       Array<{ id: string; label: string; price: number }>
     >(laptop.upgradeOptions, []);
-    const availableUpgrades =
-      parsedUpgrades.length > 0
-        ? parsedUpgrades
-        : [
-            { id: "ram-16", label: "Nâng cấp lên RAM 16GB", price: 550000 },
-            { id: "ssd-1tb", label: "Nâng cấp SSD NVMe 1TB", price: 950000 },
-            {
-              id: "mouse-pro",
-              label: "Kèm Chuột không dây + Túi chống sốc cao cấp",
-              price: 250000,
-            },
-          ];
     const upgradeMap = new Map(availableUpgrades.map((u) => [u.id, u]));
     const pickedUpgrades = (item.selectedUpgradeIds || [])
       .map((uid) => upgradeMap.get(uid))
@@ -171,7 +167,6 @@ export async function POST(req: NextRequest) {
   }
 
   const totalAmount = Math.max(0, subtotalAmount - discountAmount);
-  const setting = await prisma.siteSetting.findUnique({ where: { id: "default" } });
   const codDepositConfig = setting?.codDepositAmount ?? 300_000;
   const shouldRequireDeposit =
     data.paymentMethod === "COD" &&
@@ -200,7 +195,7 @@ export async function POST(req: NextRequest) {
       deliveryMethod: data.deliveryMethod,
       shippingAddress:
         data.deliveryMethod === "SHOP_PICKUP"
-          ? "Nhận tại cửa hàng 30/7 Nguyễn Hiến Lê, P.13, Tân Bình"
+          ? `Nhận tại cửa hàng (${storeAddress})`
           : data.shippingAddress,
       paymentMethod: data.paymentMethod,
       paymentStatus: "UNPAID",

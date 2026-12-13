@@ -6,6 +6,11 @@ import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { getStoreShellData } from "@/lib/store-data";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { getSiteUrl, resolveOgImageUrl } from "@/lib/seo";
+import {
+  DEFAULT_BRAND,
+  deriveShortArea,
+  resolveEffectiveSeoMeta,
+} from "@/lib/brand-defaults";
 
 const inter = Inter({
   subsets: ["latin", "vietnamese"],
@@ -19,16 +24,14 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const siteUrl = getSiteUrl();
-
 export async function generateMetadata(): Promise<Metadata> {
-  let storeName = "Laptop Tân Bình";
+  let settingData: Partial<typeof DEFAULT_BRAND> = DEFAULT_BRAND;
   let ogImageRaw = DEFAULT_SLOT_IMAGE_MAP.seo_og_default;
   let faviconUrl = DEFAULT_SLOT_IMAGE_MAP.store_favicon;
 
   try {
     const { setting, slotMap } = await getStoreShellData();
-    storeName = setting.storeName || storeName;
+    settingData = setting;
     ogImageRaw =
       slotMap.get("seo_og_default")?.imageUrl ||
       DEFAULT_SLOT_IMAGE_MAP.seo_og_default;
@@ -39,26 +42,23 @@ export async function generateMetadata(): Promise<Metadata> {
     // fallback gracefully during static pre-render if DB is unavailable
   }
 
-  const ogImage = resolveOgImageUrl(ogImageRaw, DEFAULT_SLOT_IMAGE_MAP.seo_og_default);
-  const ogTitle = `${storeName} | Laptop Tuyển Chọn Giá Tốt`;
-  const ogDescription =
-    "Laptop nguyên zin tuyển chọn, bảo hành 12 tháng tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình. Gọi 0817762211.";
+  const activeSiteUrl = getSiteUrl(settingData.siteUrl);
+  const storeName = settingData.storeName || DEFAULT_BRAND.storeName;
+  const seoMeta = resolveEffectiveSeoMeta(settingData);
+  const ogImage = resolveOgImageUrl(
+    ogImageRaw,
+    DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
+    settingData.siteUrl
+  );
 
   return {
-    metadataBase: new URL(siteUrl),
+    metadataBase: new URL(activeSiteUrl),
     title: {
-      default: `${storeName} | Laptop Tuyển Chọn Giá Tốt – 30/7 Nguyễn Hiến Lê`,
+      default: seoMeta.title,
       template: `%s | ${storeName}`,
     },
-    description:
-      "Cửa hàng kinh doanh laptop văn phòng, gaming, đồ họa, MacBook nguyên zin tại 30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình. Bảo hành 12 tháng, bao test 7 ngày. Hotline 0817762211.",
-    keywords: [
-      "mua laptop tân bình",
-      "laptop cũ uy tín tân bình",
-      "laptop văn phòng giá rẻ",
-      "laptop gaming tân bình",
-      "laptop nguyễn hiến lê",
-    ],
+    description: seoMeta.description,
+    keywords: seoMeta.keywords,
     icons: {
       icon: faviconUrl,
       shortcut: faviconUrl,
@@ -67,10 +67,10 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       locale: "vi_VN",
-      url: siteUrl,
+      url: activeSiteUrl,
       siteName: storeName,
-      title: ogTitle,
-      description: ogDescription,
+      title: seoMeta.ogTitle,
+      description: seoMeta.ogDescription,
       images: ogImage
         ? [
             {
@@ -84,8 +84,8 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     twitter: {
       card: "summary_large_image",
-      title: ogTitle,
-      description: ogDescription,
+      title: seoMeta.ogTitle,
+      description: seoMeta.ogDescription,
       images: ogImage ? [ogImage] : undefined,
     },
     robots: {
@@ -100,10 +100,26 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  let storePhone = "0817762211";
+  let storeName = DEFAULT_BRAND.storeName;
+  let storeShortArea = DEFAULT_BRAND.shortArea;
+  let storeAddress = DEFAULT_BRAND.address;
+  let storePhone = DEFAULT_BRAND.phone;
+  let storeZaloUrl = DEFAULT_BRAND.zaloUrl;
   try {
     const { setting } = await getStoreShellData();
+    if (setting?.storeName) storeName = setting.storeName;
+    if (setting?.address) storeAddress = setting.address;
     if (setting?.phone) storePhone = setting.phone;
+    storeShortArea = deriveShortArea(
+      setting?.shortArea,
+      storeAddress,
+      storeName
+    );
+    if (setting?.zaloUrl) {
+      storeZaloUrl = setting.zaloUrl;
+    } else if (setting?.phone) {
+      storeZaloUrl = `https://zalo.me/${setting.phone}`;
+    }
   } catch {
     // fallback if DB unavailable during static build
   }
@@ -111,9 +127,16 @@ export default async function RootLayout({
   return (
     <html lang="vi" data-theme="dark" suppressHydrationWarning>
       <body className={`${inter.variable} ${jetbrainsMono.variable} antialiased min-h-screen`}>
-        <StoreProvider>
+        <StoreProvider
+          brand={{
+            storeName,
+            shortArea: storeShortArea,
+            address: storeAddress,
+            phone: storePhone,
+          }}
+        >
           {children}
-          <MobileBottomNav phone={storePhone} />
+          <MobileBottomNav phone={storePhone} zaloUrl={storeZaloUrl} />
         </StoreProvider>
       </body>
     </html>

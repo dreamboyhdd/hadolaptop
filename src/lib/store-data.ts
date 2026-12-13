@@ -2,6 +2,7 @@ import { cache } from "react";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { prisma } from "./prisma";
 import { DEFAULT_IMAGE_SLOTS, DEFAULT_SLOT_IMAGE_MAP } from "./default-media";
+import { DEFAULT_BRAND, deriveShortArea } from "./brand-defaults";
 import type { HeaderCategory, HeaderSetting } from "@/components/SiteHeader";
 
 export const LAPTOP_SUMMARY_SELECT = {
@@ -80,7 +81,19 @@ export const getStoreShellData = cache(async () => {
   const { rawSetting, rawSlots, rawCategories, recentLaptops } =
     await getCachedRawShell();
 
+  const storeName = rawSetting?.storeName || DEFAULT_BRAND.storeName;
+  const address = rawSetting?.address || DEFAULT_BRAND.address;
+  const shortArea = deriveShortArea(rawSetting?.shortArea, address, storeName);
+
   const setting: HeaderSetting & {
+    shortArea: string;
+    regionName: string;
+    supportEmail: string;
+    footerDescription: string;
+    siteUrl: string;
+    seoTitle: string;
+    seoDescription: string;
+    seoKeywords: string;
     workingHours: string;
     bankId: string;
     bankAccountNo: string;
@@ -89,17 +102,27 @@ export const getStoreShellData = cache(async () => {
     homeQuickPicksJson: string;
     homePopularCategoriesJson: string;
     catalogFiltersJson: string;
+    testProcessJson: string;
+    autoFlashSaleEnabled: boolean;
   } = {
-    storeName: rawSetting?.storeName || "Laptop Tân Bình",
-    tagline: rawSetting?.tagline || "Laptop Chất Lượng – Giá Tốt Tân Bình",
-    phone: rawSetting?.phone || "0817762211",
-    zaloUrl: rawSetting?.zaloUrl || "https://zalo.me/0817762211",
-    address: rawSetting?.address || "30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình",
-    googleMapUrl: rawSetting?.googleMapUrl || "https://maps.app.goo.gl/NAfvD5RhbU7hehMy9",
-    workingHours: rawSetting?.workingHours || "08:30 – 21:00 (Thứ 2 – Chủ Nhật)",
+    storeName,
+    shortArea,
+    regionName: rawSetting?.regionName || DEFAULT_BRAND.regionName,
+    tagline: rawSetting?.tagline || DEFAULT_BRAND.tagline,
+    phone: rawSetting?.phone || DEFAULT_BRAND.phone,
+    zaloUrl: rawSetting?.zaloUrl || `https://zalo.me/${rawSetting?.phone || DEFAULT_BRAND.phone}`,
+    supportEmail: rawSetting?.supportEmail || "",
+    address,
+    googleMapUrl: rawSetting?.googleMapUrl || DEFAULT_BRAND.googleMapUrl,
+    workingHours: rawSetting?.workingHours || DEFAULT_BRAND.workingHours,
     announcementText:
-      rawSetting?.announcementText ||
-      "Bao test 7 ngày đổi trả, bảo hành 12 tháng tại 30/7 Nguyễn Hiến Lê, Tân Bình.",
+      rawSetting?.announcementText || DEFAULT_BRAND.announcementText,
+    footerDescription:
+      rawSetting?.footerDescription || DEFAULT_BRAND.footerDescription,
+    siteUrl: rawSetting?.siteUrl || "",
+    seoTitle: rawSetting?.seoTitle || "",
+    seoDescription: rawSetting?.seoDescription || "",
+    seoKeywords: rawSetting?.seoKeywords || "",
     bankId: rawSetting?.bankId || "MB",
     bankAccountNo: rawSetting?.bankAccountNo || "",
     bankAccountName: rawSetting?.bankAccountName || "",
@@ -107,6 +130,8 @@ export const getStoreShellData = cache(async () => {
     homeQuickPicksJson: rawSetting?.homeQuickPicksJson || "",
     homePopularCategoriesJson: rawSetting?.homePopularCategoriesJson || "",
     catalogFiltersJson: rawSetting?.catalogFiltersJson || "",
+    testProcessJson: rawSetting?.testProcessJson || "",
+    autoFlashSaleEnabled: rawSetting?.autoFlashSaleEnabled ?? true,
   };
 
   const slotMap = new Map(

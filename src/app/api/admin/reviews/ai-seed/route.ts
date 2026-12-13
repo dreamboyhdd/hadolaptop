@@ -62,23 +62,26 @@ function shortCpuLabel(cpu: string): string {
   return cpu.split("(")[0].trim().slice(0, 28) || "CPU";
 }
 
-function buildNaturalReviewPool(laptop: {
-  title: string;
-  brand: string;
-  cpu: string;
-  ram: string;
-  gpu: string;
-  screen: string;
-  condition: string;
-  price: number;
-}): Array<{ rating: number; comment: string }> {
+function buildNaturalReviewPool(
+  laptop: {
+    title: string;
+    brand: string;
+    cpu: string;
+    ram: string;
+    gpu: string;
+    screen: string;
+    condition: string;
+    price: number;
+  },
+  shortArea: string
+): Array<{ rating: number; comment: string }> {
   const cpuShort = shortCpuLabel(laptop.cpu);
   const ramShort = (laptop.ram.match(/\d+\s*GB/i)?.[0] || "16GB").replace(/\s+/g, "");
   const isGaming = /(rtx|gtx|radeon\s*rx)/i.test(laptop.gpu);
   const isApple = /apple|macbook/i.test(`${laptop.brand} ${laptop.title}`);
 
   const generalOpeners = [
-    `Mới ghé shop bên Tân Bình lấy con ${laptop.brand} này hồi tuần trước.`,
+    `Mới ghé shop bên ${shortArea} lấy con ${laptop.brand} này hồi tuần trước.`,
     `Đặt ship COD về tỉnh, mở hộp đồng kiểm đúng cấu hình ${cpuShort} / ${ramShort}.`,
     `Lần đầu mua máy tuyển chọn ở shop mà ưng ý ngoài mong đợi luôn.`,
     `Tìm hiểu mấy chỗ rồi chốt qua shop test trực tiếp tại chỗ.`,
@@ -160,22 +163,33 @@ export async function POST() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const laptops = await prisma.laptopPost.findMany({
-    where: { status: { not: "HIDDEN" } },
-    select: {
-      id: true,
-      title: true,
-      brand: true,
-      cpu: true,
-      ram: true,
-      gpu: true,
-      screen: true,
-      condition: true,
-      price: true,
-      createdAt: true,
-      _count: { select: { reviews: true } },
-    },
-  });
+  const [laptops, setting] = await Promise.all([
+    prisma.laptopPost.findMany({
+      where: { status: { not: "HIDDEN" } },
+      select: {
+        id: true,
+        title: true,
+        brand: true,
+        cpu: true,
+        ram: true,
+        gpu: true,
+        screen: true,
+        condition: true,
+        price: true,
+        createdAt: true,
+        _count: { select: { reviews: true } },
+      },
+    }),
+    prisma.siteSetting.findUnique({
+      where: { id: "default" },
+      select: { shortArea: true, address: true, storeName: true },
+    }),
+  ]);
+  const shortArea =
+    setting?.shortArea?.trim() ||
+    setting?.address?.split(",").pop()?.trim() ||
+    setting?.storeName ||
+    "cửa hàng";
 
   const targets = laptops.filter((l) => l._count.reviews === 0);
   if (targets.length === 0) {
@@ -192,7 +206,7 @@ export async function POST() {
 
   for (const laptop of targets) {
     const pickedNames = shuffleArray(VIETNAMESE_NAMES).slice(0, 3);
-    const naturalReviews = buildNaturalReviewPool(laptop);
+    const naturalReviews = buildNaturalReviewPool(laptop, shortArea);
     const usedDays = new Set<number>();
 
     for (let i = 0; i < 3; i++) {

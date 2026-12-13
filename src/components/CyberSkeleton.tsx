@@ -2,7 +2,7 @@ import React from "react";
 
 export function StoreHeaderSkeleton() {
   return (
-    <div className="border-b border-[var(--border)] bg-[var(--surface)]/90">
+    <div className="border-b hairline-border bg-[var(--surface)] backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="cyber-skeleton h-9 w-40 rounded-xl" />
         <div className="cyber-skeleton hidden md:block h-10 flex-1 max-w-md rounded-xl" />
@@ -18,26 +18,45 @@ export function StoreHeaderSkeleton() {
 
 export function LaptopCardSkeleton() {
   return (
-    <div className="hud-card hud-chamfer-sm flex flex-col overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
+    <div className="cyber-product-card relative flex flex-col overflow-hidden rounded-2xl">
       <div className="cyber-skeleton aspect-[16/10] w-full" />
-      <div className="p-4 space-y-3">
-        <div className="flex justify-between">
-          <div className="cyber-skeleton h-3 w-16 rounded" />
-          <div className="cyber-skeleton h-3 w-14 rounded" />
+      <div className="p-2.5 sm:p-3 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div className="cyber-skeleton h-4 w-14 rounded-md" />
+          <div className="cyber-skeleton h-4 w-16 rounded-full" />
         </div>
         <div className="space-y-1.5">
+          <div className="cyber-skeleton h-3.5 w-full rounded" />
+          <div className="cyber-skeleton h-3.5 w-3/4 rounded" />
+        </div>
+        <div className="cyber-skeleton h-5 w-28 rounded-md" />
+        <div className="cyber-spec-hud grid grid-cols-[minmax(0,1fr)_auto] gap-1.5 rounded-xl p-1.5">
+          <div className="cyber-skeleton h-6 rounded-lg" />
+          <div className="cyber-skeleton h-6 w-12 rounded-lg" />
+          <div className="cyber-skeleton h-6 rounded-lg" />
+          <div className="cyber-skeleton h-6 w-12 rounded-lg" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function BlogCardSkeleton() {
+  return (
+    <div className="liquid-glass flex flex-col overflow-hidden rounded-2xl">
+      <div className="cyber-skeleton aspect-[16/9] w-full" />
+      <div className="p-3 sm:p-3.5 space-y-2.5">
+        <div className="space-y-1.5">
           <div className="cyber-skeleton h-4 w-full rounded" />
-          <div className="cyber-skeleton h-4 w-3/4 rounded" />
+          <div className="cyber-skeleton h-4 w-4/5 rounded" />
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <div className="cyber-skeleton h-6 rounded" />
-          <div className="cyber-skeleton h-6 rounded" />
-          <div className="cyber-skeleton h-6 rounded" />
-          <div className="cyber-skeleton h-6 rounded" />
+        <div className="space-y-1">
+          <div className="cyber-skeleton h-3 w-full rounded" />
+          <div className="cyber-skeleton h-3 w-2/3 rounded" />
         </div>
-        <div className="pt-2 border-t border-[var(--border)]/60 flex items-center justify-between">
-          <div className="cyber-skeleton h-6 w-28 rounded" />
-          <div className="cyber-skeleton h-8 w-20 rounded-lg" />
+        <div className="flex items-center justify-between border-t hairline-border pt-2.5">
+          <div className="cyber-skeleton h-3 w-20 rounded" />
+          <div className="cyber-skeleton h-7 w-7 rounded-full" />
         </div>
       </div>
     </div>
@@ -49,7 +68,7 @@ export function HomePageSkeleton() {
     <div className="min-h-screen flex flex-col">
       <StoreHeaderSkeleton />
       <main className="mx-auto max-w-7xl w-full px-3 sm:px-6 py-6 space-y-8">
-        <div className="hud-frame hud-chamfer p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="liquid-glass hud-chamfer p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 space-y-4">
             <div className="cyber-skeleton h-6 w-48 rounded-full" />
             <div className="cyber-skeleton h-10 w-5/6 rounded-xl" />
@@ -65,8 +84,8 @@ export function HomePageSkeleton() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+          {Array.from({ length: 10 }).map((_, i) => (
             <LaptopCardSkeleton key={i} />
           ))}
         </div>
@@ -79,17 +98,37 @@ export function CatalogPageSkeleton() {
   return (
     <div className="min-h-screen flex flex-col">
       <StoreHeaderSkeleton />
-      <main className="mx-auto max-w-7xl w-full px-4 sm:px-6 py-8 space-y-6">
+      <main className="mx-auto max-w-7xl w-full px-3 sm:px-6 py-6 space-y-6">
         <div className="cyber-skeleton h-9 w-64 rounded-xl" />
-        <div className="hud-frame p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="liquid-glass rounded-2xl p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="cyber-skeleton h-10 rounded-xl" />
           <div className="cyber-skeleton h-10 rounded-xl" />
           <div className="cyber-skeleton h-10 rounded-xl" />
           <div className="cyber-skeleton h-10 rounded-xl" />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+          {Array.from({ length: 10 }).map((_, i) => (
             <LaptopCardSkeleton key={i} />
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export function BlogPageSkeleton() {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <StoreHeaderSkeleton />
+      <main className="mx-auto max-w-7xl w-full px-3 sm:px-6 py-6 sm:py-8 space-y-6">
+        <div className="liquid-glass hud-chamfer p-5 sm:p-7 space-y-4">
+          <div className="cyber-skeleton h-5 w-40 rounded-full" />
+          <div className="cyber-skeleton h-9 w-2/3 rounded-xl" />
+          <div className="cyber-skeleton h-4 w-1/2 rounded" />
+        </div>
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <BlogCardSkeleton key={i} />
           ))}
         </div>
       </main>

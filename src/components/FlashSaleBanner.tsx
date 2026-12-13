@@ -83,7 +83,7 @@ export function FlashSaleBanner({ items }: { items: FlashSaleItemData[] }) {
                 laptop={{
                   ...item,
                   price: item.flashSalePrice,
-                  originalPrice: item.price,
+                  originalPrice: Math.max(item.price, item.originalPrice || 0),
                   badgeText: item.badgeText || "FLASH SALE",
                 }}
               />

@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import colors from "tailwindcss/colors";
 
 const config: Config = {
   content: [
@@ -15,8 +16,14 @@ const config: Config = {
         border: "var(--border)",
         text: "var(--text)",
         muted: "var(--muted)",
-        amber: "var(--amber)",
-        teal: "var(--teal)",
+        amber: {
+          ...colors.amber,
+          DEFAULT: "var(--amber)",
+        },
+        teal: {
+          ...colors.teal,
+          DEFAULT: "var(--teal)",
+        },
         danger: "var(--red)",
         cyanHud: "#25f4ee",
       },

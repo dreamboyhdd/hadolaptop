@@ -39,6 +39,10 @@ import {
   buildCatalogCustomFilterHref,
   parseCatalogFiltersConfig,
 } from "@/lib/storefront-config";
+import {
+  ensureAutoFlashSaleSynced,
+  normalizeLaptopDisplayPricing,
+} from "@/lib/auto-flash-sale";
 
 export const dynamic = "force-dynamic";
 
@@ -47,11 +51,18 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<CatalogParams>;
 }): Promise<Metadata> {
-  const params = await searchParams;
+  const [params, { setting, slotMap }] = await Promise.all([
+    searchParams,
+    getStoreShellData(),
+  ]);
   const activeCat = params.category?.trim() || "";
   const activeUseCase = params.useCase?.trim() || "";
 
-  const fallbackOg = resolveOgImageUrl(DEFAULT_SLOT_IMAGE_MAP.seo_og_default);
+  const fallbackOg = resolveOgImageUrl(
+    slotMap.get("seo_og_default")?.imageUrl,
+    DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
+    setting.siteUrl
+  );
 
   if (activeCat) {
     const category = await prisma.category.findUnique({
@@ -62,7 +73,7 @@ export async function generateMetadata({
       const title = `${category.name} Tuyển Chọn Giá Tốt`;
       const description =
         category.description ||
-        `Danh sách ${category.name} kiểm tra kỹ 15 bước, bảo hành từ 1 đến 12 tháng tại Laptop Tân Bình.`;
+        `Danh sách ${category.name} kiểm tra kỹ 15 bước, bảo hành từ 1 đến 12 tháng tại ${setting.storeName}.`;
       return {
         title,
         description,
@@ -89,7 +100,7 @@ export async function generateMetadata({
     const title = `Laptop ${useCaseObj.label} Tuyển Chọn`;
     return {
       title,
-      description: `${useCaseObj.hint} Kiểm tra kỹ 15 bước tại Laptop Tân Bình.`,
+      description: `${useCaseObj.hint} Kiểm tra kỹ 15 bước tại ${setting.storeName}.`,
       alternates: {
         canonical: `/laptop?useCase=${useCaseObj.key}`,
       },
@@ -107,24 +118,23 @@ export async function generateMetadata({
     };
   }
 
+  const defaultCatalogDesc = `Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại ${setting.address}.`;
+
   return {
     title: "Kho Laptop Đang Bán",
-    description:
-      "Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.",
+    description: defaultCatalogDesc,
     alternates: {
       canonical: "/laptop",
     },
     openGraph: {
-      title: "Kho Laptop Đang Bán | Laptop Tân Bình",
-      description:
-        "Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.",
+      title: `Kho Laptop Đang Bán | ${setting.storeName}`,
+      description: defaultCatalogDesc,
       images: fallbackOg ? [{ url: fallbackOg, width: 1200, height: 630, alt: "Kho Laptop Đang Bán" }] : undefined,
     },
     twitter: {
       card: "summary_large_image",
-      title: "Kho Laptop Đang Bán | Laptop Tân Bình",
-      description:
-        "Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.",
+      title: `Kho Laptop Đang Bán | ${setting.storeName}`,
+      description: defaultCatalogDesc,
       images: fallbackOg ? [fallbackOg] : undefined,
     },
   };
@@ -206,6 +216,8 @@ export default async function CatalogPage({
     screenSize: activeScreenSize,
     panel: activePanel,
   });
+
+  await ensureAutoFlashSaleSynced();
 
   const [{ setting, slotMap, categories, recentLaptops }, brandRows] =
     await Promise.all([
@@ -415,23 +427,27 @@ export default async function CatalogPage({
     ? `/laptop?category=${activeCategoryObj.slug}`
     : "/laptop";
   const catalogTitle = activeCategoryObj
-    ? `${activeCategoryObj.name} - Laptop Tân Bình`
+    ? `${activeCategoryObj.name} - ${setting.storeName}`
     : "Kho Laptop Đang Bán";
   const catalogDescription = activeCategoryObj
-    ? `Danh sách ${activeCategoryObj.name} kiểm tra kỹ 15 bước, bảo hành đến 12 tháng tại Laptop Tân Bình.`
-    : "Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình.";
+    ? `Danh sách ${activeCategoryObj.name} kiểm tra kỹ 15 bước, bảo hành đến 12 tháng tại ${setting.storeName}.`
+    : `Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại ${setting.address}.`;
 
-  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-    { name: "Trang chủ", path: "/" },
-    { name: "Kho Laptop", path: "/laptop" },
-    ...(activeCategoryObj
-      ? [{ name: activeCategoryObj.name, path: `/laptop?category=${activeCategoryObj.slug}` }]
-      : []),
-  ]);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Trang chủ", path: "/" },
+      { name: "Kho Laptop", path: "/laptop" },
+      ...(activeCategoryObj
+        ? [{ name: activeCategoryObj.name, path: `/laptop?category=${activeCategoryObj.slug}` }]
+        : []),
+    ],
+    setting.siteUrl
+  );
   const catalogJsonLd = buildCatalogItemListJsonLd({
     pageTitle: catalogTitle,
     pageDescription: catalogDescription,
     pagePath: catalogPath,
+    siteUrl: setting.siteUrl,
     items: laptops,
   });
 
@@ -858,22 +874,7 @@ export default async function CatalogPage({
               className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3.5 md:grid-cols-3 lg:grid-cols-5"
             >
               {laptops.map((laptop) => {
-                const nowTime = Date.now();
-                const isSaleActive = Boolean(
-                  laptop.status === "AVAILABLE" &&
-                    laptop.flashSalePrice &&
-                    laptop.flashSalePrice > 0 &&
-                    laptop.flashSaleEndsAt &&
-                    new Date(laptop.flashSaleEndsAt).getTime() > nowTime
-                );
-                const cardLaptop = isSaleActive
-                  ? {
-                      ...laptop,
-                      price: laptop.flashSalePrice as number,
-                      originalPrice: laptop.price,
-                      badgeText: laptop.badgeText || "FLASH SALE",
-                    }
-                  : laptop;
+                const cardLaptop = normalizeLaptopDisplayPricing(laptop);
                 return (
                   <CyberStaggerItem key={laptop.id}>
                     <LaptopCard laptop={cardLaptop} />

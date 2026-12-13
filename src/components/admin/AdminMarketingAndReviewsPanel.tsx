@@ -8,7 +8,9 @@ import type { ColumnsType } from "antd/es/table";
 import viVN from "antd/es/date-picker/locale/vi_VN";
 import {
   CheckCircle2,
+  Clock,
   Edit3,
+  ExternalLink,
   Eye,
   Flame,
   FolderOpen,
@@ -24,6 +26,8 @@ import {
   Tag as TagIcon,
   Trash2,
   Upload,
+  X,
+  Zap,
 } from "lucide-react";
 import { BulkSelectionBar } from "./BulkSelectionBar";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
@@ -31,6 +35,7 @@ import { BlogRichEditor } from "./BlogRichEditor";
 import { CdnImagePickerModal } from "./CdnImagePickerModal";
 import { BlogArticleContent } from "../BlogArticleContent";
 import { SmartMedia } from "../SmartMedia";
+import { useStore } from "../StoreProvider";
 import { formatDateTimeVi, formatVnd, parseJsonSafe } from "@/lib/format";
 import { isHtmlContent, markdownToHtml } from "@/lib/html-content";
 
@@ -42,8 +47,11 @@ interface MinimalLaptop {
   slug: string;
   price: number;
   status: string;
+  coverImageUrl?: string | null;
   flashSalePrice?: number | null;
   flashSaleEndsAt?: string | Date | null;
+  flashSaleBackupPrice?: number | null;
+  flashSaleAutoSlot?: string | null;
 }
 
 interface CouponRow {
@@ -96,6 +104,8 @@ interface Props {
   laptops: MinimalLaptop[];
   notify: (type: "ok" | "err", text: string) => void;
   onRefreshLaptops?: () => void;
+  storeName?: string;
+  siteUrl?: string;
 }
 
 export function AdminMarketingAndReviewsPanel({
@@ -103,9 +113,23 @@ export function AdminMarketingAndReviewsPanel({
   laptops,
   notify,
   onRefreshLaptops,
+  storeName,
+  siteUrl,
 }: Props) {
+  const { brand } = useStore();
+  const effectiveStoreName = storeName?.trim() || brand.storeName;
+  const effectiveDomainHost = (siteUrl?.trim() || "https://tenmien-cua-ban.vn")
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "");
+
   const [coupons, setCoupons] = useState<CouponRow[]>([]);
   const [flashItems, setFlashItems] = useState<MinimalLaptop[]>([]);
+  const [autoFsEnabled, setAutoFsEnabled] = useState(true);
+  const [autoFsSlotLabel, setAutoFsSlotLabel] = useState("");
+  const [autoFsSlotEndsAt, setAutoFsSlotEndsAt] = useState("");
+  const [togglingAutoFs, setTogglingAutoFs] = useState(false);
+  const [rotatingAutoFs, setRotatingAutoFs] = useState(false);
+  const [previewImg, setPreviewImg] = useState<{ url: string; title: string } | null>(null);
   const [posts, setPosts] = useState<BlogPostRow[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -238,6 +262,9 @@ export function AdminMarketingAndReviewsPanel({
         if (fRes.ok) {
           const d = await fRes.json();
           setFlashItems(Array.isArray(d.items) ? d.items : []);
+          if (typeof d.autoEnabled === "boolean") setAutoFsEnabled(d.autoEnabled);
+          if (typeof d.autoSlotLabel === "string") setAutoFsSlotLabel(d.autoSlotLabel);
+          if (typeof d.autoSlotEndsAt === "string") setAutoFsSlotEndsAt(d.autoSlotEndsAt);
         }
       } else if (section === "blog") {
         const res = await fetch("/api/blog?includeDrafts=1", { cache: "no-store" });
@@ -284,16 +311,71 @@ export function AdminMarketingAndReviewsPanel({
           flashSaleEndsAt: endsAt,
         }),
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         notify("ok", "Đã kích hoạt Flash Sale!");
         setFsPrice(0);
         await loadSectionData();
         onRefreshLaptops?.();
       } else {
-        notify("err", "Không thể bật Flash Sale");
+        notify("err", data.error || "Không thể bật Flash Sale");
       }
     } finally {
       setSavingFs(false);
+    }
+  };
+
+  const handleToggleAutoFlashSale = async (nextEnabled: boolean) => {
+    setTogglingAutoFs(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ autoFlashSaleEnabled: nextEnabled }),
+      });
+      if (!res.ok) {
+        notify("err", "Không thể cập nhật trạng thái Job Auto Flash Sale");
+        return;
+      }
+      setAutoFsEnabled(nextEnabled);
+      await loadSectionData();
+      onRefreshLaptops?.();
+      notify(
+        "ok",
+        nextEnabled
+          ? "Đã bật Job Tự động Flash Sale 2 phiên/ngày (00:00 & 12:00)!"
+          : "Đã tắt Job Tự động Flash Sale và hoàn trả giá bình thường cho các máy!"
+      );
+    } catch {
+      notify("err", "Lỗi kết nối khi cập nhật Auto Flash Sale");
+    } finally {
+      setTogglingAutoFs(false);
+    }
+  };
+
+  const handleForceRotateAutoFlashSale = async () => {
+    setRotatingAutoFs(true);
+    try {
+      const res = await fetch("/api/cron/flash-sale", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ forceRotate: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        notify("err", data.error || "Không thể xoay vòng phiên Flash Sale");
+        return;
+      }
+      await loadSectionData();
+      onRefreshLaptops?.();
+      notify(
+        "ok",
+        `Đã xoay vòng phiên 12h mới: Gán tự động ${data.assignedCount ?? 0} máy còn hàng (+500.000đ -> giảm về giá gốc)!`
+      );
+    } catch {
+      notify("err", "Lỗi kết nối khi xoay vòng Auto Flash Sale");
+    } finally {
+      setRotatingAutoFs(false);
     }
   };
 
@@ -819,7 +901,14 @@ export function AdminMarketingAndReviewsPanel({
                     key={idx}
                     src={url}
                     alt="Ảnh đánh giá"
-                    className="h-10 w-10 rounded border border-[var(--border)] object-cover"
+                    onClick={() =>
+                      setPreviewImg({
+                        url,
+                        title: `Ảnh đánh giá của ${rv.reviewerName} (#${idx + 1})`,
+                      })
+                    }
+                    title="Bấm để xem ảnh lớn"
+                    className="h-10 w-10 rounded border border-[var(--border)] object-cover cursor-zoom-in hover:border-cyan-400 transition-colors"
                   />
                 ))}
               </div>
@@ -1018,10 +1107,10 @@ export function AdminMarketingAndReviewsPanel({
             type="button"
             onClick={loadSectionData}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 font-hud text-xs text-[var(--text)]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/45 bg-cyan-500/12 px-3 py-1.5 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Tải lại
+            {loading ? "Đang tải..." : "Tải lại"}
           </button>
         </div>
       </div>
@@ -1029,12 +1118,84 @@ export function AdminMarketingAndReviewsPanel({
       {/* SECTION: MARKETING (FLASH SALE + COUPONS) */}
       {section === "marketing" && (
         <div className="space-y-6">
+          {/* AUTO FLASH SALE 12H JOB CONTROL CARD */}
+          <div className="hud-frame hud-chamfer p-4 sm:p-5 space-y-3 border-cyan-400/40">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Zap className="h-4 w-4 text-[var(--amber)]" />
+                  <h3 className="font-hud text-sm font-bold text-[var(--text)]">
+                    Job Tự Động Flash Sale 2 Phiên/Ngày (00:00 – 12:00 &amp; 12:00 – 24:00)
+                  </h3>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 font-hud text-[10px] font-bold ${
+                      autoFsEnabled
+                        ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+                        : "border-slate-500/40 bg-slate-500/15 text-[var(--muted)]"
+                    }`}
+                  >
+                    {autoFsEnabled ? "ĐANG CHẠY TỰ ĐỘNG" : "ĐANG TẮT"}
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--muted)] leading-relaxed max-w-3xl">
+                  Cứ mỗi 12 tiếng (bắt đầu từ <strong>00:00 đêm</strong> và <strong>12:00 trưa</strong>), hệ thống tự lấy tối đa{" "}
+                  <strong className="text-[var(--cyan)]">5 máy Còn hàng</strong> (còn ≤5 máy lấy tất cả, &gt;5 máy lấy ngẫu nhiên 5 máy), tự nâng giá niêm yết lên{" "}
+                  <strong className="text-[var(--amber)]">+500.000đ</strong> rồi đặt Giá Flash Sale đúng bằng{" "}
+                  <strong className="text-emerald-300">giá bán gốc ban đầu</strong>. Khi hết 12 tiếng, hệ thống tự trả sản phẩm về giá bình thường.
+                </p>
+                {autoFsEnabled && autoFsSlotLabel && (
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5 font-hud text-[11px] text-cyan-300">
+                    <Clock className="h-3.5 w-3.5 text-[var(--amber)]" />
+                    <span>Phiên hiện tại: <strong>{autoFsSlotLabel}</strong></span>
+                    {autoFsSlotEndsAt && (
+                      <span className="text-[var(--muted)]">
+                        • Tự đổi phiên lúc {formatDateTimeVi(autoFsSlotEndsAt)}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {autoFsEnabled && (
+                  <button
+                    type="button"
+                    disabled={rotatingAutoFs || togglingAutoFs}
+                    onClick={handleForceRotateAutoFlashSale}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/12 px-3 py-2 font-hud text-xs font-bold text-[var(--amber)] hover:bg-amber-500/22 disabled:opacity-50 transition-colors"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${rotatingAutoFs ? "animate-spin" : ""}`}
+                    />
+                    {rotatingAutoFs ? "Đang xoay vòng..." : "Xoay vòng 5 máy ngay"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={togglingAutoFs || rotatingAutoFs}
+                  onClick={() => handleToggleAutoFlashSale(!autoFsEnabled)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 font-hud text-xs font-bold transition-colors disabled:opacity-50 ${
+                    autoFsEnabled
+                      ? "border-red-500/45 bg-red-500/12 text-red-300 hover:bg-red-500/22"
+                      : "border-emerald-400/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                  }`}
+                >
+                  {togglingAutoFs
+                    ? "Đang xử lý..."
+                    : autoFsEnabled
+                    ? "Tắt Tự Động & Trả Giá Gốc"
+                    : "Bật Job Tự Động 12h"}
+                </button>
+              </div>
+            </div>
+          </div>
+
           <form
             onSubmit={handleAssignFlashSale}
             className="hud-frame p-4 sm:p-5 space-y-4 border-red-500/35"
           >
             <h3 className="font-hud text-sm font-bold text-red-400 flex items-center gap-2">
-              <Flame className="h-4 w-4" /> Gán Laptop vào Flash Sale Trang Chủ
+              <Flame className="h-4 w-4" /> Gán Laptop Thủ Công vào Flash Sale (Giá Sale phải rẻ hơn giá đang bán)
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
               <div className="md:col-span-6">
@@ -1050,16 +1211,22 @@ export function AdminMarketingAndReviewsPanel({
                     const id = val || "";
                     setFsLaptopId(id);
                     const found = laptops.find((l) => l.id === id);
-                    if (found) setFsPrice(Math.max(1000000, found.price - 500000));
+                    if (found) {
+                      const baseNormalPrice = found.flashSaleBackupPrice ?? found.price;
+                      setFsPrice(Math.max(100000, baseNormalPrice - 500000));
+                    }
                   }}
                   placeholder="-- Chọn hoặc tìm máy --"
                   className="!w-full"
                   options={laptops
                     .filter((l) => l.status === "AVAILABLE")
-                    .map((l) => ({
-                      value: l.id,
-                      label: `${l.title} (${formatVnd(l.price)})`,
-                    }))}
+                    .map((l) => {
+                      const baseNormalPrice = l.flashSaleBackupPrice ?? l.price;
+                      return {
+                        value: l.id,
+                        label: `${l.title} (Giá gốc: ${formatVnd(baseNormalPrice)})`,
+                      };
+                    })}
                 />
               </div>
               <div className="md:col-span-3">
@@ -1110,32 +1277,69 @@ export function AdminMarketingAndReviewsPanel({
                   Đang chạy Flash Sale ({flashItems.length}):
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  {flashItems.map((it) => (
-                    <div
-                      key={it.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-red-500/30 bg-[var(--surface-2)] px-3 py-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-[var(--text)] truncate">
-                          {it.title}
-                        </div>
-                        <div className="text-[11px] text-red-400 font-hud">
-                          {formatVnd(it.flashSalePrice || 0)} (gốc{" "}
-                          {formatVnd(it.price)}) • hết hạn{" "}
-                          {it.flashSaleEndsAt
-                            ? formatDateTimeVi(it.flashSaleEndsAt)
-                            : ""}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleClearFlashSale(it.id)}
-                        className="shrink-0 rounded-lg border border-red-500/40 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/15"
+                  {flashItems.map((it) => {
+                    const isAutoJob = Boolean(it.flashSaleAutoSlot || it.flashSaleBackupPrice != null);
+                    return (
+                      <div
+                        key={it.id}
+                        className="flex items-center justify-between gap-2.5 rounded-xl border border-red-500/30 bg-[var(--surface-2)] px-3 py-2.5"
                       >
-                        Tắt Sale
-                      </button>
-                    </div>
-                  ))}
+                        {it.coverImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewImg({
+                                url: it.coverImageUrl as string,
+                                title: it.title,
+                              })
+                            }
+                            title="Bấm để xem ảnh lớn"
+                            className="h-11 w-16 shrink-0 overflow-hidden rounded-lg border border-[var(--border)] cursor-zoom-in hover:border-cyan-400"
+                          >
+                            <SmartMedia
+                              src={it.coverImageUrl}
+                              alt={it.title}
+                              compact
+                              className="h-full w-full"
+                            />
+                          </button>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-bold text-[var(--text)] truncate">
+                              {it.title}
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 font-hud text-[9.5px] font-bold ${
+                                isAutoJob
+                                  ? "border border-cyan-400/45 bg-cyan-500/15 text-[var(--cyan)]"
+                                  : "border border-amber-400/45 bg-amber-500/15 text-[var(--amber)]"
+                              }`}
+                            >
+                              {isAutoJob ? "AUTO 12H (+500K → GỐC)" : "THỦ CÔNG"}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-red-400 font-hud">
+                            Sale: <strong>{formatVnd(it.flashSalePrice || 0)}</strong> (Niêm yết:{" "}
+                            <span className="line-through text-[var(--muted)]">
+                              {formatVnd(it.price)}
+                            </span>
+                            ) • hết hạn{" "}
+                            {it.flashSaleEndsAt
+                              ? formatDateTimeVi(it.flashSaleEndsAt)
+                              : ""}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleClearFlashSale(it.id)}
+                          className="shrink-0 rounded-lg border border-red-500/40 px-2.5 py-1 text-[11px] text-red-300 hover:bg-red-500/15"
+                        >
+                          Tắt &amp; Trả giá
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1802,10 +2006,13 @@ export function AdminMarketingAndReviewsPanel({
                 Xem trước hiển thị trên Google
               </div>
               <div className="text-[11px] text-[var(--teal)] truncate">
-                laptoptanbinh.vn/tin-tuc/{bSlug || "tu-dong-tao-slug"}
+                {effectiveDomainHost}/tin-tuc/{bSlug || "tu-dong-tao-slug"}
               </div>
               <div className="text-sm font-semibold text-cyan-300 line-clamp-1">
-                {bMetaTitle || bTitle || "Tiêu đề bài viết | Laptop Tân Bình"}
+                {bMetaTitle ||
+                  (bTitle
+                    ? `${bTitle} | ${effectiveStoreName}`
+                    : `Tiêu đề bài viết | ${effectiveStoreName}`)}
               </div>
               <div className="text-xs text-[var(--muted)] line-clamp-2">
                 {bMetaDescription || bExcerpt || "Mô tả bài viết..."}
@@ -2005,7 +2212,18 @@ export function AdminMarketingAndReviewsPanel({
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
               {bCover && (
                 <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg border border-[var(--border)]">
-                  <SmartMedia src={bCover} alt="Ảnh bìa" compact className="h-full w-full" />
+                  <div
+                    onClick={() =>
+                      setPreviewImg({
+                        url: bCover,
+                        title: bTitle || "Ảnh bìa bài viết Blog",
+                      })
+                    }
+                    title="Bấm để xem ảnh lớn"
+                    className="h-full w-full cursor-zoom-in"
+                  >
+                    <SmartMedia src={bCover} alt="Ảnh bìa" compact className="h-full w-full" />
+                  </div>
                   <button
                     type="button"
                     onClick={() => setBCover("")}
@@ -2200,6 +2418,51 @@ export function AdminMarketingAndReviewsPanel({
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDelete}
       />
+
+      {previewImg && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewImg.title}
+          onClick={() => setPreviewImg(null)}
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex max-h-[92vh] max-w-[94vw] flex-col items-center gap-3"
+          >
+            <div className="flex w-full max-w-4xl items-center justify-between gap-3 rounded-xl border border-cyan-400/35 bg-[#070d1c]/95 px-4 py-2.5 text-slate-100 shadow-2xl">
+              <div className="min-w-0 truncate font-hud text-xs sm:text-sm font-bold text-cyan-300">
+                {previewImg.title}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={previewImg.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 font-hud text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                >
+                  <ExternalLink className="h-3 w-3" /> Mở tab mới
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewImg(null)}
+                  aria-label="Đóng xem ảnh lớn"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-slate-200 hover:border-red-400/50 hover:bg-red-500/20 hover:text-red-200"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewImg.url}
+              alt={previewImg.title}
+              className="max-h-[80vh] max-w-[92vw] rounded-xl border border-white/15 bg-[#050811]/90 object-contain shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

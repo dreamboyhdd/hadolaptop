@@ -72,13 +72,20 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  const settingForBrand = await prisma.siteSetting
+    .findUnique({
+      where: { id: "default" },
+      select: { storeName: true },
+    })
+    .catch(() => null);
+  const activeStoreName = settingForBrand?.storeName || "Shop Laptop";
+
   const sysMsg = await prisma.chatMessage.create({
     data: {
       conversationId: conversation.id,
       senderRole: "SYSTEM",
       senderName: "Hệ thống",
-      content:
-        "Đã chuyển kết nối tới nhân viên Shop Laptop Tân Bình. Trợ lý AI đã tạm dừng để shop hỗ trợ bạn trực tiếp!",
+      content: `Đã chuyển kết nối tới nhân viên Shop ${activeStoreName}. Trợ lý AI đã tạm dừng để shop hỗ trợ bạn trực tiếp!`,
     },
   });
 

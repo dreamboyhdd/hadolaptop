@@ -622,9 +622,14 @@ export function LaptopActionBox({
       : `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
   })();
   const effectiveBasePrice =
-    isFlashSaleActive && laptop.flashSalePrice
+    isFlashSaleActive && laptop.flashSalePrice && laptop.flashSalePrice < laptop.price
       ? laptop.flashSalePrice
       : laptop.price;
+
+  const effectiveStrikePrice =
+    isFlashSaleActive && laptop.flashSalePrice && laptop.flashSalePrice < laptop.price
+      ? Math.max(laptop.price, laptop.originalPrice || 0)
+      : laptop.originalPrice;
 
   const upgradeOptions = laptop.upgradeOptions || [];
   const chosenUpgrades = upgradeOptions.filter((u) =>
@@ -643,9 +648,9 @@ export function LaptopActionBox({
   };
 
   const discountPct =
-    laptop.originalPrice && laptop.originalPrice > effectiveBasePrice
+    effectiveStrikePrice && effectiveStrikePrice > effectiveBasePrice
       ? Math.round(
-          ((laptop.originalPrice - effectiveBasePrice) / laptop.originalPrice) *
+          ((effectiveStrikePrice - effectiveBasePrice) / effectiveStrikePrice) *
             100
         )
       : 0;
@@ -727,14 +732,14 @@ export function LaptopActionBox({
                 {laptop.condition}
               </span>
             </div>
-            {Boolean(laptop.originalPrice && laptop.originalPrice > effectiveBasePrice) &&
-              laptop.originalPrice && (
+            {Boolean(effectiveStrikePrice && effectiveStrikePrice > effectiveBasePrice) &&
+              effectiveStrikePrice && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-[var(--muted)] line-through">
-                  {formatVnd(laptop.originalPrice)}
+                  {formatVnd(effectiveStrikePrice)}
                 </span>
                 <span className="rounded-md bg-gradient-to-r from-rose-600 to-amber-500 px-2 py-0.5 font-hud text-[11px] font-bold text-white shadow-sm">
-                  -{discountPct}% • Tiết kiệm {formatVnd(laptop.originalPrice - effectiveBasePrice)}
+                  -{discountPct}% • Tiết kiệm {formatVnd(effectiveStrikePrice - effectiveBasePrice)}
                 </span>
               </div>
             )}
@@ -993,7 +998,8 @@ export function LaptopActionBox({
               <a
                 href={`tel:${setting.phone}`}
                 aria-label="Gọi tư vấn"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--teal)]/60 bg-[var(--teal)]/15 text-[var(--teal)]"
+                title={`Gọi ${setting.phone}`}
+                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-teal-400/60 bg-teal-500/15 text-[var(--teal)]"
               >
                 <Phone className="h-4 w-4" />
               </a>
@@ -1001,15 +1007,38 @@ export function LaptopActionBox({
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("tb-open-chat"))}
                 aria-label="Chat với shop"
-                className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/55 bg-cyan-500/15 text-[var(--cyan)]"
+                title="Chat với shop"
+                className="relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-cyan-400/55 bg-cyan-500/15 text-[var(--cyan)]"
               >
                 <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                 <MessageCircle className="h-4 w-4" />
               </button>
+              <a
+                href={setting.zaloUrl || `https://zalo.me/${setting.phone}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Chat Zalo với shop"
+                title="Chat Zalo"
+                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-sky-400/55 bg-sky-500/15 text-sky-300"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-4 w-4"
+                  aria-hidden="true"
+                >
+                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                  <path d="M9 9h6l-6 6h6" />
+                </svg>
+              </a>
               {isSold ? (
                 <Link
                   href={`/laptop?category=${encodeURIComponent(laptop.category.slug)}&inStock=1`}
-                  className="hud-btn-gold flex h-10 items-center justify-center rounded-xl px-3.5 font-hud text-[11px] uppercase tracking-wide"
+                  className="hud-btn-gold flex h-9 sm:h-10 items-center justify-center rounded-xl px-3 sm:px-3.5 font-hud text-[11px] uppercase tracking-wide"
                 >
                   Tìm Máy Khác
                 </Link>
@@ -1028,7 +1057,7 @@ export function LaptopActionBox({
                       unitExtraPrice: extraUpgradeCost,
                     })
                   }
-                  className="hud-btn-gold h-10 rounded-xl px-4 font-hud text-xs font-extrabold uppercase tracking-wide"
+                  className="hud-btn-gold h-9 sm:h-10 rounded-xl px-3.5 sm:px-4 font-hud text-xs font-extrabold uppercase tracking-wide"
                 >
                   Đặt Mua
                 </button>

@@ -1,8 +1,15 @@
 import type { MetadataRoute } from "next";
+import { prisma } from "@/lib/prisma";
 import { getSiteUrl } from "@/lib/seo";
 
-export default function robots(): MetadataRoute.Robots {
-  const siteUrl = getSiteUrl();
+export const dynamic = "force-dynamic";
+
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const setting = await prisma.siteSetting.findUnique({
+    where: { id: "default" },
+    select: { siteUrl: true },
+  });
+  const siteUrl = getSiteUrl(setting?.siteUrl);
 
   return {
     rules: [

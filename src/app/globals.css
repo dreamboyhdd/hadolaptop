@@ -79,7 +79,6 @@ body {
       rgba(247, 195, 79, 0.09),
       transparent 65%
     );
-  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-inter), "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 16px;
@@ -198,9 +197,8 @@ h3 {
     rgba(247, 195, 79, 0.65) 70%,
     rgba(56, 189, 248, 0.72) 100%
   );
-  background-size: 220% 220%;
+  background-size: 100% 100%;
   opacity: 0.44;
-  animation: cyber-border-shimmer 11s ease infinite;
   clip-path: polygon(
     50% 0,
     100% 0,
@@ -228,9 +226,8 @@ h3 {
     rgba(109, 40, 217, 0.38) 50%,
     rgba(2, 132, 199, 0.55) 100%
   );
-  background-size: 220% 220%;
+  background-size: 100% 100%;
   opacity: 0.52;
-  animation: cyber-border-shimmer 12s ease infinite;
 }
 
 .hud-focal.hud-chamfer::after {
@@ -523,33 +520,33 @@ h3 {
 
 /* Elevated Liquid Glass for Popovers, Drawers, Sticky Bars, Chat & Modals */
 .liquid-glass-elevated {
-  background-color: rgba(11, 17, 32, 0.82);
+  background-color: rgba(8, 14, 28, 0.98);
   background-image: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.1) 0%,
-    rgba(56, 189, 248, 0.05) 45%,
-    rgba(129, 140, 248, 0.06) 100%
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(56, 189, 248, 0.04) 45%,
+    rgba(129, 140, 248, 0.05) 100%
   );
   backdrop-filter: blur(26px) saturate(185%);
   -webkit-backdrop-filter: blur(26px) saturate(185%);
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  border: 1px solid rgba(148, 163, 184, 0.3);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 24px 54px rgba(2, 6, 18, 0.68);
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 24px 54px rgba(2, 6, 18, 0.85);
 }
 
 [data-theme="light"] .liquid-glass-elevated {
-  background-color: rgba(255, 255, 255, 0.86);
+  background-color: rgba(255, 255, 255, 0.98);
   background-image: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(241, 246, 255, 0.82) 55%,
-    rgba(219, 234, 254, 0.68) 100%
+    rgba(255, 255, 255, 0.99) 0%,
+    rgba(241, 246, 255, 0.95) 55%,
+    rgba(219, 234, 254, 0.9) 100%
   );
   border-color: rgba(15, 23, 42, 0.14);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    0 20px 48px rgba(15, 23, 42, 0.16);
+    0 20px 48px rgba(15, 23, 42, 0.18);
 }
 
 /* Interactive Liquid Glass Pills & Active Gradient States */
@@ -672,16 +669,21 @@ h3 {
 
 /* Liquid Glass + Multi-Tone Gradient Product Card */
 .cyber-product-card {
-  background-color: var(--surface);
-  background-image: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.09) 0%,
-    rgba(56, 189, 248, 0.05) 42%,
-    rgba(129, 140, 248, 0.06) 74%,
-    rgba(247, 195, 79, 0.05) 100%
-  );
-  backdrop-filter: blur(22px) saturate(175%);
-  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  background-color: rgba(11, 18, 34, 0.88);
+  background-image:
+    radial-gradient(
+      90% 45% at 50% 0%,
+      rgba(56, 189, 248, 0.08),
+      transparent 70%
+    ),
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.07) 0%,
+      rgba(56, 189, 248, 0.04) 45%,
+      rgba(99, 102, 241, 0.06) 100%
+    );
+  backdrop-filter: blur(10px) saturate(145%);
+  -webkit-backdrop-filter: blur(10px) saturate(145%);
   border: 0;
   border-radius: 1rem;
   box-shadow:
@@ -689,49 +691,73 @@ h3 {
     var(--glass-shadow);
 }
 
+.cyber-product-card:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 14px 32px -8px var(--neon-shadow),
+    0 8px 24px -10px rgba(99, 102, 241, 0.22);
+}
+
 .cyber-product-card::after {
   content: "";
   position: absolute;
   inset: 0;
-  padding: 1.25px;
+  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
   z-index: 20;
   background: linear-gradient(
-    135deg,
-    rgba(56, 189, 248, 0.78) 0%,
-    rgba(129, 140, 248, 0.5) 48%,
-    rgba(247, 195, 79, 0.72) 100%
+    145deg,
+    rgba(56, 189, 248, 0.65) 0%,
+    rgba(129, 140, 248, 0.42) 52%,
+    rgba(45, 212, 191, 0.5) 100%
   );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
-  opacity: 0.55;
-  transition: opacity 0.25s ease;
+  opacity: 0.48;
+  transition: opacity 0.2s ease;
 }
 
 .cyber-product-card:hover::after {
-  opacity: 1;
+  opacity: 0.95;
 }
 
 [data-theme="light"] .cyber-product-card {
-  background-image: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(224, 242, 254, 0.68) 55%,
-    rgba(237, 233, 254, 0.62) 100%
-  );
+  background-color: rgba(255, 255, 255, 0.9);
+  background-image:
+    radial-gradient(
+      90% 45% at 50% 0%,
+      rgba(14, 165, 233, 0.08),
+      transparent 70%
+    ),
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(224, 242, 254, 0.58) 55%,
+      rgba(237, 233, 254, 0.52) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    var(--glass-shadow);
+}
+
+[data-theme="light"] .cyber-product-card:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 14px 30px -8px rgba(2, 132, 199, 0.2),
+    0 6px 18px -8px rgba(109, 40, 217, 0.14);
 }
 
 [data-theme="light"] .cyber-product-card::after {
   background: linear-gradient(
-    135deg,
-    rgba(2, 132, 199, 0.55) 0%,
-    rgba(109, 40, 217, 0.4) 50%,
-    rgba(180, 83, 9, 0.5) 100%
+    145deg,
+    rgba(2, 132, 199, 0.5) 0%,
+    rgba(109, 40, 217, 0.36) 52%,
+    rgba(15, 118, 110, 0.42) 100%
   );
-  opacity: 0.62;
+  opacity: 0.52;
 }
 
 [data-theme="light"] .cyber-product-card:hover::after {
@@ -759,34 +785,51 @@ h3 {
 .cyber-spec-hud {
   position: relative;
   background: linear-gradient(
-    135deg,
-    rgba(56, 189, 248, 0.1) 0%,
-    rgba(15, 23, 42, 0.62) 52%,
-    rgba(129, 140, 248, 0.11) 100%
+    145deg,
+    rgba(15, 23, 42, 0.72) 0%,
+    rgba(17, 28, 52, 0.82) 55%,
+    rgba(30, 41, 68, 0.72) 100%
   );
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 1px solid rgba(56, 189, 248, 0.26);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 4px 12px rgba(2, 6, 18, 0.28);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cyber-spec-cell {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .group:hover .cyber-spec-hud {
-  border-color: rgba(56, 189, 248, 0.5);
+  border-color: rgba(56, 189, 248, 0.48);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 4px 16px rgba(56, 189, 248, 0.14);
+    inset 0 1px 0 rgba(56, 189, 248, 0.22),
+    0 4px 16px rgba(56, 189, 248, 0.12);
 }
 
 [data-theme="light"] .cyber-spec-hud {
   background: linear-gradient(
-    135deg,
-    rgba(224, 242, 254, 0.78) 0%,
-    rgba(255, 255, 255, 0.86) 52%,
-    rgba(237, 233, 254, 0.72) 100%
+    145deg,
+    rgba(224, 242, 254, 0.75) 0%,
+    rgba(248, 250, 252, 0.9) 55%,
+    rgba(237, 233, 254, 0.7) 100%
   );
-  border-color: rgba(2, 132, 199, 0.24);
+  border-color: rgba(2, 132, 199, 0.26);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+[data-theme="light"] .cyber-spec-cell {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(2, 132, 199, 0.14);
+}
+
+[data-theme="light"] .group:hover .cyber-spec-hud {
+  border-color: rgba(2, 132, 199, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 4px 14px rgba(2, 132, 199, 0.12);
 }
 
 /* Gaming HUD Product Card with Cursor Spotlight Glow & Animated RGB Border */
@@ -795,8 +838,7 @@ h3 {
   background-color: var(--surface);
   border: 0;
   border-radius: 0.875rem;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.24s ease;
+  transition: box-shadow 0.2s ease;
 }
 
 .hud-card::after {
@@ -814,14 +856,13 @@ h3 {
     rgba(247, 195, 79, 0.65) 70%,
     rgba(56, 189, 248, 0.72) 100%
   );
-  background-size: 220% 220%;
-  animation: cyber-border-shimmer 11s ease infinite;
+  background-size: 100% 100%;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
   opacity: 0.48;
-  transition: opacity 0.24s ease;
+  transition: opacity 0.2s ease;
 }
 
 [data-theme="light"] .hud-card::after {
@@ -831,8 +872,7 @@ h3 {
     rgba(109, 40, 217, 0.38) 50%,
     rgba(2, 132, 199, 0.55) 100%
   );
-  background-size: 220% 220%;
-  animation: cyber-border-shimmer 11s ease infinite;
+  background-size: 100% 100%;
   opacity: 0.55;
 }
 
@@ -871,7 +911,6 @@ h3 {
 }
 
 .hud-card:hover {
-  transform: translateY(-4px);
   border-color: var(--amber);
   box-shadow:
     0 16px 32px rgba(0, 0, 0, 0.36),
@@ -1014,16 +1053,30 @@ select:-webkit-autofill:focus {
 }
 
 .cyber-skeleton {
-  background-color: var(--surface-2);
+  background-color: rgba(148, 163, 184, 0.1);
   background-image: linear-gradient(
     110deg,
-    var(--surface-2) 20%,
-    rgba(37, 244, 238, 0.14) 38%,
-    rgba(168, 85, 247, 0.12) 45%,
-    var(--surface-2) 64%
+    transparent 24%,
+    rgba(56, 189, 248, 0.11) 42%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(129, 140, 248, 0.08) 58%,
+    transparent 76%
   );
-  background-size: 220% 100%;
-  animation: cyber-skeleton-shimmer 1.45s linear infinite;
+  background-size: 240% 100%;
+  animation: cyber-skeleton-shimmer 1.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+[data-theme="light"] .cyber-skeleton {
+  background-color: rgba(15, 23, 42, 0.09);
+  background-image: linear-gradient(
+    110deg,
+    transparent 24%,
+    rgba(56, 189, 248, 0.16) 42%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(129, 140, 248, 0.14) 58%,
+    transparent 76%
+  );
+  background-size: 240% 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -263,14 +263,21 @@ export async function POST(req: NextRequest) {
     chatMode: conversation.chatMode,
   });
 
+  const settingForBrand = await prisma.siteSetting
+    .findUnique({
+      where: { id: "default" },
+      select: { storeName: true },
+    })
+    .catch(() => null);
+  const activeStoreName = settingForBrand?.storeName || "Shop Laptop";
+
   if (wantsDirectShop) {
     const sysMsg = await prisma.chatMessage.create({
       data: {
         conversationId: conversation.id,
         senderRole: "SYSTEM",
         senderName: "Hệ thống",
-        content:
-          "Đã chuyển kết nối tới nhân viên Shop Laptop Tân Bình. Trợ lý AI đã tạm dừng để shop trả lời bạn trực tiếp!",
+        content: `Đã chuyển kết nối tới nhân viên Shop ${activeStoreName}. Trợ lý AI đã tạm dừng để shop trả lời bạn trực tiếp!`,
       },
     });
     emitConversationMessage({
@@ -330,7 +337,7 @@ export async function POST(req: NextRequest) {
           data: {
             conversationId: convSnapshot.id,
             senderRole: "AI",
-            senderName: "Trợ lý AI • Laptop Tân Bình",
+            senderName: `Trợ lý AI • ${activeStoreName}`,
             content: aiText,
           },
         });

@@ -5,6 +5,7 @@ import { getAdminSession } from "@/lib/auth";
 import { resolveUniqueSlug } from "@/lib/slug";
 import { sanitizeStringsDeep } from "@/lib/format";
 import { invalidateStoreShellCache } from "@/lib/store-data";
+import { invalidateAutoFlashSaleMemoryGuard } from "@/lib/auto-flash-sale";
 
 const updateSchema = z.object({
   title: z.string().min(3).max(200).optional(),
@@ -85,7 +86,12 @@ export async function PATCH(
 
   const existing = await prisma.laptopPost.findUnique({
     where: { id },
-    select: { id: true, title: true },
+    select: {
+      id: true,
+      title: true,
+      flashSaleBackupPrice: true,
+      flashSaleBackupOriginalPrice: true,
+    },
   });
   if (!existing) {
     return NextResponse.json({ error: "Không tìm thấy bài viết laptop" }, { status: 404 });
@@ -93,6 +99,27 @@ export async function PATCH(
 
   const data = sanitizeStringsDeep(parsed.data);
   const updateData: Record<string, unknown> = { ...data };
+
+  // Nếu máy đang trong Auto Flash Sale mà chuyển trạng thái khác AVAILABLE hoặc Admin tự sửa lại giá -> giải phóng backup
+  if (existing.flashSaleBackupPrice != null) {
+    if (data.price !== undefined) {
+      updateData.flashSalePrice = null;
+      updateData.flashSaleEndsAt = null;
+      updateData.flashSaleBackupPrice = null;
+      updateData.flashSaleBackupOriginalPrice = null;
+      updateData.flashSaleAutoSlot = null;
+      invalidateAutoFlashSaleMemoryGuard();
+    } else if (data.status && data.status !== "AVAILABLE") {
+      updateData.price = existing.flashSaleBackupPrice;
+      updateData.originalPrice = existing.flashSaleBackupOriginalPrice;
+      updateData.flashSalePrice = null;
+      updateData.flashSaleEndsAt = null;
+      updateData.flashSaleBackupPrice = null;
+      updateData.flashSaleBackupOriginalPrice = null;
+      updateData.flashSaleAutoSlot = null;
+      invalidateAutoFlashSaleMemoryGuard();
+    }
+  }
   if (data.slug !== undefined) {
     const slugRes = await resolveUniqueSlug({
       model: "laptop",

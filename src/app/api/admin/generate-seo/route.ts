@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { formatVnd, sanitizeStringsDeep, truncateSafe } from "@/lib/format";
+import { DEFAULT_BRAND, deriveShortArea } from "@/lib/brand-defaults";
 
 const seoInputSchema = z.object({
   title: z.string().trim().min(2, "Vui lòng nhập tiêu đề laptop trước khi tạo SEO"),
@@ -25,7 +27,10 @@ function truncateClean(text: string, maxLen: number): string {
   return truncateSafe(text, maxLen);
 }
 
-function buildSmartFallbackSeo(data: z.infer<typeof seoInputSchema>) {
+function buildSmartFallbackSeo(
+  data: z.infer<typeof seoInputSchema>,
+  brand: { storeName: string; address: string }
+) {
   const priceText = data.price > 0 ? formatVnd(data.price) : "Giá Tốt";
   const shortCpu = data.cpu ? data.cpu.split("(")[0].trim() : "";
   const shortRam = data.ram ? data.ram.split("(")[0].trim() : "";
@@ -33,11 +38,11 @@ function buildSmartFallbackSeo(data: z.infer<typeof seoInputSchema>) {
   const hasDedicatedGpu = Boolean(data.gpu && /(RTX|GTX|Radeon|Quadro)/i.test(data.gpu));
   const gpuPart = hasDedicatedGpu ? data.gpu.split("(")[0].trim() : "";
 
-  const titleCore = `${data.title} - ${priceText} | Laptop Tân Bình`;
+  const titleCore = `${data.title} - ${priceText} | ${brand.storeName}`;
   const metaTitle =
     titleCore.length <= 65
       ? titleCore
-      : truncateClean(`${data.title} | Laptop Tân Bình`, 62);
+      : truncateClean(`${data.title} | ${brand.storeName}`, 62);
 
   const specParts = [shortCpu, shortRam, shortSsd, gpuPart].filter(Boolean).join(", ");
   const conditionPart = data.condition || "Nguyên zin";
@@ -48,7 +53,7 @@ function buildSmartFallbackSeo(data: z.infer<typeof seoInputSchema>) {
     specParts ? `(${specParts})` : "",
     data.price > 0 ? `giá chỉ ${priceText}` : "giá tốt",
     `${conditionPart}, bao test 7 ngày, ${warrantyPart}.`,
-    "Xem máy tại 30/7 Nguyễn Hiến Lê, Tân Bình.",
+    `Xem máy tại ${brand.address}.`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -57,7 +62,7 @@ function buildSmartFallbackSeo(data: z.infer<typeof seoInputSchema>) {
   const suggestedSummary =
     data.shortSummary ||
     truncateClean(
-      `${data.title}${specParts ? ` (${specParts})` : ""} — ${conditionPart}, ${warrantyPart}, giá ${priceText} tại Laptop Tân Bình.`,
+      `${data.title}${specParts ? ` (${specParts})` : ""} — ${conditionPart}, ${warrantyPart}, giá ${priceText} tại ${brand.storeName}.`,
       180
     );
 
@@ -102,7 +107,12 @@ export async function POST(req: NextRequest) {
   }
 
   const data = sanitizeStringsDeep(parsed.data);
-  const prompt = `Bạn là chuyên gia SEO E-commerce cho cửa hàng "Laptop Tân Bình" (30/7 Nguyễn Hiến Lê, P.13, Tân Bình, TP.HCM).
+  const setting = await prisma.siteSetting.findUnique({ where: { id: "default" } });
+  const storeName = setting?.storeName || DEFAULT_BRAND.storeName;
+  const address = setting?.address || DEFAULT_BRAND.address;
+  const shortArea = deriveShortArea(setting?.shortArea, address, storeName);
+
+  const prompt = `Bạn là chuyên gia SEO E-commerce cho cửa hàng "${storeName}" (${address}).
 Hãy viết SEO Title, Meta Description và Short Summary chuẩn Google bằng tiếng Việt cho sản phẩm sau:
 - Tên máy: ${data.title}
 - Hãng / Dòng: ${data.brand} ${data.modelCode}
@@ -114,8 +124,8 @@ Hãy viết SEO Title, Meta Description và Short Summary chuẩn Google bằng 
 - Nội dung thêm: ${data.content.slice(0, 600)}
 
 Yêu cầu bắt buộc:
-1. "metaTitle": 50-60 ký tự, hấp dẫn, chứa tên máy + điểm nổi bật/giá + "Laptop Tân Bình".
-2. "metaDescription": 135-155 ký tự, chứa cấu hình chính + giá + bảo hành/bao test 7 ngày + lời mời xem máy tại Tân Bình.
+1. "metaTitle": 50-60 ký tự, hấp dẫn, chứa tên máy + điểm nổi bật/giá + "${storeName}".
+2. "metaDescription": 135-155 ký tự, chứa cấu hình chính + giá + bảo hành/bao test 7 ngày + lời mời xem máy tại ${shortArea}.
 3. "shortSummary": 1-2 câu súc tích (120-180 ký tự) giới thiệu máy.
 4. Trả về DUY NHẤT JSON hợp lệ dạng {"metaTitle":"...","metaDescription":"...","shortSummary":"..."}, không markdown.`;
 
@@ -201,5 +211,5 @@ Yêu cầu bắt buộc:
     }
   }
 
-  return NextResponse.json(buildSmartFallbackSeo(data));
+  return NextResponse.json(buildSmartFallbackSeo(data, { storeName, address }));
 }

@@ -8,11 +8,13 @@ import { AppointmentClient } from "@/components/AppointmentClient";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Đặt lịch hẹn xem máy & Nâng cấp phần cứng",
-  description:
-    "Đặt lịch ghé cửa hàng Laptop Tân Bình để test máy trực tiếp hoặc vệ sinh, nâng cấp RAM/SSD.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { setting } = await getStoreShellData();
+  return {
+    title: "Đặt lịch hẹn xem máy & Nâng cấp phần cứng",
+    description: `Đặt lịch ghé cửa hàng ${setting.storeName} (${setting.address}) để test máy trực tiếp hoặc vệ sinh, nâng cấp RAM/SSD.`,
+  };
+}
 
 export default async function AppointmentPage({
   searchParams,

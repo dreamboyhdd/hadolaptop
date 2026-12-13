@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep, slugifyVi, truncateSafe } from "@/lib/format";
 import { stripHtmlAndBase64ToText } from "@/lib/html-content";
+import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 
 const blogSchema = z.object({
   title: z.string().trim().min(5, "Tiêu đề bài viết tối thiểu 5 ký tự").max(200),
@@ -89,7 +90,14 @@ export async function POST(req: NextRequest) {
   }
 
   const data = sanitizeStringsDeep(parsed.data);
-  const slug = await generateUniqueBlogSlug(data.slug, data.title);
+  const [slug, setting] = await Promise.all([
+    generateUniqueBlogSlug(data.slug, data.title),
+    prisma.siteSetting.findUnique({
+      where: { id: "default" },
+      select: { storeName: true },
+    }),
+  ]);
+  const storeName = setting?.storeName || DEFAULT_BRAND.storeName;
 
   const post = await prisma.blogPost.create({
     data: {
@@ -100,7 +108,7 @@ export async function POST(req: NextRequest) {
       coverImageUrl: data.coverImageUrl || null,
       tags: data.tags,
       relatedLaptopIds: JSON.stringify(data.relatedLaptopIds),
-      metaTitle: data.metaTitle || `${data.title} | Laptop Tân Bình`,
+      metaTitle: data.metaTitle || `${data.title} | ${storeName}`,
       metaDescription: data.metaDescription || truncateSafe(data.excerpt || data.content, 155),
       published: data.published,
     },

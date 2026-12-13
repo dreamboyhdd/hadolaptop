@@ -2,12 +2,19 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { Select } from "antd";
 import {
+  BatteryCharging,
+  Box,
   CheckCircle2,
+  Cpu,
+  ExternalLink,
   ImagePlus,
   Laptop,
   Loader2,
+  Monitor,
   Phone,
+  PlugZap,
   Repeat,
   Send,
   Sparkles,
@@ -15,12 +22,24 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatVnd } from "@/lib/format";
+import {
+  CHARGER_TYPE_LABELS,
+  TRADE_IN_CONDITIONS,
+  estimateTradeInRange,
+  type TradeInChargerType,
+  type TradeInConditionGrade,
+} from "@/lib/trade-in-estimate";
 import { useStore } from "./StoreProvider";
 
-interface TargetLaptopOption {
+export interface TargetLaptopOption {
   id: string;
   title: string;
   slug: string;
+  brand?: string;
+  cpu?: string;
+  ram?: string;
+  ssd?: string;
+  gpu?: string;
   price: number;
 }
 
@@ -30,12 +49,44 @@ interface TradeInClientProps {
   storePhone: string;
 }
 
-const CONDITIONS = [
-  { value: "EXCELLENT", label: "Đẹp keng 98–99%, zin, pin tốt", mult: 1.08 },
-  { value: "GOOD", label: "Khá đẹp 95%, trầy nhẹ, full chức năng", mult: 0.95 },
-  { value: "FAIR", label: "Trầy cấn vừa hoặc chai pin", mult: 0.78 },
-  { value: "POOR", label: "Lỗi nhẹ / vỡ vỏ / cần sửa", mult: 0.58 },
-] as const;
+const SCREEN_SIZE_OPTIONS = [
+  "",
+  '13.3"',
+  '14"',
+  '14.5"',
+  '15.6"',
+  '16"',
+  '17.3"',
+  "Khác",
+];
+
+const SCREEN_RESOLUTION_OPTIONS = [
+  "",
+  "FHD (1920×1080)",
+  "FHD+ (1920×1200)",
+  "2K / QHD (2560×1440)",
+  "2.5K / WQXGA (2560×1600)",
+  "2.8K / 3K OLED",
+  "4K UHD",
+  "Retina (MacBook)",
+  "HD (1366×768)",
+];
+
+const SCREEN_REFRESH_OPTIONS = [
+  "",
+  "60Hz",
+  "90Hz",
+  "120Hz",
+  "144Hz",
+  "165Hz",
+  "240Hz+",
+];
+
+const BATTERY_PRESETS = [
+  "Pin tốt >85% (dùng 4–6 tiếng)",
+  "Pin khá 70–85% (dùng 2–3 tiếng)",
+  "Chai pin nhiều (<1.5 tiếng / cần cắm sạc)",
+];
 
 export function TradeInClient({
   targetLaptops,
@@ -46,14 +97,30 @@ export function TradeInClient({
 
   const [customerName, setCustomerName] = useState(user?.name || "");
   const [customerPhone, setCustomerPhone] = useState(user?.phone || "");
+
+  // 1. Cấu hình phần cứng lõi + Card màn hình
   const [deviceBrand, setDeviceBrand] = useState("Dell");
   const [deviceModel, setDeviceModel] = useState("");
   const [cpu, setCpu] = useState("");
   const [ram, setRam] = useState("16GB");
   const [ssd, setSsd] = useState("512GB");
-  const [conditionGrade, setConditionGrade] = useState<
-    "EXCELLENT" | "GOOD" | "FAIR" | "POOR"
-  >("GOOD");
+  const [gpu, setGpu] = useState("");
+
+  // 2. Cụm Màn hình (Kích thước, Độ phân giải, Tần số quét, Mô tả)
+  const [screenSize, setScreenSize] = useState('15.6"');
+  const [screenResolution, setScreenResolution] = useState("FHD (1920×1080)");
+  const [screenRefreshRate, setScreenRefreshRate] = useState("60Hz");
+  const [screenNote, setScreenNote] = useState("");
+
+  // 3. Pin & Cụm Sạc (Sạc chính hãng / Sạc lô / Mô tả) + Checkbox Máy Fullbox
+  const [batteryInfo, setBatteryInfo] = useState("Pin tốt >85% (dùng 4–6 tiếng)");
+  const [chargerType, setChargerType] = useState<TradeInChargerType>("ORIGINAL");
+  const [chargerNote, setChargerNote] = useState("");
+  const [isFullbox, setIsFullbox] = useState(false);
+
+  // 4. Ngoại hình tổng thể & Máy sẵn kho muốn đổi lên
+  const [conditionGrade, setConditionGrade] =
+    useState<TradeInConditionGrade>("GOOD");
   const [targetLaptopId, setTargetLaptopId] = useState(initialTargetId);
   const [note, setNote] = useState("");
   const [imageUrls, setImageUrls] = useState<string[]>([]);
@@ -66,32 +133,46 @@ export function TradeInClient({
     targetTitle: string;
   } | null>(null);
 
-  const liveEstimate = useMemo(() => {
-    let base = 4_500_000;
-    const c = cpu.toLowerCase();
-    const b = deviceBrand.toLowerCase();
-    if (/apple|macbook/i.test(b) || /m[1-4]/i.test(c)) {
-      base = /m3|m4/i.test(c) ? 16_000_000 : /m2/i.test(c) ? 12_500_000 : 9_500_000;
-    } else if (/i9|ultra\s*9|ryzen\s*9/i.test(c)) base = 14_000_000;
-    else if (/i7|ultra\s*7|ryzen\s*7/i.test(c)) base = 8_500_000;
-    else if (/i5|ultra\s*5|ryzen\s*5/i.test(c)) base = 6_000_000;
-    else if (/i3|ryzen\s*3/i.test(c)) base = 3_800_000;
+  const liveEstimate = useMemo(
+    () =>
+      estimateTradeInRange({
+        deviceBrand,
+        cpu,
+        ram,
+        ssd,
+        gpu,
+        batteryInfo,
+        chargerType,
+        chargerNote,
+        screenSize,
+        screenResolution,
+        screenRefreshRate,
+        screenNote,
+        isFullbox,
+        conditionGrade,
+      }),
+    [
+      deviceBrand,
+      cpu,
+      ram,
+      ssd,
+      gpu,
+      batteryInfo,
+      chargerType,
+      chargerNote,
+      screenSize,
+      screenResolution,
+      screenRefreshRate,
+      screenNote,
+      isFullbox,
+      conditionGrade,
+    ]
+  );
 
-    if (/32gb/i.test(ram)) base += 1_500_000;
-    else if (/16gb/i.test(ram)) base += 700_000;
-    if (/1tb|2tb/i.test(ssd)) base += 800_000;
-    else if (/512gb/i.test(ssd)) base += 400_000;
-
-    const mult =
-      CONDITIONS.find((x) => x.value === conditionGrade)?.mult || 0.95;
-    const mid = Math.round((base * mult) / 100_000) * 100_000;
-    return {
-      min: Math.max(1_000_000, Math.round((mid * 0.88) / 100_000) * 100_000),
-      max: Math.max(1_500_000, Math.round((mid * 1.12) / 100_000) * 100_000),
-    };
-  }, [deviceBrand, cpu, ram, ssd, conditionGrade]);
-
-  const selectedTarget = targetLaptops.find((t) => t.id === targetLaptopId);
+  const selectedTarget = useMemo(
+    () => targetLaptops.find((t) => t.id === targetLaptopId),
+    [targetLaptops, targetLaptopId]
+  );
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -153,6 +234,15 @@ export function TradeInClient({
           cpu,
           ram,
           ssd,
+          gpu,
+          batteryInfo,
+          chargerType,
+          chargerNote,
+          screenSize,
+          screenResolution,
+          screenRefreshRate,
+          screenNote,
+          isFullbox,
           conditionGrade,
           targetLaptopId,
           note,
@@ -173,19 +263,21 @@ export function TradeInClient({
     }
   };
 
+  const inputClass =
+    "w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400 transition-colors";
+
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:py-10 space-y-6">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10 space-y-6">
       <div className="space-y-2">
-        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--teal)]/45 bg-[var(--teal)]/12 px-3 py-1 font-hud text-xs font-bold text-[var(--teal)]">
+        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/12 px-3 py-1 font-hud text-xs font-bold text-[var(--teal)]">
           <Repeat className="h-3.5 w-3.5" />
           CHƯƠNG TRÌNH THU CŨ ĐỔI MỚI — TRỢ GIÁ LÊN ĐỜI
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text)]">
-          Định Giá Laptop Cũ & Lên Đời Máy Mới
+          Định Giá Laptop Cũ &amp; Lên Đời Máy Mới
         </h1>
-        <p className="text-xs sm:text-sm text-[var(--muted)] max-w-2xl">
-          Nhập thông tin cấu hình máy cũ của bạn để nhận báo giá thu mua dự kiến
-          tức thì và xem ngay số tiền cần bù nếu muốn đổi sang máy tại shop.
+        <p className="text-xs sm:text-sm text-[var(--muted)] max-w-3xl">
+          Điền đầy đủ thông số máy cũ (CPU, Card màn hình, Cụm màn hình, Pin, Cụm sạc, Fullbox...) để nhận báo giá thu mua dự kiến sát thực tế nhất và tính ngay mức bù khi lên đời máy sẵn hàng tại shop.
         </p>
       </div>
 
@@ -201,8 +293,13 @@ export function TradeInClient({
               {formatVnd(submittedRecord.estimatedMin)} –{" "}
               {formatVnd(submittedRecord.estimatedMax)}
             </strong>
-            . Shop đã nhận thông báo và sẽ liên hệ qua SĐT/Zalo để chốt giá
-            thu tốt nhất cho bạn!
+            {submittedRecord.targetTitle && (
+              <>
+                {" "}
+                (đổi lên <strong>{submittedRecord.targetTitle}</strong>)
+              </>
+            )}
+            . Shop đã nhận đầy đủ thông số máy và sẽ liên hệ qua SĐT/Zalo để chốt giá thu tốt nhất cho bạn!
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <a
@@ -222,94 +319,341 @@ export function TradeInClient({
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Form */}
+          {/* Left Detailed Form */}
           <form
             onSubmit={handleSubmit}
-            className="lg:col-span-7 hud-frame hud-chamfer p-5 sm:p-6 space-y-4"
+            className="lg:col-span-7 hud-frame hud-chamfer p-5 sm:p-6 space-y-5"
           >
-            <h2 className="font-hud text-sm font-bold uppercase text-[var(--cyan)] border-b border-[var(--border)] pb-2.5">
-              1. Thông tin laptop hiện tại của bạn
-            </h2>
+            {/* KHỐI 1: CẤU HÌNH PHẦN CỨNG & CARD MÀN HÌNH */}
+            <div className="space-y-3.5">
+              <h2 className="flex items-center gap-2 font-hud text-xs sm:text-sm font-bold uppercase text-[var(--cyan)] border-b hairline-border pb-2">
+                <Cpu className="h-4 w-4 text-[var(--amber)]" />
+                1. Thông tin máy &amp; Cấu hình phần cứng
+              </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                  Hãng máy *
-                </label>
-                <select
-                  value={deviceBrand}
-                  onChange={(e) => setDeviceBrand(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
-                >
-                  {["Dell", "HP", "Lenovo", "Asus", "Acer", "Apple / MacBook", "MSI", "Khác"].map(
-                    (b) => (
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-4">
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Hãng máy *
+                  </label>
+                  <select
+                    value={deviceBrand}
+                    onChange={(e) => setDeviceBrand(e.target.value)}
+                    className={inputClass}
+                  >
+                    {[
+                      "Dell",
+                      "HP",
+                      "Lenovo",
+                      "Asus",
+                      "Acer",
+                      "Apple / MacBook",
+                      "MSI",
+                      "LG",
+                      "Gigabyte",
+                      "Surface",
+                      "Khác",
+                    ].map((b) => (
                       <option key={b} value={b}>
                         {b}
                       </option>
-                    )
-                  )}
-                </select>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-8">
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Tên / Dòng máy *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={deviceModel}
+                    onChange={(e) => setDeviceModel(e.target.value)}
+                    placeholder="vd: Dell Latitude 7420, Asus TUF F15, MacBook Air M2..."
+                    className={inputClass}
+                  />
+                </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Vi xử lý (CPU)
+                  </label>
+                  <input
+                    type="text"
+                    value={cpu}
+                    onChange={(e) => setCpu(e.target.value)}
+                    placeholder="vd: Core i5-12500H / Ryzen 7 6800H"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    RAM
+                  </label>
+                  <input
+                    type="text"
+                    value={ram}
+                    onChange={(e) => setRam(e.target.value)}
+                    placeholder="vd: 8GB / 16GB / 32GB DDR5"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                    Ổ cứng SSD / HDD
+                  </label>
+                  <input
+                    type="text"
+                    value={ssd}
+                    onChange={(e) => setSsd(e.target.value)}
+                    placeholder="vd: 256GB / 512GB / 1TB NVMe"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                  Tên / Dòng máy *
+                  Card màn hình (GPU Onboard / Card rời)
                 </label>
                 <input
                   type="text"
-                  required
-                  value={deviceModel}
-                  onChange={(e) => setDeviceModel(e.target.value)}
-                  placeholder="vd: Latitude 7410, MacBook Air M1..."
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
+                  value={gpu}
+                  onChange={(e) => setGpu(e.target.value)}
+                  placeholder="vd: RTX 3050 4GB, RTX 4060 8GB, GTX 1650, Intel Iris Xe, Radeon..."
+                  className={inputClass}
+                />
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {[
+                    "Onboard (Iris Xe / Radeon)",
+                    "GTX 1650",
+                    "RTX 2050",
+                    "RTX 3050 / 3050Ti",
+                    "RTX 3060",
+                    "RTX 4050",
+                    "RTX 4060",
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setGpu(preset)}
+                      className={`rounded-lg border px-2 py-0.5 text-[10.5px] transition-colors ${
+                        gpu === preset
+                          ? "border-cyan-400/60 bg-cyan-500/18 text-[var(--cyan)] font-semibold"
+                          : "border-[var(--border)] bg-[var(--surface-2)]/60 text-[var(--muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* KHỐI 2: CỤM MÀN HÌNH */}
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)]/35 p-3.5 sm:p-4 space-y-3">
+              <div className="flex items-center gap-2 font-hud text-xs font-bold uppercase text-[var(--cyan)]">
+                <Monitor className="h-4 w-4 text-[var(--cyan)]" />
+                2. Cụm Màn hình (Kích thước • Độ phân giải • Tần số quét • Mô tả)
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-hud text-[11px] text-[var(--muted)]">
+                    Kích thước màn hình
+                  </label>
+                  <select
+                    value={screenSize}
+                    onChange={(e) => setScreenSize(e.target.value)}
+                    className={inputClass}
+                  >
+                    {SCREEN_SIZE_OPTIONS.map((opt) => (
+                      <option key={opt || "empty"} value={opt}>
+                        {opt || "-- Chọn kích thước --"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-hud text-[11px] text-[var(--muted)]">
+                    Độ phân giải
+                  </label>
+                  <select
+                    value={screenResolution}
+                    onChange={(e) => setScreenResolution(e.target.value)}
+                    className={inputClass}
+                  >
+                    {SCREEN_RESOLUTION_OPTIONS.map((opt) => (
+                      <option key={opt || "empty"} value={opt}>
+                        {opt || "-- Chọn độ phân giải --"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-hud text-[11px] text-[var(--muted)]">
+                    Tần số quét
+                  </label>
+                  <select
+                    value={screenRefreshRate}
+                    onChange={(e) => setScreenRefreshRate(e.target.value)}
+                    className={inputClass}
+                  >
+                    {SCREEN_REFRESH_OPTIONS.map((opt) => (
+                      <option key={opt || "empty"} value={opt}>
+                        {opt || "-- Chọn Hz --"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-hud text-[11px] text-[var(--muted)]">
+                  Mô tả chi tiết màn hình
+                </label>
+                <input
+                  type="text"
+                  value={screenNote}
+                  onChange={(e) => setScreenNote(e.target.value)}
+                  placeholder="vd: Màn IPS sáng đẹp không điểm chết, 100% sRGB / cảm ứng / hoặc có đốm sáng nhẹ..."
+                  className={inputClass}
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                  CPU
-                </label>
-                <input
-                  type="text"
-                  value={cpu}
-                  onChange={(e) => setCpu(e.target.value)}
-                  placeholder="vd: Core i7 1185G7"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
-                />
+            {/* KHỐI 3: PIN + CỤM SẠC + CHECKBOX FULLBOX */}
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)]/35 p-3.5 sm:p-4 space-y-3.5">
+              <div className="flex items-center gap-2 font-hud text-xs font-bold uppercase text-[var(--cyan)]">
+                <BatteryCharging className="h-4 w-4 text-emerald-400" />
+                3. Pin, Cụm Sạc &amp; Hộp Phụ Kiện (Fullbox)
               </div>
+
+              {/* Pin */}
               <div>
-                <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                  RAM
+                <label className="mb-1 block font-hud text-[11px] text-[var(--muted)]">
+                  Tình trạng Pin (% sức khỏe pin / thời lượng dùng thực tế)
                 </label>
                 <input
                   type="text"
-                  value={ram}
-                  onChange={(e) => setRam(e.target.value)}
-                  placeholder="8GB / 16GB"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
+                  value={batteryInfo}
+                  onChange={(e) => setBatteryInfo(e.target.value)}
+                  placeholder="vd: Pin còn 88% dùng khoảng 4 tiếng, hoặc Cycle count 120 lần..."
+                  className={inputClass}
                 />
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {BATTERY_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setBatteryInfo(preset)}
+                      className={`rounded-lg border px-2.5 py-1 text-[10.5px] transition-colors ${
+                        batteryInfo === preset
+                          ? "border-emerald-400/55 bg-emerald-500/15 text-emerald-300 font-semibold"
+                          : "border-[var(--border)] bg-[var(--surface-2)]/60 text-[var(--muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div>
-                <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                  Ổ cứng SSD
+
+              {/* Cụm Sạc: Sạc chính hãng / Sạc lô / Không sạc + Mô tả */}
+              <div className="border-t hairline-border pt-3 space-y-2.5">
+                <label className="flex items-center gap-1.5 font-hud text-[11px] font-semibold text-[var(--text)]">
+                  <PlugZap className="h-3.5 w-3.5 text-[var(--amber)]" />
+                  Cụm Sạc đi kèm máy
                 </label>
-                <input
-                  type="text"
-                  value={ssd}
-                  onChange={(e) => setSsd(e.target.value)}
-                  placeholder="256GB / 512GB"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
-                />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {(
+                    [
+                      {
+                        value: "ORIGINAL" as const,
+                        title: "Sạc chính hãng",
+                        sub: "Zin theo máy (+giá thu)",
+                      },
+                      {
+                        value: "REPLACEMENT" as const,
+                        title: "Sạc lô",
+                        sub: "Sạc thay thế / linh kiện",
+                      },
+                      {
+                        value: "NONE" as const,
+                        title: "Không kèm sạc",
+                        sub: "Chỉ có thân máy",
+                      },
+                    ]
+                  ).map((opt) => {
+                    const active = chargerType === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setChargerType(opt.value)}
+                        className={`rounded-xl px-3 py-2 text-left transition-all ${
+                          active
+                            ? "liquid-glass-pill-gold font-semibold"
+                            : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
+                        }`}
+                      >
+                        <div className="text-xs font-bold">{opt.title}</div>
+                        <div className="text-[10.5px] opacity-80">{opt.sub}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-hud text-[11px] text-[var(--muted)]">
+                    Mô tả sạc (công suất, chuẩn đầu sạc, tình trạng dây...)
+                  </label>
+                  <input
+                    type="text"
+                    value={chargerNote}
+                    onChange={(e) => setChargerNote(e.target.value)}
+                    placeholder="vd: Sạc zin Type-C 65W / Sạc 230W theo máy dây còn mới, không đứt gãy..."
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              {/* Checkbox: Máy Fullbox */}
+              <div className="border-t hairline-border pt-3">
+                <label className="flex cursor-pointer items-start sm:items-center gap-3 rounded-xl border border-amber-400/35 bg-amber-500/[0.08] px-3.5 py-2.5 hover:border-amber-400/60 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={isFullbox}
+                    onChange={(e) => setIsFullbox(e.target.checked)}
+                    className="mt-0.5 sm:mt-0 h-4 w-4 rounded accent-amber-400 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 font-hud text-xs font-bold text-[var(--text)]">
+                      <Box className="h-3.5 w-3.5 text-[var(--amber)]" />
+                      Máy Fullbox (Còn hộp &amp; phụ kiện gốc theo máy)
+                      <span className="rounded-full border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 text-[10px] text-[var(--amber)]">
+                        +Ưu tiên cộng thêm giá thu
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--muted)] mt-0.5">
+                      Tick chọn nếu bạn còn giữ hộp giấy gốc trùng Serial / sách hướng dẫn theo máy.
+                    </p>
+                  </div>
+                </label>
               </div>
             </div>
 
+            {/* KHỐI 4: NGOẠI HÌNH TỔNG THỂ */}
             <div>
-              <label className="mb-1.5 block font-hud text-xs text-[var(--muted)]">
-                Tình trạng máy thực tế
+              <label className="mb-1.5 block font-hud text-xs font-bold uppercase text-[var(--cyan)]">
+                4. Tình trạng ngoại hình tổng thể
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {CONDITIONS.map((c) => (
+                {TRADE_IN_CONDITIONS.map((c) => (
                   <button
                     key={c.value}
                     type="button"
@@ -326,24 +670,40 @@ export function TradeInClient({
               </div>
             </div>
 
-            <div>
-              <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                Chọn mẫu laptop tại shop muốn đổi lên (tùy chọn)
-              </label>
-              <select
-                value={targetLaptopId}
-                onChange={(e) => setTargetLaptopId(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
-              >
-                <option value="">-- Chỉ bán lại / Chưa chọn máy lên đời --</option>
-                {targetLaptops.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.title} ({formatVnd(t.price)})
-                  </option>
-                ))}
-              </select>
+            {/* KHỐI 5: CHỌN MẪU LAPTOP TẠI SHOP MUỐN ĐỔI LÊN (CHỈ HIỆN MÁY CÒN HÀNG) */}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block font-hud text-xs font-bold uppercase text-[var(--cyan)]">
+                  5. Chọn mẫu laptop tại shop muốn đổi lên (Chỉ hiện máy còn hàng)
+                </label>
+                <span className="rounded-full border border-emerald-400/40 bg-emerald-500/12 px-2 py-0.5 font-hud text-[10px] font-bold text-emerald-300">
+                  {targetLaptops.length} máy sẵn kho
+                </span>
+              </div>
+              <Select
+                showSearch
+                allowClear
+                value={targetLaptopId || undefined}
+                onChange={(val) => setTargetLaptopId(val || "")}
+                optionFilterProp="searchLabel"
+                placeholder="-- Chỉ bán lại máy cũ / Gõ tìm mẫu máy sẵn hàng muốn đổi lên --"
+                className="!w-full"
+                options={targetLaptops.map((t) => {
+                  const specShort = [t.cpu, t.ram, t.ssd, t.gpu]
+                    .filter(Boolean)
+                    .map((s) => (s || "").split("(")[0].trim())
+                    .filter(Boolean)
+                    .join(" • ");
+                  return {
+                    value: t.id,
+                    searchLabel: `${t.title} ${t.brand || ""} ${specShort} ${t.price}`,
+                    label: `[Sẵn hàng] ${t.title}${specShort ? ` (${specShort})` : ""} — ${formatVnd(t.price)}`,
+                  };
+                })}
+              />
             </div>
 
+            {/* KHỐI 6: ẢNH MÁY CŨ */}
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3.5 py-2 text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20">
@@ -364,13 +724,14 @@ export function TradeInClient({
                   />
                 </label>
                 <span className="text-[11px] text-[var(--muted)]">
-                  Có thể chọn nhiều ảnh (mặt A, phím, màn hình, tem đáy...) cùng lúc
+                  Chụp mặt nắp, bàn phím, màn hình, củ sạc, hộp (nếu có) để báo giá chuẩn nhất
                 </span>
               </div>
               {imageUrls.length > 0 && (
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
                   {imageUrls.map((url, idx) => (
                     <div key={url} className="relative aspect-square">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={url}
                         alt={`Máy cũ ${idx + 1}`}
@@ -392,7 +753,8 @@ export function TradeInClient({
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--border)]">
+            {/* KHỐI 7: LIÊN HỆ & GHI CHÚ */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t hairline-border">
               <div>
                 <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
                   Họ tên của bạn *
@@ -403,7 +765,7 @@ export function TradeInClient({
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Nguyễn Văn A"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
+                  className={inputClass}
                 />
               </div>
               <div>
@@ -416,21 +778,21 @@ export function TradeInClient({
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="09xx xxx xxx"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
+                  className={inputClass}
                 />
               </div>
             </div>
 
             <div>
               <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                Mô tả thêm (pin, sạc zin, hộp, lỗi nếu có)
+                Ghi chú thêm (lịch sử nâng cấp, bảo hành hãng còn lại, lỗi vặt nếu có...)
               </label>
               <textarea
                 rows={2}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Ví dụ: Còn sạc zin theo máy, pin dùng ~4 tiếng..."
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
+                placeholder="Ví dụ: Máy mua chính hãng còn BH 3 tháng, đã nâng thêm 1 thanh RAM 8GB..."
+                className={inputClass}
               />
             </div>
 
@@ -448,12 +810,12 @@ export function TradeInClient({
             </button>
           </form>
 
-          {/* Right Live Estimate Summary */}
+          {/* Right Live Estimate & Spec Telemetry Summary */}
           <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
             <div className="hud-frame hud-chamfer p-5 space-y-4">
               <div className="flex items-center gap-2 font-hud text-xs font-bold uppercase text-[var(--cyan)]">
                 <Sparkles className="h-4 w-4 text-[var(--amber)]" />
-                Ước Lượng Giá Thu Tham Khảo
+                Ước Lượng Giá Thu Tham Khảo Trực Tiếp
               </div>
 
               <div className="cyber-hologram-card rounded-2xl p-4 text-center space-y-1">
@@ -465,19 +827,77 @@ export function TradeInClient({
                 </p>
               </div>
 
+              {/* Tóm tắt nhanh cấu hình đang tính giá */}
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-3.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2 border-b hairline-border pb-1.5">
+                  <span className="font-hud text-[11px] font-bold uppercase text-[var(--cyan)]">
+                    Hồ sơ máy đang định giá
+                  </span>
+                  {isFullbox && (
+                    <span className="rounded-full border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 font-hud text-[10px] font-bold text-[var(--amber)]">
+                      FULLBOX
+                    </span>
+                  )}
+                </div>
+                <div className="space-y-1 text-[11.5px]">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[var(--muted)]">Dòng máy:</span>
+                    <span className="font-semibold text-[var(--text)] text-right truncate">
+                      {deviceBrand} {deviceModel || "(Chưa nhập tên máy)"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[var(--muted)]">CPU / RAM / SSD:</span>
+                    <span className="font-semibold text-[var(--text)] text-right truncate">
+                      {[cpu || "CPU —", ram, ssd].filter(Boolean).join(" • ")}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[var(--muted)]">Card màn hình:</span>
+                    <span className="font-semibold text-[var(--text)] text-right truncate">
+                      {gpu || "Onboard / Chưa nhập"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[var(--muted)]">Màn hình:</span>
+                    <span className="font-semibold text-[var(--text)] text-right truncate">
+                      {[screenSize, screenResolution, screenRefreshRate]
+                        .filter(Boolean)
+                        .join(" • ") || "Tiêu chuẩn"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[var(--muted)]">Pin &amp; Sạc:</span>
+                    <span className="font-semibold text-[var(--text)] text-right truncate">
+                      {CHARGER_TYPE_LABELS[chargerType]?.split("(")[0].trim()}
+                      {batteryInfo ? ` • ${batteryInfo.split("(")[0].trim()}` : ""}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               {selectedTarget && (
-                <div className="rounded-xl border border-[var(--teal)]/40 bg-[var(--teal)]/10 p-4 space-y-2 text-xs">
-                  <div className="flex items-center gap-1.5 font-bold text-[var(--teal)]">
-                    <Laptop className="h-4 w-4" />
-                    Ước tính khi đổi lên {selectedTarget.title}
+                <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-4 space-y-2.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-bold text-[var(--teal)]">
+                      <Laptop className="h-4 w-4 shrink-0" />
+                      <span>Đổi lên: {selectedTarget.title}</span>
+                    </div>
+                    <Link
+                      href={`/laptop/${selectedTarget.slug}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 shrink-0 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2 py-0.5 font-hud text-[10px] font-semibold text-[var(--cyan)] hover:bg-cyan-500/25"
+                    >
+                      Xem máy <ExternalLink className="h-3 w-3" />
+                    </Link>
                   </div>
                   <div className="flex justify-between text-[var(--muted)]">
-                    <span>Giá máy muốn lên đời:</span>
+                    <span>Giá máy sẵn hàng tại shop:</span>
                     <span className="font-bold text-[var(--text)]">
                       {formatVnd(selectedTarget.price)}
                     </span>
                   </div>
-                  <div className="flex justify-between border-t border-[var(--border)] pt-2">
+                  <div className="flex justify-between border-t hairline-border pt-2">
                     <span className="font-bold text-[var(--text)]">
                       Số tiền dự kiến bù thêm:
                     </span>
@@ -495,9 +915,9 @@ export function TradeInClient({
               )}
 
               <ul className="space-y-2 text-xs text-[var(--muted)] leading-relaxed">
-                <li>• Kiểm tra trực tiếp trong 15 phút, thanh toán hoặc trừ thẳng vào giá máy mới.</li>
-                <li>• Trợ giá thêm khi thu cũ lên đời các mẫu Laptop sẵn kho.</li>
-                <li>• Hỗ trợ chép toàn bộ dữ liệu sang máy mới miễn phí.</li>
+                <li>• Kiểm tra trực tiếp trong 15 phút, thanh toán tiền mặt/CK hoặc trừ thẳng vào giá máy lên đời.</li>
+                <li>• Ưu tiên cộng thêm giá cho máy còn Sạc chính hãng, Pin khỏe và Fullbox.</li>
+                <li>• Hỗ trợ sao chép toàn bộ dữ liệu sang máy mới hoàn toàn miễn phí.</li>
               </ul>
             </div>
           </div>

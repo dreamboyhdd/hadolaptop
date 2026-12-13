@@ -30,10 +30,12 @@ import {
   toAbsoluteUrl,
 } from "@/lib/seo";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
+import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
 
 export const dynamic = "force-dynamic";
 
 const getLaptopBySlug = cache(async (slug: string) => {
+  await ensureAutoFlashSaleSynced();
   return prisma.laptopPost.findUnique({
     where: { slug },
     include: { category: true },
@@ -46,16 +48,20 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const laptop = await getLaptopBySlug(slug);
+  const [laptop, { setting, slotMap }] = await Promise.all([
+    getLaptopBySlug(slug),
+    getStoreShellData(),
+  ]);
   if (!laptop) {
     return { title: "Không tìm thấy laptop" };
   }
-  const title = laptop.metaTitle || `${laptop.title} | Laptop Tân Bình`;
+  const title = laptop.metaTitle || `${laptop.title} | ${setting.storeName}`;
   const description = laptop.metaDescription || laptop.shortSummary;
   const canonicalPath = `/laptop/${laptop.slug}`;
   const ogImage = resolveOgImageUrl(
     laptop.coverImageUrl,
-    DEFAULT_SLOT_IMAGE_MAP.seo_og_default
+    slotMap.get("seo_og_default")?.imageUrl || DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
+    setting.siteUrl
   );
 
   return {
@@ -68,7 +74,7 @@ export async function generateMetadata({
       title,
       description,
       type: "website",
-      url: toAbsoluteUrl(canonicalPath),
+      url: toAbsoluteUrl(canonicalPath, setting.siteUrl),
       images: ogImage
         ? [{ url: ogImage, width: 1200, height: 630, alt: title }]
         : undefined,
@@ -121,14 +127,7 @@ export default async function LaptopDetailPage({
   const parsedUpgrades = parseJsonSafe<
     Array<{ id: string; label: string; price: number }>
   >(laptop.upgradeOptions, []);
-  const upgradeOptions =
-    parsedUpgrades.length > 0
-      ? parsedUpgrades
-      : [
-          { id: "ram-16", label: "Nâng cấp lên RAM 16GB", price: 550000 },
-          { id: "ssd-1tb", label: "Nâng cấp SSD NVMe 1TB", price: 950000 },
-          { id: "mouse-pro", label: "Kèm Chuột không dây + Túi chống sốc cao cấp", price: 250000 },
-        ];
+  const upgradeOptions = parsedUpgrades;
   const productJsonLd = buildProductJsonLd({
     id: laptop.id,
     title: laptop.title,
@@ -151,17 +150,21 @@ export default async function LaptopDetailPage({
     coverImageUrl: laptop.coverImageUrl,
     galleryImages,
     storeName: setting.storeName,
+    siteUrl: setting.siteUrl,
     reviews,
   });
 
-  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-    { name: "Trang chủ", path: "/" },
-    {
-      name: laptop.category.name,
-      path: `/laptop?category=${laptop.category.slug}`,
-    },
-    { name: laptop.title, path: `/laptop/${laptop.slug}` },
-  ]);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Trang chủ", path: "/" },
+      {
+        name: laptop.category.name,
+        path: `/laptop?category=${laptop.category.slug}`,
+      },
+      { name: laptop.title, path: `/laptop/${laptop.slug}` },
+    ],
+    setting.siteUrl
+  );
 
   const faqJsonLd = buildFaqJsonLd(faqs);
 

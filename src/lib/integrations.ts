@@ -1,5 +1,6 @@
 import type { Order, OrderItem, SiteSetting } from "@prisma/client";
 import { formatDateTimeVi, formatVnd } from "./format";
+import { DEFAULT_BRAND } from "./brand-defaults";
 
 export type OrderWithItems = Order & { items: OrderItem[] };
 
@@ -39,7 +40,8 @@ export async function syncOrderToGoogleSheets(
         : order.deliveryMethod === "FREE_CITY_20KM"
           ? "Giao miễn phí nội thành (≤20km)"
           : "Giao hàng tận nơi",
-    shippingAddress: order.shippingAddress || "30/7 Nguyễn Hiến Lê, P.13, Tân Bình",
+    shippingAddress:
+      order.shippingAddress || setting?.address || DEFAULT_BRAND.address,
     paymentMethod: order.paymentMethod === "COD" ? "COD (Thanh toán khi nhận)" : "Chuyển khoản",
     items: itemsText,
     totalAmount: order.totalAmount,
@@ -100,9 +102,10 @@ export async function sendPhoneNotification(
     .map((item) => `• ${item.titleSnapshot} (x${item.quantity}) — ${formatVnd(item.priceSnapshot)}`)
     .join("\n");
 
+  const storeAddr = setting?.address || DEFAULT_BRAND.address;
   const deliveryLabel =
     order.deliveryMethod === "SHOP_PICKUP"
-      ? "Nhận tại shop (30/7 Nguyễn Hiến Lê)"
+      ? `Nhận tại shop (${storeAddr})`
       : order.deliveryMethod === "FREE_CITY_20KM"
         ? `Giao miễn phí nội thành ≤20km: ${order.shippingAddress || "Chưa ghi địa chỉ"}`
         : `Giao hàng: ${order.shippingAddress || "Chưa ghi địa chỉ"}`;

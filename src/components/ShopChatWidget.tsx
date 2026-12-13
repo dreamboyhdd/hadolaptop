@@ -55,7 +55,7 @@ function getOrCreateVisitorToken(): string {
 
 export function ShopChatWidget() {
   const pathname = usePathname();
-  const { user, authLoading } = useStore();
+  const { user, authLoading, brand } = useStore();
 
   const [open, setOpen] = useState(false);
   const [visitorToken, setVisitorToken] = useState("");
@@ -477,8 +477,10 @@ export function ShopChatWidget() {
 
   return (
     <div
-      className={`fixed z-40 flex flex-col items-end gap-3 transition-all ${
-        open ? "bottom-20 right-3 sm:bottom-6 sm:right-6" : "hidden md:flex md:bottom-6 md:right-6"
+      className={`fixed z-40 flex flex-col items-end gap-3 ${
+        open
+          ? "inset-x-2.5 bottom-[74px] sm:inset-x-auto sm:bottom-6 sm:right-6"
+          : "hidden md:flex md:bottom-6 md:right-6"
       }`}
     >
       <AnimatePresence>
@@ -488,7 +490,7 @@ export function ShopChatWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="liquid-glass-elevated hud-chamfer flex h-[490px] max-h-[76vh] w-[calc(100vw-24px)] sm:w-[385px] flex-col overflow-hidden"
+            className="liquid-glass-elevated hud-chamfer flex h-[min(450px,calc(100dvh-94px))] w-full max-w-full sm:h-[490px] sm:max-h-[78vh] sm:w-[385px] flex-col overflow-hidden"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b hairline-border bg-gradient-to-r from-cyan-500/15 via-indigo-500/12 to-amber-500/10 px-4 py-3">
@@ -546,7 +548,7 @@ export function ShopChatWidget() {
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Tên của bạn"
-                  className="w-full bg-transparent text-[11px] text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
+                  className="w-full bg-transparent text-base sm:text-[11px] font-medium text-[var(--text)] caret-[var(--cyan)] outline-none placeholder:text-[var(--muted)]"
                 />
               </div>
               <div className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--input-bg)] px-2 py-1">
@@ -556,7 +558,7 @@ export function ShopChatWidget() {
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="SĐT / Zalo (tùy chọn)"
-                  className="w-full bg-transparent text-[11px] text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
+                  className="w-full bg-transparent text-base sm:text-[11px] font-medium text-[var(--text)] caret-[var(--cyan)] outline-none placeholder:text-[var(--muted)]"
                 />
               </div>
             </div>
@@ -573,7 +575,7 @@ export function ShopChatWidget() {
                     type="button"
                     disabled={switchingMode}
                     onClick={handleRequestHumanShop}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--amber)]/60 bg-[var(--amber)]/15 px-2.5 py-1 font-hud text-[10px] font-bold text-[var(--amber)] hover:bg-[var(--amber)] hover:text-slate-950 transition-colors disabled:opacity-60"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-500/15 px-2.5 py-1 font-hud text-[10px] font-bold text-[var(--amber)] hover:bg-amber-400 hover:text-slate-950 transition-colors disabled:opacity-60"
                   >
                     <Headset className="h-3 w-3" />
                     {switchingMode ? "Đang nối..." : "Gặp nhân viên Shop"}
@@ -611,7 +613,7 @@ export function ShopChatWidget() {
                     {[
                       "Máy này hiện còn hàng tại shop không?",
                       "Tư vấn giúp mình laptop tầm 10 - 15 triệu",
-                      "Mình muốn qua xem máy trực tiếp ở Tân Bình",
+                      `Mình muốn qua xem máy trực tiếp tại ${brand.shortArea}`,
                     ].map((q) => (
                       <button
                         key={q}
@@ -629,7 +631,7 @@ export function ShopChatWidget() {
                   if (msg.senderRole === "SYSTEM") {
                     return (
                       <div key={msg.id} className="flex justify-center py-1">
-                        <span className="rounded-full border border-[var(--teal)]/40 bg-[var(--teal)]/10 px-3 py-1 text-center text-[10px] font-medium text-[var(--teal)]">
+                        <span className="rounded-full border border-teal-400/40 bg-teal-500/10 px-3 py-1 text-center text-[10px] font-medium text-[var(--teal)]">
                           {msg.content}
                         </span>
                       </div>
@@ -652,7 +654,7 @@ export function ShopChatWidget() {
                         >
                           {isAi && <Bot className="h-3 w-3" />}
                           {msg.senderName ||
-                            (isAi ? "Trợ lý AI" : "Shop Laptop Tân Bình")}
+                            (isAi ? "Trợ lý AI" : `Shop ${brand.storeName}`)}
                         </span>
                       )}
                       {msg.imageUrl && <ChatImageBubble src={msg.imageUrl} />}
@@ -660,7 +662,7 @@ export function ShopChatWidget() {
                         <div
                           className={`max-w-[84%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
                             isCustomer
-                              ? "rounded-br-sm bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-semibold shadow-sm"
+                              ? "rounded-br-sm border border-amber-300/70 bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-semibold shadow-[0_4px_14px_rgba(245,158,11,0.25)]"
                               : isAi
                               ? "rounded-bl-sm border border-purple-400/40 bg-gradient-to-br from-purple-500/20 to-indigo-500/12 backdrop-blur-md text-[var(--text)]"
                               : "liquid-glass rounded-bl-sm text-[var(--text)]"
@@ -715,7 +717,7 @@ export function ShopChatWidget() {
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Nhập tin nhắn hoặc gửi ảnh..."
-                className="flex-1 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400 placeholder:text-[var(--muted)]"
+                className="flex-1 min-w-0 rounded-xl border border-[var(--cyan-border)] bg-[var(--input-bg)] px-3 py-2 text-base sm:text-xs font-medium text-[var(--text)] caret-[var(--cyan)] outline-none focus:border-[var(--cyan)] placeholder:text-[var(--muted)]"
               />
               <button
                 type="submit"

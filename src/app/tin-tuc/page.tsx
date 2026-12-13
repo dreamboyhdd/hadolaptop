@@ -24,11 +24,15 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 12;
 
-export function generateMetadata(): Metadata {
-  const ogImage = resolveOgImageUrl(DEFAULT_SLOT_IMAGE_MAP.seo_og_default);
+export async function generateMetadata(): Promise<Metadata> {
+  const { setting, slotMap } = await getStoreShellData();
+  const ogImage = resolveOgImageUrl(
+    slotMap.get("seo_og_default")?.imageUrl,
+    DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
+    setting.siteUrl
+  );
   const title = "Tin tức & Cẩm nang chọn Laptop";
-  const description =
-    "Kinh nghiệm chọn mua laptop, đánh giá chi tiết, hướng dẫn tối ưu pin và hiệu năng từ đội ngũ kỹ thuật Laptop Tân Bình.";
+  const description = `Kinh nghiệm chọn mua laptop, đánh giá chi tiết, hướng dẫn tối ưu pin và hiệu năng từ đội ngũ kỹ thuật ${setting.storeName}.`;
   return {
     title,
     description,
@@ -101,11 +105,14 @@ export default async function BlogListPage({
   ].slice(0, 6);
 
   const logoSlot = shell.slotMap.get("store_logo");
-  const siteUrl = getSiteUrl();
-  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-    { name: "Trang chủ", path: "/" },
-    { name: "Tin tức & Cẩm nang", path: "/tin-tuc" },
-  ]);
+  const siteUrl = getSiteUrl(shell.setting.siteUrl);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Trang chủ", path: "/" },
+      { name: "Tin tức & Cẩm nang", path: "/tin-tuc" },
+    ],
+    shell.setting.siteUrl
+  );
   const blogCollectionJsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",

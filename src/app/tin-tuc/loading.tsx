@@ -1,5 +1,5 @@
-import { GenericPageSkeleton } from "@/components/CyberSkeleton";
+import { BlogPageSkeleton } from "@/components/CyberSkeleton";
 
 export default function Loading() {
-  return <GenericPageSkeleton />;
+  return <BlogPageSkeleton />;
 }
