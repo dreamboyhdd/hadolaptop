@@ -61,10 +61,14 @@ import {
   ShieldCheck,
   Globe,
   ZoomIn,
+  Activity,
 } from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { SmartMedia } from "./SmartMedia";
 import { AdminBrandingAndSeoPanel } from "./admin/AdminBrandingAndSeoPanel";
+import { AdminAnalyticsPanel } from "./admin/AdminAnalyticsPanel";
+import { AdminNotificationsBell } from "./admin/AdminNotificationsBell";
+import { AdminOverviewPanel } from "./admin/AdminOverviewPanel";
 import { AdminLiveChatPanel } from "./admin/AdminLiveChatPanel";
 import { AdminTradeInAndApptsPanel } from "./admin/AdminTradeInAndApptsPanel";
 import { AdminMarketingAndReviewsPanel } from "./admin/AdminMarketingAndReviewsPanel";
@@ -83,6 +87,7 @@ import { playNotificationChime } from "@/lib/sound";
 
 type TabKey =
   | "overview"
+  | "analytics"
   | "branding"
   | "laptops"
   | "categories"
@@ -232,6 +237,7 @@ interface SettingRow {
   homePopularCategoriesJson?: string;
   catalogFiltersJson?: string;
   testProcessJson?: string;
+  operationsDocsJson?: string;
   autoFlashSaleEnabled?: boolean;
   bankId?: string;
   bankAccountNo?: string;
@@ -344,6 +350,7 @@ interface SidebarPrefs {
 
 const DEFAULT_MENU_CONFIG: SidebarMenuItemConfig[] = [
   { key: "overview", visible: true, customLabel: "" },
+  { key: "analytics", visible: true, customLabel: "" },
   { key: "branding", visible: true, customLabel: "" },
   { key: "laptops", visible: true, customLabel: "" },
   { key: "categories", visible: true, customLabel: "" },
@@ -383,6 +390,7 @@ export function AdminDashboardClient({
   const { theme, toggleTheme } = useStore();
   const [tab, setTab] = useState<TabKey>("overview");
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [notifRefreshSignal, setNotifRefreshSignal] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<{
     type: "laptop" | "laptops_bulk" | "asset" | "assets_bulk" | "category";
     id: string;
@@ -418,6 +426,14 @@ export function AdminDashboardClient({
           ),
           ...DEFAULT_MENU_CONFIG.filter((d) => !existingKeys.has(d.key)),
         ];
+        if (!existingKeys.has("analytics")) {
+          const anaIdx = mergedMenu.findIndex((m) => m.key === "analytics");
+          const ovIdx = mergedMenu.findIndex((m) => m.key === "overview");
+          if (anaIdx !== -1 && ovIdx !== -1 && anaIdx > ovIdx + 1) {
+            const [anaItem] = mergedMenu.splice(anaIdx, 1);
+            mergedMenu.splice(ovIdx + 1, 0, anaItem);
+          }
+        }
         if (!existingKeys.has("branding")) {
           const brandIdx = mergedMenu.findIndex((m) => m.key === "branding");
           const ovIdx = mergedMenu.findIndex((m) => m.key === "overview");
@@ -476,6 +492,7 @@ export function AdminDashboardClient({
       es = new EventSource("/api/chat/stream?mode=admin");
       es.addEventListener("admin_update", (evt) => {
         fetchUnread();
+        setNotifRefreshSignal((n) => n + 1);
         try {
           const payload = JSON.parse((evt as MessageEvent).data) as {
             type?: string;
@@ -759,6 +776,7 @@ export function AdminDashboardClient({
     homePopularCategoriesJson: initialSetting?.homePopularCategoriesJson,
     catalogFiltersJson: initialSetting?.catalogFiltersJson,
     testProcessJson: initialSetting?.testProcessJson,
+    operationsDocsJson: initialSetting?.operationsDocsJson,
     autoFlashSaleEnabled: initialSetting?.autoFlashSaleEnabled ?? true,
     bankId: initialSetting?.bankId || "",
     bankAccountNo: initialSetting?.bankAccountNo || "",
@@ -1773,6 +1791,7 @@ export function AdminDashboardClient({
     }
   > = {
     overview: { defaultLabel: "Tổng quan", icon: LayoutDashboard },
+    analytics: { defaultLabel: "Thống kê truy cập", icon: Activity },
     branding: { defaultLabel: "Thương hiệu & SEO", icon: Globe },
     laptops: { defaultLabel: "Bài viết Laptop", icon: Laptop, badge: laptops.length },
     categories: { defaultLabel: "Quản lý Danh mục", icon: FolderTree, badge: categories.length },
@@ -1833,40 +1852,45 @@ export function AdminDashboardClient({
             sidebarPrefs.position === "right" ? "1px solid var(--border)" : "none",
           color: "var(--text)",
           zIndex: 40,
+          ".ps-sidebar-container": {
+            height: "100%",
+            overflow: "hidden",
+          },
         }}
       >
-        <div className="flex h-full flex-col justify-between pb-3 overflow-y-auto">
-          <div>
-            {/* Sidebar Brand & Collapse Button (exact h-16 matching topbar header) */}
-            <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3.5 mb-2">
-              {!sidebarPrefs.collapsed && (
-                <div className="min-w-0">
-                  <div className="inline-block rounded bg-[var(--amber)] px-2 py-0.5 font-hud text-[10px] font-extrabold text-black">
-                    ADMIN HUD
-                  </div>
-                  <div className="mt-0.5 font-hud text-xs font-bold text-[var(--text)] truncate leading-tight">
-                    {setting.storeName}
-                  </div>
+        <div className="flex h-full flex-col overflow-hidden">
+          {/* Sidebar Brand & Collapse Button (fixed top, exact h-16 matching topbar header) */}
+          <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3.5">
+            {!sidebarPrefs.collapsed && (
+              <div className="min-w-0">
+                <div className="inline-block rounded bg-[var(--amber)] px-2 py-0.5 font-hud text-[10px] font-extrabold text-black">
+                  ADMIN HUD
                 </div>
+                <div className="mt-0.5 font-hud text-xs font-bold text-[var(--text)] truncate leading-tight">
+                  {setting.storeName}
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                setSidebarPrefs((p) => ({ ...p, collapsed: !p.collapsed }))
+              }
+              aria-label={sidebarPrefs.collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
+              className={`hidden md:flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)] ${
+                sidebarPrefs.collapsed ? "mx-auto" : ""
+              }`}
+            >
+              {sidebarPrefs.collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
               )}
-              <button
-                type="button"
-                onClick={() =>
-                  setSidebarPrefs((p) => ({ ...p, collapsed: !p.collapsed }))
-                }
-                aria-label={sidebarPrefs.collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
-                className={`hidden md:flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)] ${
-                  sidebarPrefs.collapsed ? "mx-auto" : ""
-                }`}
-              >
-                {sidebarPrefs.collapsed ? (
-                  <PanelLeftOpen className="h-4 w-4" />
-                ) : (
-                  <PanelLeftClose className="h-4 w-4" />
-                )}
-              </button>
-            </div>
+            </button>
+          </div>
 
+          {/* Scrollable Menu Area */}
+          <div className="flex-1 min-h-0 overflow-y-auto py-2">
             <Menu
               menuItemStyles={{
                 button: ({ active }) => ({
@@ -1922,7 +1946,7 @@ export function AdminDashboardClient({
             </Menu>
           </div>
 
-          <div className="border-t border-[var(--border)] pt-2">
+          <div className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] pt-2 pb-3">
             <Menu
               menuItemStyles={{
                 button: {
@@ -2021,82 +2045,35 @@ export function AdminDashboardClient({
               <ExternalLink className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Xem Web Shop</span>
             </Link>
+
+            <AdminNotificationsBell
+              onNavigateTab={(nextTab) => setTab(nextTab)}
+              refreshSignal={notifRefreshSignal}
+            />
           </div>
         </header>
 
         <main className="mx-auto w-full max-w-[1680px] flex-1 p-4 sm:p-6 lg:p-8 space-y-6">
         {/* TAB 1: OVERVIEW */}
         {tab === "overview" && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="hud-frame hud-chamfer p-4">
-                <div className="font-hud text-xs text-[var(--muted)]">Máy đang bán</div>
-                <div className="mt-1 font-hud text-2xl font-bold text-[var(--amber)]">
-                  {availableCount}
-                </div>
-              </div>
-              <div className="hud-frame hud-chamfer p-4">
-                <div className="font-hud text-xs text-[var(--muted)]">Đơn hàng mới</div>
-                <div className="mt-1 font-hud text-2xl font-bold text-[var(--teal)]">
-                  {newOrderCount}
-                </div>
-              </div>
-              <div className="hud-frame hud-chamfer p-4">
-                <div className="font-hud text-xs text-[var(--muted)]">Vị trí đã gắn ảnh</div>
-                <div className="mt-1 font-hud text-2xl font-bold text-cyan-300">
-                  {slots.filter((s) => s.imageUrl).length}/{slots.length}
-                </div>
-              </div>
-              <div className="hud-frame hud-chamfer p-4">
-                <div className="font-hud text-xs text-[var(--muted)]">CDN đang dùng</div>
-                <div className="mt-1 font-hud text-xl font-bold uppercase text-[var(--text)]">
-                  {setting.cdnProvider}
-                </div>
-              </div>
-            </div>
-
-            <div className="hud-frame hud-chamfer p-5 space-y-3">
-              <h2 className="font-hud text-base font-bold text-[var(--amber)]">
-                Hướng dẫn hoàn thiện nhanh sau khi lên web
-              </h2>
-              <ol className="list-decimal list-inside space-y-2 text-sm text-[var(--muted)]">
-                <li>
-                  Vào tab{" "}
-                  <button
-                    type="button"
-                    onClick={() => setTab("branding")}
-                    className="font-semibold text-[var(--cyan)] underline hover:text-[var(--amber)]"
-                  >
-                    Thương hiệu &amp; SEO
-                  </button>{" "}
-                  để thiết lập Tên shop, SĐT/Zalo, Địa chỉ, Logo, Favicon, Ảnh OG chia sẻ link và Tên miền chuẩn SEO đồng bộ toàn trang.
-                </li>
-                <li>
-                  Vào tab{" "}
-                  <button
-                    type="button"
-                    onClick={() => setTab("media")}
-                    className="font-semibold text-[var(--cyan)] underline hover:text-[var(--amber)]"
-                  >
-                    Giao diện &amp; Banner
-                  </button>{" "}
-                  để cập nhật Hero Banner, Promo Banner và cấu hình các kệ lọc nhanh trên trang chủ.
-                </li>
-                <li>
-                  Vào tab{" "}
-                  <button
-                    type="button"
-                    onClick={() => setTab("settings")}
-                    className="font-semibold text-[var(--cyan)] underline hover:text-[var(--amber)]"
-                  >
-                    Tích hợp &amp; Thanh toán
-                  </button>{" "}
-                  để điền tài khoản VietQR động, Google Sheets Webhook và Telegram Bot / ntfy báo đơn về điện thoại.
-                </li>
-              </ol>
-            </div>
-          </div>
+          <AdminOverviewPanel
+            adminName={adminUser.displayName}
+            laptops={laptops}
+            orders={orders}
+            slots={slots}
+            setting={setting}
+            chatUnreadCount={chatUnreadCount}
+            refreshSignal={notifRefreshSignal}
+            onNavigateTab={(nextTab) => setTab(nextTab)}
+            onNewLaptop={() => {
+              setTab("laptops");
+              openNewLaptop();
+            }}
+          />
         )}
+
+        {/* TAB 1A: VISITOR ANALYTICS & IP HISTORY */}
+        {tab === "analytics" && <AdminAnalyticsPanel notify={notify} />}
 
         {/* TAB 1B: BRANDING & GLOBAL SEO (WHITE-LABEL READY) */}
         {tab === "branding" && (
@@ -3502,7 +3479,17 @@ export function AdminDashboardClient({
 
         {/* TAB: OPERATIONS DOCS */}
         {tab === "docs" && (
-          <AdminOperationsDocsPanel onNavigateTab={(k) => setTab(k as TabKey)} />
+          <AdminOperationsDocsPanel
+            initialOperationsDocsJson={setting.operationsDocsJson}
+            notify={notify}
+            onSaved={(operationsDocsJson) =>
+              setSetting((prev) => ({
+                ...prev,
+                operationsDocsJson,
+              }))
+            }
+            onNavigateTab={(k) => setTab(k as TabKey)}
+          />
         )}
         </main>
       </div>

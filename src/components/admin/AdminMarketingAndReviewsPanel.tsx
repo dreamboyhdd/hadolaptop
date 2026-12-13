@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
 import "dayjs/locale/vi";
-import { Button, DatePicker, Input, InputNumber, Modal, Pagination, Rate, Select, Table, Tag } from "antd";
+import { Button, DatePicker, Input, InputNumber, Modal, Rate, Select, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import viVN from "antd/es/date-picker/locale/vi_VN";
 import {
@@ -28,6 +28,7 @@ import {
   Upload,
   X,
   Zap,
+  ZoomIn,
 } from "lucide-react";
 import { BulkSelectionBar } from "./BulkSelectionBar";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
@@ -37,7 +38,11 @@ import { BlogArticleContent } from "../BlogArticleContent";
 import { SmartMedia } from "../SmartMedia";
 import { useStore } from "../StoreProvider";
 import { formatDateTimeVi, formatVnd, parseJsonSafe } from "@/lib/format";
-import { isHtmlContent, markdownToHtml } from "@/lib/html-content";
+import {
+  isHtmlContent,
+  markdownToHtml,
+  stripHtmlAndBase64ToText,
+} from "@/lib/html-content";
 
 dayjs.locale("vi");
 
@@ -186,6 +191,7 @@ export function AdminMarketingAndReviewsPanel({
   const [blogSort, setBlogSort] = useState<"newest" | "views">("newest");
   const [blogPage, setBlogPage] = useState(1);
   const [blogPageSize, setBlogPageSize] = useState(10);
+  const [selectedBlogIds, setSelectedBlogIds] = useState<string[]>([]);
   const [aiBatchRunning, setAiBatchRunning] = useState(false);
   const [aiBatchProgress, setAiBatchProgress] = useState<{
     current: number;
@@ -216,10 +222,6 @@ export function AdminMarketingAndReviewsPanel({
     blogPage,
     Math.max(1, Math.ceil(filteredPosts.length / blogPageSize))
   );
-  const paginatedPosts = useMemo(() => {
-    const start = (safeBlogPage - 1) * blogPageSize;
-    return filteredPosts.slice(start, start + blogPageSize);
-  }, [filteredPosts, safeBlogPage, blogPageSize]);
 
   // Reviews filtering, selection, AI fake seed & edit state
   const [reviewSearch, setReviewSearch] = useState("");
@@ -240,7 +242,7 @@ export function AdminMarketingAndReviewsPanel({
 
   // Delete dialog
   const [deleteTarget, setDeleteTarget] = useState<{
-    kind: "coupon" | "blog" | "review" | "reviews_bulk";
+    kind: "coupon" | "blog" | "blogs_bulk" | "review" | "reviews_bulk";
     id: string;
     ids?: string[];
     label: string;
@@ -558,6 +560,7 @@ export function AdminMarketingAndReviewsPanel({
       if (data.title) setBTitle(data.title);
       if (data.slug) setBSlug(data.slug);
       if (data.excerpt) setBExcerpt(data.excerpt);
+      if (data.coverImageUrl && !bCover) setBCover(data.coverImageUrl);
       if (data.content) {
         setBContent(
           isHtmlContent(data.content) ? data.content : markdownToHtml(data.content)
@@ -576,8 +579,12 @@ export function AdminMarketingAndReviewsPanel({
         uniquenessPercent: data.uniquenessPercent ?? 100,
         similarPostTitle: data.similarPostTitle ?? null,
       });
-      const src = data.source === "gemini-ai" ? "Gemini AI" : "AI Nội Bộ";
-      notify("ok", `Đã viết xong bài Blog bằng ${src} (Độ mới ${data.uniquenessPercent ?? 100}%)!`);
+      const src = data.source === "gemini-ai" ? "Gemini AI" : "AI Chuyên Sâu";
+      const wordsInfo = data.wordCount ? ` • ${data.wordCount} từ` : "";
+      notify(
+        "ok",
+        `Đã viết xong bài Blog bằng ${src} (Độ mới ${data.uniquenessPercent ?? 100}%${wordsInfo})!`
+      );
     } catch {
       notify("err", "Lỗi kết nối khi tạo bài Blog");
     } finally {
@@ -839,6 +846,214 @@ export function AdminMarketingAndReviewsPanel({
     }
   };
 
+  const handleToggleBlogPublished = async (post: BlogPostRow) => {
+    const nextPublished = !post.published;
+    const res = await fetch(`/api/blog/${post.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ published: nextPublished }),
+    });
+    if (res.ok) {
+      setPosts((prev) =>
+        prev.map((p) => (p.id === post.id ? { ...p, published: nextPublished } : p))
+      );
+      notify(
+        "ok",
+        nextPublished ? "Đã xuất bản bài viết!" : "Đã chuyển bài viết về Bản nháp."
+      );
+    } else {
+      notify("err", "Không thể cập nhật trạng thái bài viết.");
+    }
+  };
+
+  const blogColumns: ColumnsType<BlogPostRow> = [
+    {
+      title: "Bài viết",
+      key: "post",
+      width: 400,
+      render: (_, p) => {
+        const plain = stripHtmlAndBase64ToText(p.content || "");
+        const wordCount = plain ? plain.split(/\s+/).filter(Boolean).length : 0;
+        const relatedCount = parseJsonSafe<string[]>(p.relatedLaptopIds, []).length;
+        return (
+          <div className="flex items-center gap-3 min-w-[300px]">
+            <button
+              type="button"
+              disabled={!p.coverImageUrl}
+              onClick={() =>
+                p.coverImageUrl &&
+                setPreviewImg({
+                  url: p.coverImageUrl,
+                  title: p.title,
+                })
+              }
+              title={p.coverImageUrl ? "Bấm để xem ảnh lớn" : "Chưa có ảnh bìa"}
+              className={`group relative h-12 w-20 shrink-0 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-left ${
+                p.coverImageUrl
+                  ? "cursor-zoom-in hover:border-cyan-400 transition-colors"
+                  : "cursor-default"
+              }`}
+            >
+              {p.coverImageUrl ? (
+                <>
+                  <SmartMedia
+                    src={p.coverImageUrl}
+                    alt={p.title}
+                    compact
+                    className="h-full w-full"
+                  />
+                  <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <ZoomIn className="h-4 w-4 text-cyan-300" />
+                  </span>
+                </>
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-[var(--muted)]">
+                  <Newspaper className="h-4 w-4" />
+                </div>
+              )}
+            </button>
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="font-hud text-xs sm:text-sm font-bold text-[var(--text)] line-clamp-1">
+                {p.title}
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono text-[var(--muted)] truncate">
+                <span className="truncate">/tin-tuc/{p.slug}</span>
+                <a
+                  href={`/tin-tuc/${p.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Mở bài viết trên web"
+                  className="shrink-0 text-cyan-400 hover:text-cyan-300"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[10.5px] text-[var(--muted)]">
+                <span>{wordCount.toLocaleString("vi-VN")} từ</span>
+                {relatedCount > 0 && (
+                  <span className="text-[var(--teal)]">
+                    • {relatedCount} máy liên kết
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      title: "Tags SEO",
+      dataIndex: "tags",
+      key: "tags",
+      width: 190,
+      render: (tags: string) => {
+        const tagList = (tags || "")
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean);
+        if (tagList.length === 0) {
+          return <span className="text-xs text-[var(--muted)]">—</span>;
+        }
+        return (
+          <div className="flex flex-wrap gap-1">
+            {tagList.slice(0, 3).map((t) => (
+              <Tag key={t} color="cyan" className="!m-0 !text-[10px]">
+                {t}
+              </Tag>
+            ))}
+            {tagList.length > 3 && (
+              <Tag className="!m-0 !text-[10px]">+{tagList.length - 3}</Tag>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: "Trạng thái",
+      dataIndex: "published",
+      key: "published",
+      width: 120,
+      render: (published: boolean, p) => (
+        <button
+          type="button"
+          onClick={() => handleToggleBlogPublished(p)}
+          title="Bấm để đổi trạng thái Xuất bản / Nháp"
+          className={`rounded-full border px-2.5 py-0.5 font-hud text-[10px] font-bold transition-colors ${
+            published
+              ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+              : "border-amber-400/45 bg-amber-500/15 text-[var(--amber)] hover:bg-amber-500/25"
+          }`}
+        >
+          {published ? "Đã xuất bản" : "Bản nháp"}
+        </button>
+      ),
+    },
+    {
+      title: "Lượt đọc",
+      dataIndex: "views",
+      key: "views",
+      width: 95,
+      sorter: (a, b) => a.views - b.views,
+      render: (views: number) => (
+        <span className="font-hud text-xs font-semibold text-[var(--cyan)]">
+          {views.toLocaleString("vi-VN")}
+        </span>
+      ),
+    },
+    {
+      title: "Ngày tạo",
+      dataIndex: "createdAt",
+      key: "createdAt",
+      width: 145,
+      sorter: (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      render: (val: string) => (
+        <span className="text-xs text-[var(--muted)]">{formatDateTimeVi(val)}</span>
+      ),
+    },
+    {
+      title: "Thao tác",
+      key: "actions",
+      width: 205,
+      fixed: "right",
+      align: "center",
+      render: (_, p) => (
+        <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <button
+            type="button"
+            onClick={() => openEditBlog(p, "preview")}
+            title="Xem trước"
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-purple-400/40 bg-purple-500/10 px-2 font-hud text-[11px] font-semibold text-purple-300 hover:bg-purple-500/20 transition-colors"
+          >
+            <Eye className="h-3 w-3 shrink-0" /> Xem
+          </button>
+          <button
+            type="button"
+            onClick={() => openEditBlog(p, "edit")}
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/10 px-2 font-hud text-[11px] font-semibold text-[var(--amber)] hover:bg-amber-500/20 transition-colors"
+          >
+            <Edit3 className="h-3 w-3 shrink-0" /> Sửa
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setDeleteTarget({
+                kind: "blog",
+                id: p.id,
+                label: p.title,
+              })
+            }
+            aria-label={`Xóa bài viết ${p.title}`}
+            title="Xóa bài viết"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors"
+          >
+            <Trash2 className="h-3.5 w-3.5 shrink-0" />
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   const reviewColumns: ColumnsType<ReviewRow> = [
     {
       title: "Người đánh giá & Nguồn",
@@ -985,6 +1200,25 @@ export function AdminMarketingAndReviewsPanel({
     if (!deleteTarget) return;
     setDeleting(true);
     try {
+      if (deleteTarget.kind === "blogs_bulk" && deleteTarget.ids?.length) {
+        const res = await fetch("/api/admin/blog/bulk-delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: deleteTarget.ids }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          const idSet = new Set(deleteTarget.ids);
+          setPosts((prev) => prev.filter((p) => !idSet.has(p.id)));
+          setSelectedBlogIds([]);
+          setDeleteTarget(null);
+          notify("ok", `Đã xóa ${data.deletedCount ?? deleteTarget.ids.length} bài viết.`);
+        } else {
+          notify("err", data.error || "Không thể xóa hàng loạt bài viết.");
+        }
+        return;
+      }
+
       if (deleteTarget.kind === "reviews_bulk" && deleteTarget.ids?.length) {
         const res = await fetch("/api/admin/reviews/bulk-delete", {
           method: "POST",
@@ -1016,6 +1250,7 @@ export function AdminMarketingAndReviewsPanel({
           setCoupons((prev) => prev.filter((c) => c.id !== deleteTarget.id));
         } else if (deleteTarget.kind === "blog") {
           setPosts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+          setSelectedBlogIds((prev) => prev.filter((id) => id !== deleteTarget.id));
         } else {
           setReviews((prev) => prev.filter((r) => r.id !== deleteTarget.id));
           setSelectedReviewIds((prev) => prev.filter((id) => id !== deleteTarget.id));
@@ -1525,102 +1760,58 @@ export function AdminMarketingAndReviewsPanel({
             </div>
           )}
 
-          {filteredPosts.length === 0 ? (
-            <div className="hud-frame p-8 text-center text-sm text-[var(--muted)]">
-              {posts.length === 0
-                ? "Chưa có bài viết blog nào. Hãy bấm \"Viết bài mới\" để tăng SEO!"
-                : "Không có bài viết nào khớp bộ lọc hiện tại."}
-            </div>
-          ) : (
-            <>
-              <div className="space-y-3">
-                {paginatedPosts.map((p) => (
-                  <div
-                    key={p.id}
-                    className="hud-frame p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-hud text-[10px] font-bold ${
-                            p.published
-                              ? "bg-emerald-500/15 text-emerald-300"
-                              : "bg-amber-500/15 text-[var(--amber)]"
-                          }`}
-                        >
-                          {p.published ? "Đã xuất bản" : "Bản nháp"}
-                        </span>
-                        <span className="font-hud text-sm font-bold text-[var(--text)] truncate">
-                          {p.title}
-                        </span>
-                      </div>
-                      <div className="text-xs text-[var(--muted)]">
-                        /tin-tuc/{p.slug} • {p.views} lượt đọc •{" "}
-                        {formatDateTimeVi(p.createdAt)}
-                      </div>
-                    </div>
+          <BulkSelectionBar
+            selectedCount={selectedBlogIds.length}
+            itemLabel="bài viết"
+            onClear={() => setSelectedBlogIds([])}
+            onBulkDelete={() =>
+              setDeleteTarget({
+                kind: "blogs_bulk",
+                id: "bulk-blogs",
+                ids: selectedBlogIds,
+                label: `${selectedBlogIds.length} bài viết đã chọn`,
+              })
+            }
+            deleting={deleting}
+          />
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openEditBlog(p, "preview")}
-                        className="inline-flex items-center gap-1 rounded-lg border border-purple-400/40 bg-purple-500/10 px-3 py-1.5 font-hud text-xs text-purple-300"
-                      >
-                        <Eye className="h-3.5 w-3.5" /> Xem trước
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditBlog(p, "edit")}
-                        className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 font-hud text-xs text-cyan-300"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" /> Sửa
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDeleteTarget({
-                            kind: "blog",
-                            id: p.id,
-                            label: p.title,
-                          })
-                        }
-                        className="rounded-lg border border-red-500/40 bg-red-500/10 p-1.5 text-red-400"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="hud-frame rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <span className="font-hud text-xs text-[var(--muted)]">
-                  Hiển thị{" "}
-                  <strong className="text-[var(--text)]">
-                    {(safeBlogPage - 1) * blogPageSize + 1}–
-                    {Math.min(safeBlogPage * blogPageSize, filteredPosts.length)}
-                  </strong>{" "}
-                  trong{" "}
-                  <strong className="text-[var(--amber)]">{filteredPosts.length}</strong>{" "}
-                  bài viết
-                </span>
-                <Pagination
-                  current={safeBlogPage}
-                  pageSize={blogPageSize}
-                  total={filteredPosts.length}
-                  showSizeChanger
-                  pageSizeOptions={["10", "20", "50"]}
-                  onChange={(page, size) => {
-                    setBlogPage(page);
-                    if (size && size !== blogPageSize) {
-                      setBlogPageSize(size);
-                      setBlogPage(1);
-                    }
-                  }}
-                />
-              </div>
-            </>
-          )}
+          <div className="hud-frame rounded-xl overflow-hidden p-2 sm:p-3">
+            <Table<BlogPostRow>
+              rowKey="id"
+              size="middle"
+              loading={loading}
+              columns={blogColumns}
+              dataSource={filteredPosts}
+              scroll={{ x: 1020 }}
+              rowSelection={{
+                selectedRowKeys: selectedBlogIds,
+                preserveSelectedRowKeys: true,
+                onChange: (keys) => setSelectedBlogIds(keys.map(String)),
+              }}
+              pagination={{
+                current: safeBlogPage,
+                pageSize: blogPageSize,
+                total: filteredPosts.length,
+                showSizeChanger: true,
+                pageSizeOptions: ["10", "20", "50"],
+                showTotal: (total, range) =>
+                  `Hiển thị ${range[0]}–${range[1]} trong ${total} bài viết`,
+                onChange: (page, size) => {
+                  setBlogPage(page);
+                  if (size && size !== blogPageSize) {
+                    setBlogPageSize(size);
+                    setBlogPage(1);
+                  }
+                },
+              }}
+              locale={{
+                emptyText:
+                  posts.length === 0
+                    ? "Chưa có bài viết blog nào. Hãy bấm \"Viết bài mới\" để tăng SEO!"
+                    : "Không có bài viết nào khớp bộ lọc hiện tại.",
+              }}
+            />
+          </div>
         </div>
       )}
 

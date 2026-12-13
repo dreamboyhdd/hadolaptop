@@ -1,53 +1,106 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Input, Tag } from "antd";
+import React, { useEffect, useMemo, useState } from "react";
+import { Input, Modal, Select, Tag } from "antd";
 import {
-  AlertTriangle,
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  Edit3,
+  FileText,
   Flame,
   FolderTree,
   Globe,
-  Image as ImageIcon,
   Images,
   Laptop,
   MessageCircle,
   Newspaper,
+  Plus,
   Repeat,
+  RotateCcw,
   Search,
   Settings,
   ShieldCheck,
   ShoppingBag,
   Star,
+  Trash2,
 } from "lucide-react";
+import { DeleteConfirmModal } from "./DeleteConfirmModal";
+import { parseJsonSafe } from "@/lib/format";
 
-interface DocSection {
+export interface DocWorkflowGroup {
+  heading: string;
+  steps: string[];
+}
+
+export interface StoredDocSection {
   id: string;
   tabKey?: string;
   title: string;
   badge: string;
   badgeColor: string;
-  icon: React.ComponentType<{ className?: string }>;
+  iconKey?: string;
   summary: string;
-  workflows: Array<{
-    heading: string;
-    steps: string[];
-  }>;
-  tips?: string[];
+  workflows: DocWorkflowGroup[];
+  isCustom?: boolean;
 }
 
-const DOC_SECTIONS: DocSection[] = [
+const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  globe: Globe,
+  orders: ShoppingBag,
+  laptop: Laptop,
+  blog: Newspaper,
+  reviews: Star,
+  tradein: Repeat,
+  marketing: Flame,
+  media: Images,
+  testprocess: ShieldCheck,
+  categories: FolderTree,
+  chat: MessageCircle,
+  settings: Settings,
+  book: BookOpen,
+  doc: FileText,
+};
+
+const TAB_OPTIONS = [
+  { value: "", label: "Không gắn phím tắt tab" },
+  { value: "branding", label: "Thương hiệu & SEO" },
+  { value: "orders", label: "Đơn hàng" },
+  { value: "laptops", label: "Bài viết Laptop" },
+  { value: "blog", label: "Blog & SEO" },
+  { value: "reviews", label: "Đánh giá khách" },
+  { value: "tradein", label: "Thu cũ & Lịch hẹn" },
+  { value: "marketing", label: "Flash Sale & Voucher" },
+  { value: "media", label: "Giao diện & Banner" },
+  { value: "cdn", label: "Thư viện CDN" },
+  { value: "testprocess", label: "Test 15 bước" },
+  { value: "categories", label: "Quản lý Danh mục" },
+  { value: "chat", label: "Live Chat" },
+  { value: "settings", label: "Tích hợp & Thanh toán" },
+];
+
+const BADGE_COLOR_OPTIONS = [
+  { value: "cyan", label: "Xanh Cyan" },
+  { value: "gold", label: "Vàng Gold" },
+  { value: "green", label: "Xanh lá" },
+  { value: "purple", label: "Tím AI" },
+  { value: "blue", label: "Xanh dương" },
+  { value: "volcano", label: "Đỏ cam" },
+  { value: "orange", label: "Cam" },
+  { value: "geekblue", label: "Xanh đậm" },
+  { value: "default", label: "Xám mặc định" },
+];
+
+const DEFAULT_DOC_SECTIONS: StoredDocSection[] = [
   {
     id: "branding",
     tabKey: "branding",
-    title: "1. Quản lý Thương hiệu & SEO Toàn Hệ Thống (Đóng gói White-Label)",
+    iconKey: "globe",
+    title: "1. Quản lý Thương hiệu & SEO Toàn Hệ Thống (White-Label)",
     badge: "Thương hiệu",
     badgeColor: "cyan",
-    icon: Globe,
     summary:
-      "Thay đổi đồng nhất toàn bộ Tên thương hiệu, Khu vực, Địa chỉ, SĐT/Zalo, Logo, Favicon, Ảnh OG chia sẻ MXH và Tên miền SEO trên cả trang khách lẫn trang Admin — sẵn sàng đóng gói bàn giao cho bất kỳ cửa hàng nào.",
+      "Thay đổi đồng nhất toàn bộ Tên thương hiệu, Khu vực, Địa chỉ, SĐT/Zalo, Logo, Favicon, Ảnh OG chia sẻ MXH và Tên miền SEO trên cả trang khách lẫn trang Admin — sẵn sàng đóng gói bàn giao.",
     workflows: [
       {
         heading: "A. Đồng bộ Thương hiệu & Liên hệ toàn trang",
@@ -60,8 +113,7 @@ const DOC_SECTIONS: DocSection[] = [
         heading: "B. Bộ Ảnh Nhận Diện & Tên miền SEO / OG Thumbnail",
         steps: [
           "Upload trực tiếp Logo thương hiệu, Favicon trình duyệt và Ảnh OG mặc định (1200×630px khi chia sẻ link qua Zalo/Facebook).",
-          "Điền Tên miền chính thức (Site URL, ví dụ https://tenmien-shop.vn) để toàn bộ thẻ Canonical, OpenGraph và Sitemap xuất đúng domain thật thay vì localhost.",
-          "Bấm 'Tự sinh SEO theo thương hiệu' để điền nhanh Meta Title, Meta Description, Keywords và xem trước trực tiếp kết quả Google + thẻ chia sẻ Zalo/Facebook.",
+          "Điền Tên miền chính thức (Site URL) để toàn bộ thẻ Canonical, OpenGraph và Sitemap xuất đúng domain thật thay vì localhost.",
         ],
       },
     ],
@@ -69,10 +121,10 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "orders",
     tabKey: "orders",
+    iconKey: "orders",
     title: "2. Quy trình Xử lý Đơn hàng & Đối soát VietQR",
     badge: "Cốt lõi",
     badgeColor: "gold",
-    icon: ShoppingBag,
     summary:
       "Quản lý toàn bộ đơn đặt mua từ website, hỗ trợ 3 hình thức nhận/giao hàng, đối soát chuyển khoản VietQR tự động/thủ công và đồng bộ Google Sheets.",
     workflows: [
@@ -80,26 +132,16 @@ const DOC_SECTIONS: DocSection[] = [
         heading: "A. 3 Hình thức nhận & giao hàng",
         steps: [
           "Nhận hàng tại shop (SHOP_PICKUP): Không bắt buộc đặt cọc. Khách có thể tick tùy chọn đặt cọc trước để Shop ưu tiên giữ máy.",
-          "Giao miễn phí nội thành ≤20km (FREE_CITY_20KM): Giao miễn phí 0đ trong bán kính 20km. Không bắt buộc đặt cọc; có tùy chọn cọc trước để ưu tiên giữ máy & giao nhanh.",
+          "Giao miễn phí nội thành ≤20km (FREE_CITY_20KM): Giao miễn phí 0đ trong bán kính 20km. Không bắt buộc đặt cọc.",
           "Giao tận nơi / COD toàn quốc (DELIVERY): Yêu cầu đặt cọc theo cấu hình số tiền cọc COD của shop (mặc định 300.000đ - 500.000đ), phần còn lại thanh toán khi kiểm tra nhận máy.",
         ],
       },
       {
-        heading: "B. Luồng 5 trạng thái thanh toán & Xử lý lỗi chuyển khoản",
+        heading: "B. Luồng 5 trạng thái thanh toán & Xử lý lỗi CK",
         steps: [
-          "UNPAID (Chờ thanh toán): Đơn mới tạo chưa ghi nhận giao dịch.",
-          "CUSTOMER_REPORTED (Khách báo đã CK): Khách đã bấm nút 'Tôi đã chuyển khoản xong'. Chủ shop kiểm tra biến động số dư ngân hàng.",
-          "Nếu ĐÃ nhận tiền: Bấm '✓ Xác nhận đã nhận cọc' (DEPOSIT_PAID) hoặc '✓ Xác nhận đã thanh toán đủ' (PAID). Hệ thống tự chuyển đơn Mới -> Đã xác nhận.",
-          "Nếu CHƯA nhận được tiền / Lỗi ngân hàng: Bấm '⚠ Chưa nhận được tiền / Lỗi CK' (PAYMENT_ISSUE). Khi tra cứu đơn tại /tra-cuu-don-hang, khách sẽ thấy cảnh báo rõ ràng để kiểm tra lại app ngân hàng, chuyển lại bằng mã VietQR hoặc gửi biên lai qua Zalo/Hotline, và có thể bấm 'Tôi đã chuyển khoản lại xong'.",
-          "Lưu ý khi đơn ĐÃ HUỶ (CANCELLED): Hệ thống tự động ẩn toàn bộ nút xác nhận nhận cọc / thanh toán đủ / báo lỗi để tránh thao tác nhầm.",
-        ],
-      },
-      {
-        heading: "C. Tải lại, Lọc & Tích hợp",
-        steps: [
-          "Dùng nút 'Tải lại' ở góc phải để lấy danh sách đơn mới nhất từ server mà không cần F5 cả trang.",
-          "Dùng Select AntD để đổi nhanh trạng thái thanh toán, lọc theo trạng thái đơn, trạng thái thanh toán, phương thức (COD/VietQR) và tìm theo mã đơn, SĐT, tên máy.",
-          "Nếu Google Sheets hoặc thông báo Telegram/ntfy bị lỗi mạng lúc khách đặt, bấm nút gửi lại ngay ở chân thẻ đơn hàng.",
+          "UNPAID (Chờ thanh toán) -> CUSTOMER_REPORTED (Khách báo đã CK): Kiểm tra biến động số dư ngân hàng trước khi xác nhận.",
+          "Nếu ĐÃ nhận tiền: Bấm '✓ Xác nhận đã nhận cọc' hoặc '✓ Xác nhận đã thanh toán đủ'. Hệ thống tự chuyển đơn Mới -> Đã xác nhận.",
+          "Nếu CHƯA nhận được tiền: Bấm '⚠ Chưa nhận được tiền / Lỗi CK' (PAYMENT_ISSUE) để khách thấy cảnh báo khi tra cứu tại /tra-cuu-don-hang.",
         ],
       },
     ],
@@ -107,32 +149,26 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "laptops",
     tabKey: "laptops",
-    title: "2. Quản lý Bài viết Laptop, Nâng cấp & Bộ FAQ",
+    iconKey: "laptop",
+    title: "3. Quản lý Bài viết Laptop, Nâng cấp & Bộ FAQ",
     badge: "Sản phẩm",
     badgeColor: "cyan",
-    icon: Laptop,
     summary:
-      "Đăng, chỉnh sửa, nhân bản, ẩn/hiện sản phẩm laptop kèm thông số chi tiết, tùy chọn nâng cấp RAM/SSD, thư viện ảnh và bộ câu hỏi FAQ.",
+      "Đăng, chỉnh sửa, ẩn/hiện sản phẩm laptop kèm thông số chi tiết, tùy chọn nâng cấp RAM/SSD, thư viện ảnh (bấm phóng to xem ảnh lớn) và bộ câu hỏi FAQ.",
     workflows: [
       {
         heading: "A. Đăng & Chỉnh sửa sản phẩm",
         steps: [
-          "Điền thông số chuẩn (CPU, RAM, SSD, GPU, Màn hình, Pin, Trọng lượng, Bảo hành, Tình trạng máy).",
-          "Có thể dùng AI hỗ trợ viết tóm tắt và mô tả chi tiết chuẩn SEO ngay trong form đăng bài.",
-          "Upload ảnh bìa, nhiều ảnh gallery chi tiết và link video review thực tế.",
+          "Dán thông tin máy vào mục 1 rồi bấm 'Tạo toàn bộ trường bằng AI' để tự điền nhanh Tiêu đề, Thông số, Tóm tắt và SEO.",
+          "Upload ảnh bìa, nhiều ảnh gallery chi tiết (bấm vào ảnh thu nhỏ bất kỳ để mở modal xem ảnh lớn) và Rich Text mô tả chi tiết.",
+          "Mặc định danh sách sắp xếp 'Còn hàng lên đầu' và hỗ trợ lọc nhanh 'Nổi bật Carousel'.",
         ],
       },
       {
         heading: "B. Tùy chọn nâng cấp & Quản lý bộ câu hỏi FAQ",
         steps: [
-          "Thêm các gói nâng cấp (ví dụ: +8GB RAM, +SSD 512GB) kèm giá cộng thêm để khách tự chọn trước khi đặt hàng.",
-          "Trong mục Hỏi đáp (FAQ), bấm nút 'Quản lý bộ câu hỏi' để mở modal xem, thêm, sửa, xoá bộ câu hỏi mẫu dùng chung nhanh cho các máy.",
-        ],
-      },
-      {
-        heading: "C. Chọn nhiều & Xoá hàng loạt",
-        steps: [
-          "Danh sách sản phẩm dùng bảng AntD có checkbox chọn nhiều dòng, cho phép xoá nhiều bài viết cùng lúc với modal xác nhận an toàn.",
+          "Thêm gói nâng cấp (+RAM 8GB, +SSD 512GB...) với ô nhập tiền định dạng VNĐ rõ ràng (chỉ tính khi bạn thêm gói).",
+          "Trong mục FAQ, bấm 'Quản lý bộ câu hỏi' để thêm, sửa, xoá bộ câu hỏi mẫu dùng chung cho các máy.",
         ],
       },
     ],
@@ -140,35 +176,19 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "blog",
     tabKey: "blog",
-    title: "3. Blog Tin Tức, Rich Editor Base64 & Tạo bài viết AI",
+    iconKey: "blog",
+    title: "4. Blog & SEO: AI Viết Bài Dài & Chống Lặp Ảnh",
     badge: "SEO & AI",
     badgeColor: "purple",
-    icon: Newspaper,
     summary:
-      "Xây dựng hệ thống bài viết SEO chuyên sâu gắn trực tiếp sản phẩm, hỗ trợ soạn thảo Rich Text dán ảnh Base64 và tạo tự động 5 bài/máy từ Google.",
+      "Quản lý bài viết dạng Table chọn nhiều xoá nhiều, soạn Rich Editor Base64, và AI viết bài chuyên sâu dài 1.100–1.600 từ kèm bảng so sánh & cấp phát ảnh không trùng lặp.",
     workflows: [
       {
-        heading: "A. Soạn thảo Rich Text & Ảnh bìa từ CDN",
+        heading: "A. Viết Blog bằng AI & Tạo hàng loạt (5 bài/máy)",
         steps: [
-          "Ô nội dung bài viết hỗ trợ thanh công cụ H2, H3, Đoạn, In đậm, In nghiêng, Danh sách và Chèn ảnh Base64.",
-          "Có thể nhấn Ctrl+V để dán nhanh nội dung từ Word/Google Docs/Web bao gồm cả ảnh chụp màn hình (tự động nén & nhúng dạng data:image/...;base64).",
-          "Ở mục Ảnh bìa bài viết, bấm 'Chọn ảnh từ CDN' để mở modal Thư viện CDN (có tìm kiếm & phân trang) chọn lại ảnh đã upload mà không cần tải lên lại.",
-        ],
-      },
-      {
-        heading: "B. Chức năng 'Tạo bài viết AI (5 bài/máy)'",
-        steps: [
-          "Khi bấm nút 'Tạo bài viết AI (5 bài/máy)', hệ thống quét toàn bộ danh sách laptop đang hiển thị.",
-          "Máy nào đã có đủ 5 bài viết liên kết sẽ tự động được BỎ QUA.",
-          "Với mỗi máy chưa đủ 5 bài, hệ thống lấy tên + cấu hình để tìm top 5 bài viết khác tên miền trên Google/Web, tổng hợp nội dung và viết lại thành tối đa 5 bài viết khác nhau (Thiết kế, Hiệu năng, Màn hình & Pin, Kinh nghiệm mua 15 bước, Đối tượng phù hợp).",
-          "Hiển thị thanh tiến trình trực tiếp từng máy; các bài viết được xuất bản kèm ảnh sản phẩm, meta SEO và link sản phẩm.",
-        ],
-      },
-      {
-        heading: "C. Kiểm tra trùng lặp & Phân trang công khai",
-        steps: [
-          "Trong modal sửa bài có nút 'Kiểm tra trùng lặp' để đo tỷ lệ % độ mới nội dung so với các bài đã đăng.",
-          "Trang công khai /tin-tuc đã có tìm kiếm và phân trang 12 bài/trang để khách hàng dễ đọc.",
+          "AI tự phân tích kiến trúc CPU, GPU, RAM/SSD, tìm top 5 nguồn Google/Web và viết bài dài 1.100–1.600 từ có bảng so sánh HTML & nhận định chuyên gia.",
+          "Cơ chế chống lặp ảnh tự quét các bài đã có để cấp phát 1 ảnh bìa riêng + tối đa 3 ảnh minh họa xen kẽ chưa từng dùng, giúp mỗi bài viết luôn sinh động khác biệt.",
+          "Bấm vào trạng thái 'Đã xuất bản / Bản nháp' ngay trên bảng để đổi nhanh, hoặc tick chọn nhiều bài để xoá hàng loạt.",
         ],
       },
     ],
@@ -176,25 +196,18 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "reviews",
     tabKey: "reviews",
-    title: "4. Đánh giá Khách hàng & AI Fake Review",
+    iconKey: "reviews",
+    title: "5. Đánh giá Khách hàng & AI Seed Review",
     badge: "Uy tín",
     badgeColor: "green",
-    icon: Star,
     summary:
-      "Quản lý đánh giá sản phẩm theo danh sách, lọc giữa đánh giá người dùng thật và AI Seed, chỉnh sửa nội dung và tạo đánh giá tự nhiên.",
+      "Quản lý đánh giá sản phẩm theo bảng AntD, lọc giữa đánh giá người dùng thật và AI Seed, bấm vào ảnh review để phóng to và tạo đánh giá tự nhiên.",
     workflows: [
       {
         heading: "A. Tự động tạo 3 đánh giá AI cho máy chưa có review",
         steps: [
-          "Bấm nút 'AI Tạo Đánh Giá' để hệ thống quét toàn bộ danh sách máy.",
-          "Máy nào chưa có đánh giá sẽ tự động được thêm 3 đánh giá với họ tên người Việt tự nhiên, nội dung sát cấu hình máy và ngày mua rải đều khác nhau.",
-        ],
-      },
-      {
-        heading: "B. Lọc, Chỉnh sửa & Chọn nhiều để Xoá",
-        steps: [
-          "Lọc nhanh theo nguồn: Tất cả / Khách thật / AI Seed, tìm theo tên khách hoặc sản phẩm.",
-          "Cho phép chỉnh sửa nội dung, số sao, ngày mua, trạng thái duyệt hiển thị hoặc tick chọn nhiều để xoá hàng loạt.",
+          "Bấm 'AI Fake Đánh Giá' để tự động thêm 3 đánh giá với tên người Việt tự nhiên, sát cấu hình cho các máy chưa có review.",
+          "Cho phép chỉnh sửa nội dung, số sao, ngày đánh giá, bật/tắt hiển thị hoặc tick chọn nhiều để xoá hàng loạt.",
         ],
       },
     ],
@@ -202,19 +215,18 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "tradein",
     tabKey: "tradein",
-    title: "5. Thu cũ Đổi mới & Lịch hẹn xem máy",
+    iconKey: "tradein",
+    title: "6. Thu cũ Đổi mới Chi Tiết & Lịch hẹn xem máy",
     badge: "Dịch vụ",
     badgeColor: "blue",
-    icon: Repeat,
     summary:
-      "Tiếp nhận thông tin máy cũ khách muốn bán/đổi và lịch hẹn khách tới cửa hàng test máy trực tiếp.",
+      "Tiếp nhận hồ sơ định giá laptop cũ đầy đủ phần cứng (GPU, cụm Màn hình, Pin, cụm Sạc chính hãng/lô, Fullbox), chỉ hiện máy Còn hàng để lên đời, và quản lý lịch hẹn.",
     workflows: [
       {
-        heading: "A. Quy trình xử lý Thu cũ & Lịch hẹn",
+        heading: "A. Quy trình thẩm định Thu cũ & Lịch hẹn",
         steps: [
-          "Sử dụng bộ lọc trạng thái, tìm kiếm theo SĐT/tên khách/mẫu máy và phân trang để theo dõi danh sách.",
-          "Với yêu cầu Thu cũ: Liên hệ kiểm tra tình trạng, nhập mức giá dự kiến thu vào và chuyển trạng thái Đã báo giá / Hoàn tất.",
-          "Với Lịch hẹn xem máy: Xác nhận khung giờ khách đến để kỹ thuật viên chuẩn bị máy sạch đẹp và sạc sẵn trước.",
+          "Khách nhập đủ cấu hình: CPU, RAM, SSD, Card màn hình (GPU), cụm Màn hình (Kích thước, Độ phân giải, Hz, Mô tả), Pin, cụm Sạc (Sạc chính hãng / Sạc lô / Không sạc + Mô tả) và checkbox Fullbox.",
+          "Mục chọn máy muốn đổi lên chỉ hiển thị các mẫu laptop đang Còn hàng (AVAILABLE); bấm vào ảnh máy cũ để phóng to thẩm định và nhập báo giá chính thức.",
         ],
       },
     ],
@@ -222,26 +234,18 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "marketing",
     tabKey: "marketing",
-    title: "6. Flash Sale Tự Động 12 Tiếng (0h & 12h) & Mã Giảm Giá",
+    iconKey: "marketing",
+    title: "7. Flash Sale Tự Động 12 Tiếng (0h & 12h) & Mã Giảm Giá",
     badge: "Khuyến mãi",
     badgeColor: "volcano",
-    icon: Flame,
     summary:
       "Tự động chạy job Flash Sale 2 phiên/ngày (00:00–12:00 & 12:00–24:00) lấy tối đa 5 máy còn hàng, cộng +500.000đ giá niêm yết rồi giảm về đúng giá bán gốc; hết phiên tự trả về giá bình thường.",
     workflows: [
       {
         heading: "A. Job Auto Flash Sale 2 lần/ngày (00:00 & 12:00)",
         steps: [
-          "Mỗi phiên kéo dài đúng 12 tiếng (00:00–12:00 và 12:00–24:00 giờ Việt Nam): Hệ thống lấy tối đa 5 máy đang Còn hàng (còn ≤5 máy lấy hết, >5 máy xoay vòng ngẫu nhiên 5 máy).",
-          "Hệ thống tự sao lưu giá gốc, nâng giá niêm yết lên +500.000đ và đặt Giá Flash Sale đúng bằng giá bán gốc (rẻ hơn giá niêm yết 500.000đ, đồng nhất trên mọi thẻ máy, trang chi tiết và giỏ đặt mua).",
-          "Khi hết 12 tiếng (hoặc khi tắt sale / đánh dấu Đã bán), hệ thống tự động khôi phục chính xác giá bán bình thường ban đầu cho sản phẩm.",
-        ],
-      },
-      {
-        heading: "B. Gán Flash Sale thủ công & Mã Voucher",
-        steps: [
-          "Có thể gán thêm máy vào Flash Sale thủ công (giá sale bắt buộc rẻ hơn giá đang bán) hoặc bấm 'Xoay vòng 5 máy ngay' bất kỳ lúc nào.",
-          "Tạo mã Voucher giảm theo % (có giới hạn giảm tối đa) hoặc giảm số tiền cố định, kèm giá trị đơn tối thiểu, số lượt dùng và ngày hết hạn.",
+          "Mỗi phiên 12 tiếng, hệ thống lấy tối đa 5 máy Còn hàng, sao lưu giá gốc, nâng giá niêm yết +500.000đ và đặt Giá Flash Sale đúng bằng giá bán gốc ban đầu.",
+          "Khi hết 12 tiếng (hoặc tắt sale / đánh dấu Đã bán), hệ thống tự khôi phục đúng giá bán bình thường; có thể bấm 'Xoay vòng 5 máy ngay' bất kỳ lúc nào.",
         ],
       },
     ],
@@ -249,18 +253,18 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "media_cdn",
     tabKey: "media",
-    title: "7. Giao diện & Banner Trang Chủ + Thư viện CDN",
+    iconKey: "media",
+    title: "8. Giao diện & Banner + Thư viện CDN (Chống trùng tên)",
     badge: "Giao diện",
     badgeColor: "geekblue",
-    icon: Images,
     summary:
-      "Quản lý Banner trang chủ (Hero Banner, Promo Banner), cấu hình các dải lọc nhanh / danh mục nổi bật ngoài trang chủ và dọn dẹp kho ảnh CDN.",
+      "Quản lý Hero/Promo Banner, cấu hình kệ lọc nhanh trang chủ và kho ảnh CDN với cơ chế sinh tên file duy nhất theo ngày giờ + UUID.",
     workflows: [
       {
-        heading: "A. Banner Quảng Cáo, Kệ Trang Chủ & Kho Ảnh CDN",
+        heading: "A. Banner Trang chủ & Kho ảnh CDN không trùng tên",
         steps: [
-          "Tab 'Giao diện & Banner' quản lý Hero Banner, Promo Banner và cấu hình các nút lọc nhanh / kệ danh mục trên trang chủ & trang /laptop.",
-          "Tab 'Thư viện CDN' liệt kê toàn bộ ảnh đã tải lên (bấm vào ảnh bất kỳ để mở modal phóng to xem rõ nét) và hỗ trợ chọn nhiều để xoá ảnh cũ.",
+          "Mọi ảnh upload lên Local/R2/Cloudinary đều tự động gắn thêm mã thời gian (YYYYMMDD-HHmmss) + 6 ký tự UUID vào tên file để tránh ghi đè/trùng tên.",
+          "Bấm vào ảnh bất kỳ trong Banner, Thư viện CDN hoặc Laptop để mở modal xem ảnh lớn; hỗ trợ chọn nhiều để xoá nhiều ảnh cũ.",
         ],
       },
     ],
@@ -268,18 +272,18 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "testprocess",
     tabKey: "testprocess",
-    title: "8. Quản lý Quy trình Test 15 Bước",
+    iconKey: "testprocess",
+    title: "9. Quản lý Quy trình Test 15 Bước",
     badge: "Kỹ thuật",
     badgeColor: "cyan",
-    icon: ShieldCheck,
     summary:
-      "Tùy chỉnh toàn bộ tiêu đề, mô tả, cam kết bảo hành và danh sách 15 bước kiểm định phần cứng hiển thị công khai tại trang /quy-trinh-test.",
+      "Tùy chỉnh tiêu đề, mô tả, cam kết bảo hành và danh sách 15 bước kiểm định phần cứng hiển thị công khai tại trang /quy-trinh-test.",
     workflows: [
       {
         heading: "A. Chỉnh sửa hoặc khôi phục mẫu 15 bước chuẩn",
         steps: [
           "Thêm, sửa, sắp xếp thứ tự các hạng mục kiểm tra máy (Ngoại hình, Màn hình, Pin, SSD, Tản nhiệt, Mainboard...).",
-          "Tự động đồng bộ thương hiệu và hotline hiện tại của shop khi chưa nhập nội dung tùy chỉnh.",
+          "Tự động đồng bộ thương hiệu và hotline hiện tại của shop.",
         ],
       },
     ],
@@ -287,18 +291,18 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "categories",
     tabKey: "categories",
-    title: "8. Quản lý Danh mục Sản phẩm",
+    iconKey: "categories",
+    title: "10. Quản lý Danh mục Sản phẩm",
     badge: "Cấu trúc",
     badgeColor: "default",
-    icon: FolderTree,
     summary:
       "Phân loại nhóm laptop (Laptop Văn phòng, Gaming, Đồ họa, ThinkPad...) giúp khách lọc nhanh ngoài trang chủ.",
     workflows: [
       {
         heading: "A. Sắp xếp & Nhãn danh mục",
         steps: [
-          "Thêm/sửa tên danh mục, đường dẫn slug, nhãn badge nổi bật và số thứ tự hiển thị (`sortOrder`).",
-          "Lưu ý kiểm tra số lượng máy thuộc danh mục trước khi xoá danh mục.",
+          "Thêm/sửa tên danh mục, đường dẫn slug, nhãn badge nổi bật và số thứ tự hiển thị (sortOrder).",
+          "Kiểm tra số lượng máy thuộc danh mục trước khi xoá danh mục.",
         ],
       },
     ],
@@ -306,18 +310,18 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "chat",
     tabKey: "chat",
-    title: "9. Live Chat Tư vấn Khách hàng",
+    iconKey: "chat",
+    title: "11. Live Chat Tư vấn Khách hàng",
     badge: "CSKH",
     badgeColor: "cyan",
-    icon: MessageCircle,
     summary:
-      "Nhận và phản hồi tin nhắn trực tuyến từ khách đang xem máy trên website với bộ đếm tin chưa đọc ở menu.",
+      "Nhận và phản hồi tin nhắn trực tuyến từ khách đang xem máy trên website với bộ đếm tin chưa đọc ở menu và mẫu trả lời nhanh theo địa chỉ shop.",
     workflows: [
       {
         heading: "A. Phản hồi nhanh",
         steps: [
           "Theo dõi số badge tin chưa đọc trên menu Live Chat.",
-          "Chọn hội thoại của khách để xem máy khách đang quan tâm và nhắn tư vấn trực tiếp.",
+          "Chọn hội thoại của khách để xem máy khách đang quan tâm và dùng nút câu trả lời nhanh hoặc gửi ảnh trực tiếp.",
         ],
       },
     ],
@@ -325,10 +329,10 @@ const DOC_SECTIONS: DocSection[] = [
   {
     id: "settings",
     tabKey: "settings",
-    title: "11. Tích hợp & Thanh toán (VietQR, Google Sheets, Telegram/ntfy, CDN)",
+    iconKey: "settings",
+    title: "12. Tích hợp & Thanh toán (VietQR, Google Sheets, Telegram/ntfy, CDN)",
     badge: "Tích hợp",
     badgeColor: "orange",
-    icon: Settings,
     summary:
       "Cấu hình tài khoản ngân hàng sinh mã VietQR động, tiền cọc COD mặc định, đồng bộ đơn hàng Google Sheets, cảnh báo Telegram/ntfy và nguồn lưu trữ ảnh CDN.",
     workflows: [
@@ -336,7 +340,7 @@ const DOC_SECTIONS: DocSection[] = [
         heading: "A. Cấu hình Thanh toán & Thông báo",
         steps: [
           "Nhập Mã ngân hàng (MB, VCB, TCB...), Số tài khoản và Tên chủ TK để hệ thống tự sinh mã VietQR chính xác số tiền + nội dung đơn.",
-          "Thiết lập Số tiền cọc COD mặc định (ví dụ 300.000đ - 500.000đ) và thông tin Google Apps Script Webhook / Telegram Bot / ntfy.",
+          "Thiết lập Số tiền cọc COD mặc định (300.000đ - 500.000đ) và Google Apps Script Webhook / Telegram Bot / ntfy.",
         ],
       },
       {
@@ -349,19 +353,209 @@ const DOC_SECTIONS: DocSection[] = [
   },
 ];
 
+interface DraftWorkflowGroup {
+  heading: string;
+  stepsText: string;
+}
+
 export function AdminOperationsDocsPanel({
+  initialOperationsDocsJson,
+  notify,
+  onSaved,
   onNavigateTab,
 }: {
+  initialOperationsDocsJson?: string;
+  notify?: (type: "ok" | "err", text: string) => void;
+  onSaved?: (operationsDocsJson: string) => void;
   onNavigateTab: (tabKey: string) => void;
 }) {
+  const initialSections = useMemo(() => {
+    const parsed = parseJsonSafe<StoredDocSection[]>(
+      initialOperationsDocsJson || "",
+      []
+    );
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      // Giữ lại các mục tùy chỉnh & hợp nhất các mục hệ thống mới nếu thiếu
+      const existingIds = new Set(parsed.map((s) => s.id));
+      const missingDefaults = DEFAULT_DOC_SECTIONS.filter(
+        (d) => !existingIds.has(d.id)
+      );
+      return [...parsed, ...missingDefaults];
+    }
+    return DEFAULT_DOC_SECTIONS;
+  }, [initialOperationsDocsJson]);
+
+  const [sections, setSections] = useState<StoredDocSection[]>(initialSections);
   const [query, setQuery] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  // Modal Create/Edit Workflow Doc Section
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [fTitle, setFTitle] = useState("");
+  const [fBadge, setFBadge] = useState("Nội bộ");
+  const [fBadgeColor, setFBadgeColor] = useState("cyan");
+  const [fTabKey, setFTabKey] = useState("");
+  const [fSummary, setFSummary] = useState("");
+  const [fWorkflows, setFWorkflows] = useState<DraftWorkflowGroup[]>([
+    { heading: "A. Các bước thực hiện", stepsText: "" },
+  ]);
+
+  const [deleteTarget, setDeleteTarget] = useState<StoredDocSection | null>(null);
+
+  useEffect(() => {
+    setSections(initialSections);
+  }, [initialSections]);
+
+  const persistSections = async (
+    nextSections: StoredDocSection[],
+    successMsg: string
+  ) => {
+    setSaving(true);
+    try {
+      const jsonStr = JSON.stringify(nextSections);
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ operationsDocsJson: jsonStr }),
+      });
+      if (!res.ok) {
+        notify?.("err", "Không thể lưu tài liệu vận hành vào hệ thống.");
+        return false;
+      }
+      setSections(nextSections);
+      onSaved?.(jsonStr);
+      notify?.("ok", successMsg);
+      return true;
+    } catch {
+      notify?.("err", "Lỗi kết nối khi lưu tài liệu vận hành.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openCreateModal = () => {
+    setEditingId(null);
+    setFTitle("");
+    setFBadge("Quy trình riêng");
+    setFBadgeColor("cyan");
+    setFTabKey("");
+    setFSummary("");
+    setFWorkflows([{ heading: "A. Quy trình thực hiện", stepsText: "" }]);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (sec: StoredDocSection) => {
+    setEditingId(sec.id);
+    setFTitle(sec.title);
+    setFBadge(sec.badge);
+    setFBadgeColor(sec.badgeColor || "cyan");
+    setFTabKey(sec.tabKey || "");
+    setFSummary(sec.summary);
+    setFWorkflows(
+      sec.workflows.length > 0
+        ? sec.workflows.map((w) => ({
+            heading: w.heading,
+            stepsText: w.steps.join("\n"),
+          }))
+        : [{ heading: "A. Quy trình thực hiện", stepsText: "" }]
+    );
+    setModalOpen(true);
+  };
+
+  const handleSaveModal = async () => {
+    if (fTitle.trim().length < 3) {
+      notify?.("err", "Vui lòng nhập tiêu đề quy trình (tối thiểu 3 ký tự).");
+      return;
+    }
+    if (fSummary.trim().length < 5) {
+      notify?.("err", "Vui lòng nhập mô tả ngắn cho quy trình.");
+      return;
+    }
+
+    const cleanedWorkflows: DocWorkflowGroup[] = fWorkflows
+      .map((w) => ({
+        heading: w.heading.trim() || "Các bước thực hiện",
+        steps: w.stepsText
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+      }))
+      .filter((w) => w.steps.length > 0);
+
+    if (cleanedWorkflows.length === 0) {
+      notify?.("err", "Vui lòng nhập ít nhất 1 bước trong quy trình.");
+      return;
+    }
+
+    let nextSections: StoredDocSection[];
+    if (editingId) {
+      nextSections = sections.map((sec) =>
+        sec.id === editingId
+          ? {
+              ...sec,
+              title: fTitle.trim(),
+              badge: fBadge.trim() || "Nội bộ",
+              badgeColor: fBadgeColor,
+              tabKey: fTabKey || undefined,
+              summary: fSummary.trim(),
+              workflows: cleanedWorkflows,
+            }
+          : sec
+      );
+    } else {
+      const newSec: StoredDocSection = {
+        id: `custom-${Date.now()}`,
+        title: fTitle.trim(),
+        badge: fBadge.trim() || "Quy trình riêng",
+        badgeColor: fBadgeColor,
+        tabKey: fTabKey || undefined,
+        iconKey: fTabKey || "doc",
+        summary: fSummary.trim(),
+        workflows: cleanedWorkflows,
+        isCustom: true,
+      };
+      nextSections = [newSec, ...sections];
+    }
+
+    const ok = await persistSections(
+      nextSections,
+      editingId
+        ? "Đã cập nhật quy trình tài liệu vận hành!"
+        : "Đã thêm quy trình tài liệu vận hành mới!"
+    );
+    if (ok) {
+      setModalOpen(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    const nextSections = sections.filter((s) => s.id !== deleteTarget.id);
+    const ok = await persistSections(
+      nextSections,
+      `Đã xóa quy trình "${deleteTarget.title}".`
+    );
+    if (ok) setDeleteTarget(null);
+  };
+
+  const handleResetDefaults = async () => {
+    const customOnly = sections.filter((s) => s.isCustom);
+    const merged = [...customOnly, ...DEFAULT_DOC_SECTIONS];
+    await persistSections(
+      merged,
+      "Đã cập nhật bộ tài liệu hệ thống mới nhất (vẫn giữ các quy trình riêng của bạn)!"
+    );
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return DOC_SECTIONS;
-    return DOC_SECTIONS.filter((sec) => {
+    if (!q) return sections;
+    return sections.filter((sec) => {
       const hay = [
         sec.title,
+        sec.badge,
         sec.summary,
         ...sec.workflows.flatMap((w) => [w.heading, ...w.steps]),
       ]
@@ -369,29 +563,47 @@ export function AdminOperationsDocsPanel({
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [query]);
+  }, [sections, query]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h2 className="font-hud text-lg font-bold text-[var(--text)] flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-[var(--cyan)]" />
-            Tài Liệu Nghiệp Vụ &amp; Hướng Dẫn Vận Hành Hệ Thống
+            Tài Liệu Nghiệp Vụ &amp; Quy Trình Vận Hành ({sections.length})
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-[var(--muted)]">
-            Tổng hợp đầy đủ quy trình quản lý đơn hàng, đối soát VietQR, sản phẩm, AI Blog, AI Đánh giá và cấu hình website.
+            Tổng hợp quy trình chuẩn của hệ thống và cho phép cửa hàng tự tạo thêm, chỉnh sửa quy trình SOP riêng.
           </p>
         </div>
 
-        <Input
-          allowClear
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          prefix={<Search className="h-3.5 w-3.5 text-[var(--muted)]" />}
-          placeholder="Tìm nhanh nghiệp vụ (vd: VietQR, AI, cọc, 20km...)"
-          className="w-full md:w-80"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            allowClear
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            prefix={<Search className="h-3.5 w-3.5 text-[var(--muted)]" />}
+            placeholder="Tìm nhanh nghiệp vụ (VietQR, AI, Thu cũ...)"
+            className="w-full sm:w-64"
+          />
+          <button
+            type="button"
+            disabled={saving}
+            onClick={handleResetDefaults}
+            title="Đồng bộ lại các mục hướng dẫn chuẩn mới nhất của hệ thống"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-2 font-hud text-xs font-semibold text-[var(--cyan)] hover:bg-cyan-500/20 disabled:opacity-50"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Đồng bộ mẫu chuẩn
+          </button>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1.5 px-3.5 py-2 font-hud text-xs font-bold uppercase"
+          >
+            <Plus className="h-4 w-4" /> Thêm quy trình mới
+          </button>
+        </div>
       </div>
 
       {/* Quick Jump Checklist Banner */}
@@ -407,8 +619,8 @@ export function AdminOperationsDocsPanel({
             <span className="text-red-300 font-semibold">⚠ Chưa nhận được tiền / Lỗi CK</span>.
           </div>
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)]/70 p-2.5">
-            <strong className="text-[var(--cyan)]">2. Chính sách cọc linh hoạt:</strong>{" "}
-            Lấy tại shop &amp; Giao nội thành ≤20km <em>không bắt buộc cọc</em> (khách tự tick nếu muốn giữ máy); Ship COD toàn quốc mới yêu cầu cọc.
+            <strong className="text-[var(--cyan)]">2. Tự động Flash Sale 0h &amp; 12h:</strong>{" "}
+            Job tự động nâng +500k &amp; giảm về giá gốc tối đa 5 máy còn hàng mỗi 12 tiếng, hết giờ tự trả về giá bình thường.
           </div>
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)]/70 p-2.5">
             <strong className="text-emerald-300">3. Tự động hoá AI khi nhập máy mới:</strong>{" "}
@@ -424,7 +636,7 @@ export function AdminOperationsDocsPanel({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {filtered.map((sec) => {
-            const Icon = sec.icon;
+            const Icon = ICON_MAP[sec.iconKey || sec.id] || FileText;
             return (
               <section
                 key={sec.id}
@@ -432,18 +644,25 @@ export function AdminOperationsDocsPanel({
               >
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border)]/70 pb-2.5">
-                    <div className="space-y-1">
+                    <div className="space-y-1 min-w-0 flex-1">
                       <h3 className="font-hud text-sm sm:text-base font-bold text-[var(--text)] flex items-center gap-2">
                         <Icon className="h-4 w-4 text-[var(--amber)] shrink-0" />
-                        {sec.title}
+                        <span className="break-words">{sec.title}</span>
                       </h3>
                       <p className="text-xs text-[var(--muted)] leading-relaxed">
                         {sec.summary}
                       </p>
                     </div>
-                    <Tag color={sec.badgeColor} className="!m-0 shrink-0 font-hud text-[10px]">
-                      {sec.badge}
-                    </Tag>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {sec.isCustom && (
+                        <Tag color="gold" className="!m-0 font-hud text-[10px]">
+                          Tự thêm
+                        </Tag>
+                      )}
+                      <Tag color={sec.badgeColor} className="!m-0 font-hud text-[10px]">
+                        {sec.badge}
+                      </Tag>
+                    </div>
                   </div>
 
                   <div className="space-y-3">
@@ -453,8 +672,8 @@ export function AdminOperationsDocsPanel({
                           {wf.heading}
                         </div>
                         <ul className="space-y-1.5 pl-4 list-disc marker:text-[var(--amber)] text-xs text-[var(--text)]/90 leading-relaxed">
-                          {wf.steps.map((step, sIdx) => (
-                            <li key={sIdx}>{step}</li>
+                          {wf.steps.map((s, si) => (
+                            <li key={si}>{s}</li>
                           ))}
                         </ul>
                       </div>
@@ -462,37 +681,199 @@ export function AdminOperationsDocsPanel({
                   </div>
                 </div>
 
-                {sec.tabKey && (
-                  <div className="pt-2 border-t border-[var(--border)]/50 flex justify-end">
+                <div className="pt-2.5 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    {sec.tabKey && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateTab(sec.tabKey!)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
+                      >
+                        Mở mục tương ứng <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => onNavigateTab(sec.tabKey!)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
+                      onClick={() => openEditModal(sec)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-500/10 px-2.5 py-1.5 font-hud text-[11px] font-semibold text-[var(--amber)] hover:bg-amber-500/20"
                     >
-                      Mở mục này <ArrowRight className="h-3.5 w-3.5" />
+                      <Edit3 className="h-3 w-3" /> Sửa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(sec)}
+                      aria-label={`Xóa quy trình ${sec.title}`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1.5 font-hud text-[11px] text-red-400 hover:bg-red-500/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                )}
+                </div>
               </section>
             );
           })}
         </div>
       )}
 
-      <div className="hud-frame p-4 border-amber-400/30 bg-amber-500/8 flex items-start gap-2.5 text-xs text-[var(--muted)]">
-        <AlertTriangle className="h-4 w-4 text-[var(--amber)] shrink-0 mt-0.5" />
-        <span>
-          Tài liệu được cập nhật đồng bộ cùng các tính năng hiện hành của hệ thống. Nếu bạn thay đổi thứ tự hoặc ẩn/hiện mục menu trong{" "}
-          <button
-            type="button"
-            onClick={() => onNavigateTab("settings")}
-            className="font-bold text-[var(--cyan)] underline"
-          >
-            Cài đặt &amp; Tích hợp
-          </button>
-          , mục <strong>Tài liệu vận hành</strong> vẫn có thể bật/tắt linh hoạt như các mục khác.
-        </span>
-      </div>
+      {/* Modal Thêm / Sửa Quy trình Tài liệu vận hành */}
+      <Modal
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        onOk={handleSaveModal}
+        confirmLoading={saving}
+        width={760}
+        okText={editingId ? "Lưu thay đổi" : "Thêm quy trình"}
+        cancelText="Hủy"
+        title={
+          <span className="font-hud text-sm font-bold text-[var(--amber)]">
+            {editingId
+              ? "Chỉnh Sửa Quy Trình Tài Liệu Vận Hành"
+              : "Tạo Quy Trình Tài Liệu Vận Hành Mới"}
+          </span>
+        }
+      >
+        <div className="space-y-4 py-2">
+          <div>
+            <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+              Tiêu đề quy trình *
+            </label>
+            <Input
+              value={fTitle}
+              onChange={(e) => setFTitle(e.target.value)}
+              placeholder="vd: 13. Quy trình Giao nhận & Đóng gói Ship Tỉnh"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                Nhãn Badge
+              </label>
+              <Input
+                value={fBadge}
+                onChange={(e) => setFBadge(e.target.value)}
+                placeholder="vd: Kho vận, Bảo hành..."
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                Màu Badge
+              </label>
+              <Select
+                value={fBadgeColor}
+                onChange={(val) => setFBadgeColor(val)}
+                className="!w-full"
+                options={BADGE_COLOR_OPTIONS}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+                Liên kết nhanh Tab Admin
+              </label>
+              <Select
+                value={fTabKey}
+                onChange={(val) => setFTabKey(val)}
+                className="!w-full"
+                options={TAB_OPTIONS}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
+              Mô tả ngắn *
+            </label>
+            <Input.TextArea
+              rows={2}
+              value={fSummary}
+              onChange={(e) => setFSummary(e.target.value)}
+              placeholder="Tóm tắt mục đích và phạm vi áp dụng của quy trình này..."
+            />
+          </div>
+
+          <div className="space-y-3 border-t border-[var(--border)] pt-3">
+            <div className="flex items-center justify-between">
+              <span className="font-hud text-xs font-bold uppercase text-[var(--cyan)]">
+                Các nhóm bước thực hiện ({fWorkflows.length})
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setFWorkflows((prev) => [
+                    ...prev,
+                    {
+                      heading: `${String.fromCharCode(65 + prev.length)}. Nhóm bước tiếp theo`,
+                      stepsText: "",
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-500/10 px-2.5 py-1 font-hud text-[11px] font-semibold text-[var(--cyan)] hover:bg-cyan-500/20"
+              >
+                <Plus className="h-3 w-3" /> Thêm nhóm bước
+              </button>
+            </div>
+
+            {fWorkflows.map((wf, idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-3 space-y-2"
+              >
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={wf.heading}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFWorkflows((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, heading: val } : item
+                        )
+                      );
+                    }}
+                    placeholder="vd: A. Chuẩn bị trước khi đóng gói"
+                    className="flex-1"
+                  />
+                  {fWorkflows.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFWorkflows((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      aria-label="Xóa nhóm bước"
+                      className="rounded-lg border border-red-500/40 bg-red-500/10 p-1.5 text-red-400 hover:bg-red-500/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                <Input.TextArea
+                  rows={3}
+                  value={wf.stepsText}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFWorkflows((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, stepsText: val } : item
+                      )
+                    );
+                  }}
+                  placeholder="Nhập mỗi bước trên 1 dòng (ấn Enter để xuống bước mới)..."
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </Modal>
+
+      <DeleteConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Xác nhận xóa quy trình"
+        description={`Bạn có chắc muốn xóa quy trình "${deleteTarget?.title || ""}" khỏi Tài liệu vận hành không?`}
+        loading={saving}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

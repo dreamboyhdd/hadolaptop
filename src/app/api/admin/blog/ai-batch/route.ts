@@ -10,6 +10,19 @@ import {
   truncateSafe,
 } from "@/lib/format";
 import { sanitizeRichHtml, stripHtmlAndBase64ToText } from "@/lib/html-content";
+import { DEFAULT_BRAND } from "@/lib/brand-defaults";
+import {
+  allocateUniqueImagesForPost,
+  analyzeHardwareIntelligence,
+  buildBlogImageUsageTracker,
+  buildDeepExpertLongFormArticle,
+  callGeminiJsonWithFallback,
+  collectCandidateImagesForLaptops,
+  countVietnameseWords,
+  extractCleanImageUrlsFromHtml,
+  weaveVividFiguresIntoHtml,
+  type BlogEngineLaptopRow,
+} from "@/lib/ai-blog-engine";
 
 const TARGET_POSTS_PER_LAPTOP = 5;
 
@@ -17,72 +30,53 @@ const postBodySchema = z.object({
   laptopId: z.string().trim().min(1),
 });
 
-interface LaptopContextRow {
-  id: string;
-  title: string;
-  slug: string;
-  brand: string;
-  modelCode: string;
-  price: number;
-  cpu: string;
-  ram: string;
-  ssd: string;
-  gpu: string;
-  screen: string;
-  battery: string;
-  weight: string;
-  condition: string;
-  shortSummary: string;
-  coverImageUrl: string | null;
-  category: { name: string };
-}
-
 interface WebSearchSource {
   url: string;
   domain: string;
   title: string;
   snippet: string;
   extractedText: string;
+  imageUrls: string[];
 }
 
 const ARTICLE_ANGLES = [
   {
-    key: "design-overview",
-    label: "Đánh giá tổng quan & Thiết kế",
+    key: "design-overview" as const,
+    label: "Đánh giá tổng quan, Thiết kế & Giá trị đầu tư",
     titleTemplates: [
-      "Đánh giá chi tiết {title}: Thiết kế, độ hoàn thiện và trải nghiệm thực tế",
+      "Đánh giá chi tiết {title}: Thiết kế, độ hoàn thiện và giá trị thực ở mức {price}",
       "Review {title} ({cpu}): Có đáng mua trong tầm giá {price}?",
     ],
   },
   {
-    key: "performance-thermal",
-    label: "Hiệu năng & Tản nhiệt thực chiến",
+    key: "performance-thermal" as const,
+    label: "Hiệu năng thực chiến, Đồ họa & Tản nhiệt khi Stress Test",
     titleTemplates: [
-      "Test hiệu năng {title}: {cpu} và {gpu} xử lý công việc nặng ra sao?",
-      "Sức mạnh thực tế của {title} với {ram}, {ssd} & khả năng tản nhiệt",
+      "Test hiệu năng & tản nhiệt {title}: {cpu} và {gpu} mạnh cỡ nào?",
+      "Sức mạnh thực tế của {title} với {ram}, {ssd} khi xử lý công việc nặng",
     ],
   },
   {
-    key: "display-battery",
-    label: "Màn hình, Bàn phím & Thời lượng Pin",
+    key: "display-battery" as const,
+    label: "Trải nghiệm Màn hình, Bàn phím & Thời lượng Pin",
     titleTemplates: [
-      "Trải nghiệm màn hình {screen} và pin {battery} trên {title}",
-      "{title} dùng cả ngày có ổn không? Đánh giá màn hình, phím gõ và pin",
+      "Trải nghiệm màn hình {screen}, bàn phím & pin {battery} trên {title}",
+      "{title} dùng cả ngày có ổn không? Đánh giá chi tiết màn hình, phím và pin",
     ],
   },
   {
-    key: "buying-guide-check",
-    label: "Kinh nghiệm chọn mua & Checklist 15 bước",
+    key: "buying-guide-check" as const,
+    label: "Kinh nghiệm chọn mua nguyên zin & Checklist 15 bước kiểm tra",
     titleTemplates: [
-      "Kinh nghiệm chọn mua {title} chuẩn zin & 15 bước test máy không thể bỏ qua",
-      "Trước khi xuống tiền mua {title} giá {price}, cần kiểm tra những gì?",
+      "Kinh nghiệm chọn mua {title} nguyên zin & Checklist 15 bước kiểm tra thực tế",
+      "Trước khi xuống tiền mua {title} giá {price}, cần kiểm tra kỹ những gì?",
     ],
   },
   {
-    key: "audience-upgrade",
-    label: "Đối tượng phù hợp & Tối ưu nâng cấp",
+    key: "audience-upgrade" as const,
+    label: "Đối tượng phù hợp, So sánh phân khúc & Lộ trình nâng cấp",
     titleTemplates: [
-      "{title} phù hợp với ai? Gợi ý nâng cấp {ram} & {ssd} tối ưu chi phí",
+      "{title} phù hợp với ai? Lộ trình nâng cấp {ram} & {ssd} tối ưu nhất",
       "Sinh viên, dân văn phòng hay kỹ thuật có nên chọn {title} không?",
     ],
   },
@@ -157,8 +151,8 @@ async function searchGoogleUrls(query: string): Promise<WebSearchSource[]> {
 
     if (res.ok) {
       const html = await res.text();
-      // Match Google organic /url?q=... or direct <a href="https://..."><h3>...</h3>
-      const anchorRegex = /<a[^>]+href="(?:\/url\?q=)?(https?:\/\/[^"&]+)[^"]*"[^>]*>([\s\S]*?)<\/a>/gi;
+      const anchorRegex =
+        /<a[^>]+href="(?:\/url\?q=)?(https?:\/\/[^"&]+)[^"]*"[^>]*>([\s\S]*?)<\/a>/gi;
       let match: RegExpExecArray | null;
       while ((match = anchorRegex.exec(html)) !== null) {
         let rawUrl = match[1];
@@ -183,6 +177,7 @@ async function searchGoogleUrls(query: string): Promise<WebSearchSource[]> {
           title,
           snippet: "",
           extractedText: "",
+          imageUrls: [],
         });
         if (results.length >= 6) break;
       }
@@ -191,7 +186,6 @@ async function searchGoogleUrls(query: string): Promise<WebSearchSource[]> {
     // Fallback below
   }
 
-  // Fallback to DuckDuckGo HTML if Google returned < 5 sources
   if (results.length < 5) {
     try {
       const res = await fetch(
@@ -229,6 +223,7 @@ async function searchGoogleUrls(query: string): Promise<WebSearchSource[]> {
             title,
             snippet,
             extractedText: snippet,
+            imageUrls: [],
           });
           if (results.length >= 6) break;
         }
@@ -254,7 +249,10 @@ async function enrichSourceContent(source: WebSearchSource): Promise<WebSearchSo
     if (!res.ok) return source;
     const html = await res.text();
 
-    // Extract meaningful paragraphs and headings
+    const imageUrls = extractCleanImageUrlsFromHtml(html, {
+      allowExternalOnlyHttps: true,
+    }).slice(0, 3);
+
     const chunks: string[] = [];
     const blockRegex = /<(p|h2|h3|li)[^>]*>([\s\S]*?)<\/\1>/gi;
     let m: RegExpExecArray | null;
@@ -263,19 +261,22 @@ async function enrichSourceContent(source: WebSearchSource): Promise<WebSearchSo
       if (text.length >= 35 && !/cookie|đăng nhập|đăng ký|chính sách bảo mật/i.test(text)) {
         chunks.push(text);
       }
-      if (chunks.join(" ").length > 1800) break;
+      if (chunks.join(" ").length > 2400) break;
     }
 
     return {
       ...source,
-      extractedText: truncateSafe(chunks.join(" "), 1800) || source.snippet,
+      extractedText: truncateSafe(chunks.join(" "), 2400) || source.snippet,
+      imageUrls,
     };
   } catch {
     return source;
   }
 }
 
-async function fetchTop5DistinctWebSources(laptop: LaptopContextRow): Promise<WebSearchSource[]> {
+async function fetchTop5DistinctWebSources(
+  laptop: BlogEngineLaptopRow
+): Promise<WebSearchSource[]> {
   const query = `đánh giá ${laptop.title} ${laptop.cpu}`.trim();
   const initial = await searchGoogleUrls(query);
   if (initial.length === 0) return [];
@@ -293,7 +294,7 @@ interface GeneratedArticle {
   metaDescription: string;
 }
 
-function fillTemplate(tpl: string, laptop: LaptopContextRow): string {
+function fillTemplate(tpl: string, laptop: BlogEngineLaptopRow): string {
   return tpl
     .replace(/\{title\}/g, laptop.title)
     .replace(/\{brand\}/g, laptop.brand)
@@ -307,13 +308,16 @@ function fillTemplate(tpl: string, laptop: LaptopContextRow): string {
 }
 
 async function generateArticlesWithGemini(
-  laptop: LaptopContextRow,
+  laptop: BlogEngineLaptopRow,
   angles: typeof ARTICLE_ANGLES,
-  sources: WebSearchSource[]
+  sources: WebSearchSource[],
+  competitor: BlogEngineLaptopRow | null,
+  brand: { storeName: string; address: string; phone: string; shortArea: string }
 ): Promise<GeneratedArticle[] | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
 
+  const hw = analyzeHardwareIntelligence(laptop);
   const sourcesText =
     sources.length > 0
       ? sources
@@ -321,206 +325,103 @@ async function generateArticlesWithGemini(
             (s, i) =>
               `Nguồn ${i + 1} (${s.domain} - ${s.title}):\n${truncateSafe(
                 s.extractedText || s.snippet || s.title,
-                700
+                950
               )}`
           )
           .join("\n\n")
-      : "Không lấy được nội dung web ngoài; hãy viết dựa trên thông số thực tế của sản phẩm.";
+      : "Không lấy được nội dung web ngoài; hãy viết dựa trên phân tích phần cứng chuyên sâu bên dưới.";
+
+  const competitorNote = competitor
+    ? `\nSẢN PHẨM ĐỐI CHIẾU CÙNG PHÂN KHÚC TẠI SHOP (có thể đưa vào bảng so sánh HTML):\n- ${competitor.title} | Giá: ${formatVnd(competitor.price)} | CPU: ${competitor.cpu} | RAM: ${competitor.ram} | SSD: ${competitor.ssd} | GPU: ${competitor.gpu || "Onboard"} | Màn: ${competitor.screen}`
+    : "";
 
   const anglesText = angles
     .map((a, i) => `${i + 1}. Góc độ "${a.label}"`)
     .join("\n");
 
-  const imgHtmlNote = laptop.coverImageUrl
-    ? `Chèn đúng 1 thẻ ảnh sản phẩm vào đầu hoặc giữa mỗi bài: <p><img src="${laptop.coverImageUrl}" alt="${laptop.title}" /></p>`
-    : "";
+  const prompt = `Bạn là Tổng Biên Tập Công Nghệ & Chuyên Gia Phần Cứng SEO tại "${brand.storeName}" (${brand.address} - Hotline ${brand.phone}).
+Hãy viết ${angles.length} bài blog chuyên sâu HOÀN TOÀN KHÁC NHAU (mỗi bài là một tác phẩm độc lập, không trùng ý, không trùng dàn bài) cho sản phẩm sau:
 
-  const prompt = `Bạn là biên tập viên công nghệ SEO tại ĐỨC PHÚC Laptop (chuyên laptop likenew & laptop kỹ thuật/văn phòng/gaming).
-Hãy viết ${angles.length} bài blog đánh giá HOÀN TOÀN KHÁC NHAU (không trùng lặp ý, mỗi bài khai thác một góc độ riêng) cho sản phẩm sau, dựa trên thông tin tổng hợp từ top bài viết Google bên dưới:
-
-SẢN PHẨM:
+THÔNG TIN SẢN PHẨM CHÍNH:
 - Tên: ${laptop.title} (${laptop.brand} ${laptop.modelCode})
 - Danh mục: ${laptop.category.name}
 - Giá bán tại shop: ${formatVnd(laptop.price)}
-- CPU: ${laptop.cpu}
+- CPU: ${laptop.cpu} (${hw.cpuClass})
 - RAM: ${laptop.ram} | SSD: ${laptop.ssd}
-- GPU: ${laptop.gpu}
+- GPU: ${laptop.gpu || "Đồ họa tích hợp"} (${hw.gpuClass})
 - Màn hình: ${laptop.screen}
-- Pin: ${laptop.battery} | Trọng lượng: ${laptop.weight}
-- Tình trạng: ${laptop.condition}
-- Tóm tắt: ${laptop.shortSummary}
+- Pin: ${laptop.battery || "Tiêu chuẩn"} | Trọng lượng: ${laptop.weight || "Gọn nhẹ"} | Cổng kết nối: ${laptop.ports || "Đầy đủ"}
+- Tình trạng: ${laptop.condition} | Bảo hành: ${laptop.warranty || "1 đến 12 tháng"}
+- Tóm tắt: ${laptop.shortSummary}${competitorNote}
 
-TOP BÀI VIẾT THAM KHẢO TỪ GOOGLE:
+PHÂN TÍCH KỸ THUẬT CỐT LÕI:
+- Tác vụ CPU phù hợp: ${hw.cpuWorkloads}
+- Khả năng đồ họa/game: ${hw.gpuBenchmark}
+- Khuyến nghị RAM/SSD: ${hw.ramAdvice}
+
+NGUỒN THAM KHẢO TỪ GOOGLE:
 ${sourcesText}
 
 CÁC GÓC ĐỘ CẦN VIẾT (${angles.length} bài):
 ${anglesText}
 
-YÊU CẦU:
-1. Mỗi bài viết dùng định dạng HTML sạch gồm <h2>, <h3>, <p>, <ul><li>, <strong> (KHÔNG dùng markdown ##). ${imgHtmlNote}
-2. Viết lại hoàn toàn bằng văn phong tự nhiên, chuyên sâu tiếng Việt, không copy nguyên văn nguồn tham khảo.
-3. Trả về JSON array gồm đúng ${angles.length} phần tử, mỗi phần tử có:
+YÊU CẦU BẮT BUỘC VỀ CHẤT LƯỢNG & ĐỘ DÀI:
+1. ĐỘ DÀI DÀI & SÂU: Mỗi bài PHẢI dài tối thiểu 1.100 – 1.600 từ tiếng Việt (tuyệt đối không viết sơ sài ngắn cụt), chia thành 5–6 mục <h2> rõ ràng, bên trong có các mục phụ <h3>, đoạn văn phân tích thực tế có chiều sâu, danh sách <ul><li> và <blockquote> nhận định chuyên gia.
+2. CÓ BẢNG SO SÁNH / ĐÁNH GIÁ: Mỗi bài hãy chèn ít nhất 1 bảng HTML <table><thead><tr><th>...</th></tr></thead><tbody>...</tbody></table> để tổng hợp thông số, kịch bản hiệu năng hoặc bảng so sánh với máy cùng phân khúc rất dễ đọc.
+3. KHÔNG TỰ CHÈN THẺ <img> (hệ thống sẽ tự động gắn các ảnh thực tế khác nhau cho từng bài để không lặp ảnh).
+4. Dùng HTML sạch: <h2>, <h3>, <p>, <ul><li>, <ol><li>, <strong>, <em>, <blockquote>, <table>. KHÔNG dùng Markdown ##.
+5. Trả về JSON array gồm đúng ${angles.length} phần tử, mỗi phần tử có:
 {
-  "title": "Tiêu đề SEO hấp dẫn 55-75 ký tự",
-  "excerpt": "Tóm tắt ngắn 120-160 ký tự",
-  "content": "Nội dung HTML đầy đủ 400-700 từ",
+  "title": "Tiêu đề SEO thu hút 55-85 ký tự",
+  "excerpt": "Tóm tắt hấp dẫn 140-190 ký tự",
+  "content": "Nội dung HTML chuyên sâu dài 1100-1600 từ",
   "tags": "tag1, tag2, tag3, tag4",
   "metaTitle": "SEO title <= 60 ký tự",
   "metaDescription": "SEO description <= 155 ký tự"
 }
 CHỈ TRẢ VỀ JSON ARRAY HỢP LỆ.`;
 
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-        apiKey
-      )}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.78,
-            responseMimeType: "application/json",
-          },
-        }),
-        signal: AbortSignal.timeout(25000),
+  const parsed = await callGeminiJsonWithFallback<Array<Record<string, unknown>>>(
+    prompt,
+    apiKey,
+    45000
+  );
+  if (!Array.isArray(parsed) || parsed.length === 0) return null;
+
+  const built = parsed
+    .slice(0, angles.length)
+    .map((item, idx) => {
+      const angle = angles[idx];
+      const title =
+        String(item?.title || "").trim() ||
+        fillTemplate(angle.titleTemplates[0], laptop);
+      const content = sanitizeRichHtml(String(item?.content || ""));
+      // Nếu AI viết quá ngắn (< 650 từ), dùng bộ viết sâu nội bộ để đảm bảo chất lượng bài dài chuẩn SEO
+      if (!content || countVietnameseWords(content) < 650) {
+        return null;
       }
-    );
+      return {
+        title,
+        slug: slugifyVi(title),
+        excerpt: truncateSafe(
+          String(item?.excerpt || stripHtmlAndBase64ToText(content)),
+          190
+        ),
+        content,
+        tags: String(
+          item?.tags ||
+            `${laptop.brand}, ${laptop.modelCode || laptop.category.name}, đánh giá laptop, ${brand.storeName}`
+        ),
+        metaTitle: truncateSafe(String(item?.metaTitle || title), 60),
+        metaDescription: truncateSafe(
+          String(item?.metaDescription || stripHtmlAndBase64ToText(content)),
+          155
+        ),
+      };
+    })
+    .filter((x): x is GeneratedArticle => Boolean(x));
 
-    if (!res.ok) return null;
-    const json = await res.json();
-    const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) return null;
-
-    const parsed = JSON.parse(rawText);
-    if (!Array.isArray(parsed) || parsed.length === 0) return null;
-
-    return parsed
-      .slice(0, angles.length)
-      .map((item, idx) => {
-        const title = String(item?.title || "").trim() || fillTemplate(angles[idx].titleTemplates[0], laptop);
-        const content = sanitizeRichHtml(String(item?.content || ""));
-        if (!content || stripHtmlAndBase64ToText(content).length < 80) return null;
-        return {
-          title,
-          slug: slugifyVi(title),
-          excerpt: truncateSafe(
-            String(item?.excerpt || stripHtmlAndBase64ToText(content)),
-            175
-          ),
-          content,
-          tags: String(item?.tags || `${laptop.brand}, ${laptop.modelCode}, đánh giá laptop`),
-          metaTitle: truncateSafe(String(item?.metaTitle || title), 60),
-          metaDescription: truncateSafe(
-            String(item?.metaDescription || stripHtmlAndBase64ToText(content)),
-            155
-          ),
-        };
-      })
-      .filter((x): x is GeneratedArticle => Boolean(x));
-  } catch {
-    return null;
-  }
-}
-
-function buildFallbackArticles(
-  laptop: LaptopContextRow,
-  angles: typeof ARTICLE_ANGLES,
-  sources: WebSearchSource[]
-): GeneratedArticle[] {
-  const imgBlock = laptop.coverImageUrl
-    ? `<p><img src="${laptop.coverImageUrl}" alt="${laptop.title}" /></p>`
-    : "";
-
-  return angles.map((angle, idx) => {
-    const src = sources[idx % Math.max(1, sources.length)];
-    const sourceInsight = src?.extractedText
-      ? `<p>Theo tổng hợp đánh giá thực tế từ giới công nghệ, mẫu <strong>${laptop.title}</strong> ghi nhận nhiều điểm sáng đáng chú ý: <em>"${truncateSafe(
-          src.extractedText,
-          280
-        )}"</em></p>`
-      : "";
-
-    const title = fillTemplate(angle.titleTemplates[idx % angle.titleTemplates.length], laptop);
-    let bodyHtml = "";
-
-    if (angle.key === "design-overview") {
-      bodyHtml = `${imgBlock}
-<h2>1. Tổng quan thiết kế &amp; chất lượng hoàn thiện của ${laptop.title}</h2>
-<p><strong>${laptop.title}</strong> (${laptop.brand} ${laptop.modelCode}) thuộc phân khúc <strong>${laptop.category.name}</strong>, nổi bật với ngoại hình chắc chắn, trọng lượng khoảng <strong>${laptop.weight}</strong> phù hợp mang theo làm việc hàng ngày.</p>
-${sourceInsight}
-<h2>2. Thông số cốt lõi &amp; trải nghiệm thực tế</h2>
-<ul>
-  <li><strong>Bộ vi xử lý:</strong> ${laptop.cpu} đảm bảo độ mượt ổn định lâu dài.</li>
-  <li><strong>Bộ nhớ &amp; lưu trữ:</strong> ${laptop.ram} cùng ổ cứng ${laptop.ssd} truy xuất dữ liệu nhanh.</li>
-  <li><strong>Hiển thị &amp; Đồ họa:</strong> Màn hình ${laptop.screen} kết hợp ${laptop.gpu}.</li>
-  <li><strong>Tình trạng máy tại shop:</strong> ${laptop.condition} — mức giá tham khảo ${formatVnd(laptop.price)}.</li>
-</ul>
-<h3>Kết luận nhanh</h3>
-<p>${laptop.shortSummary || `${laptop.title} là lựa chọn cân bằng giữa độ bền, hiệu năng và mức giá hợp lý tại ĐỨC PHÚC Laptop.`}</p>`;
-    } else if (angle.key === "performance-thermal") {
-      bodyHtml = `${imgBlock}
-<h2>1. Phân tích sức mạnh ${laptop.cpu} và ${laptop.gpu}</h2>
-<p>Điểm đáng giá nhất trên <strong>${laptop.title}</strong> nằm ở nền tảng <strong>${laptop.cpu}</strong> đi cùng <strong>${laptop.gpu}</strong>. Khi mở nhiều tab trình duyệt, xử lý bảng tính nặng hoặc chạy phần mềm chuyên ngành, máy phản hồi tức thì và ít xảy ra hiện tượng nghẽn cổ chai.</p>
-${sourceInsight}
-<h2>2. Đa nhiệm ${laptop.ram}, tốc độ ${laptop.ssd} &amp; độ ổn định nhiệt độ</h2>
-<ul>
-  <li><strong>Đa nhiệm mượt mà:</strong> Dung lượng ${laptop.ram} giúp chuyển đổi qua lại giữa các ứng dụng nặng mà không cần tải lại.</li>
-  <li><strong>Tốc độ đọc ghi cao:</strong> Ổ ${laptop.ssd} rút ngắn thời gian khởi động hệ thống xuống chỉ vài giây.</li>
-  <li><strong>Kiểm soát nhiệt độ:</strong> Hệ thống tản nhiệt giữ xung nhịp ổn định khi tải liên tục.</li>
-</ul>
-<p>Tại <strong>ĐỨC PHÚC Laptop</strong>, mỗi chiếc ${laptop.title} đều được test stress CPU/GPU và kiểm tra nhiệt độ kỹ lưỡng trước khi bàn giao.</p>`;
-    } else if (angle.key === "display-battery") {
-      bodyHtml = `${imgBlock}
-<h2>1. Chất lượng hiển thị trên màn hình ${laptop.screen}</h2>
-<p>Làm việc lâu trên laptop đòi hỏi một tấm nền dịu mắt và sắc nét. <strong>${laptop.title}</strong> sở hữu màn hình <strong>${laptop.screen}</strong>, cho góc nhìn rộng, chữ hiển thị rõ ràng khi soạn thảo văn bản hay xử lý ảnh cơ bản.</p>
-${sourceInsight}
-<h2>2. Bàn phím, cổng kết nối &amp; pin ${laptop.battery}</h2>
-<ul>
-  <li><strong>Bàn phím &amp; Touchpad:</strong> Hành trình phím vừa tay, độ nảy tốt giúp gõ văn bản liên tục ít mỏi.</li>
-  <li><strong>Thời lượng pin:</strong> Trang bị viên pin <strong>${laptop.battery}</strong> đáp ứng tốt nhu cầu học tập, họp hành linh hoạt.</li>
-  <li><strong>Tính di động:</strong> Với cân nặng ${laptop.weight}, bạn dễ dàng bỏ gọn vào balo mang đi làm mỗi ngày.</li>
-</ul>`;
-    } else if (angle.key === "buying-guide-check") {
-      bodyHtml = `${imgBlock}
-<h2>1. Định giá ${laptop.title} ở tầm giá ${formatVnd(laptop.price)}</h2>
-<p>Trong tầm giá <strong>${formatVnd(laptop.price)}</strong>, việc tìm được một chiếc máy có <strong>${laptop.cpu}</strong>, <strong>${laptop.ram}</strong> và màn hình <strong>${laptop.screen}</strong> như <strong>${laptop.title}</strong> là bài toán hiệu năng/giá thành rất kinh tế.</p>
-${sourceInsight}
-<h2>2. Checklist kiểm tra máy chuẩn khi mua ${laptop.title}</h2>
-<ul>
-  <li>Kiểm tra ngoại quan bản lề, khung vỏ, các cổng USB/HDMI/Type-C và độ sáng đều của màn hình ${laptop.screen}.</li>
-  <li>Test bàn phím từng phím, webcam, mic họp online và chất lượng loa ngoài.</li>
-  <li>Kiểm tra sức khỏe SSD ${laptop.ssd}, tình trạng pin ${laptop.battery} và chạy thử tải CPU ${laptop.cpu}.</li>
-</ul>
-<p>Đặt lịch xem máy trực tiếp tại <strong>ĐỨC PHÚC Laptop</strong> để được kỹ thuật viên hỗ trợ kiểm tra minh bạch từng hạng mục.</p>`;
-    } else {
-      bodyHtml = `${imgBlock}
-<h2>1. ${laptop.title} sinh ra để phục vụ nhóm người dùng nào?</h2>
-<p>Với cấu hình <strong>${laptop.cpu} / ${laptop.ram} / ${laptop.ssd}</strong>, <strong>${laptop.title}</strong> đặc biệt phù hợp cho sinh viên đại học, nhân viên văn phòng nâng cao, lập trình viên và người làm việc di động cần một chiếc máy bền bỉ.</p>
-${sourceInsight}
-<h2>2. Gợi ý tối ưu &amp; nâng cấp ${laptop.ram} / ${laptop.ssd}</h2>
-<ul>
-  <li><strong>Nhu cầu văn phòng, học tập:</strong> Cấu hình nguyên bản ${laptop.ram} và ${laptop.ssd} đã đáp ứng dư dả nhiều năm.</li>
-  <li><strong>Nhu cầu kỹ thuật, đa nhiệm nặng:</strong> Có thể cân nhắc nâng cấp thêm RAM hoặc dung lượng SSD để mở rộng không gian lưu trữ dự án.</li>
-  <li><strong>Bảo hành an tâm:</strong> Hỗ trợ cài đặt phần mềm, vệ sinh định kỳ và bảo hành rõ ràng tại ĐỨC PHÚC Laptop.</li>
-</ul>`;
-    }
-
-    const cleanHtml = sanitizeRichHtml(bodyHtml);
-    const plain = stripHtmlAndBase64ToText(cleanHtml);
-
-    return {
-      title,
-      slug: slugifyVi(title),
-      excerpt: truncateSafe(plain, 175),
-      content: cleanHtml,
-      tags: `${laptop.brand}, ${laptop.modelCode}, đánh giá ${laptop.brand}, ${laptop.category.name}`,
-      metaTitle: truncateSafe(title, 60),
-      metaDescription: truncateSafe(plain, 155),
-    };
-  });
+  return built.length === angles.length ? built : null;
 }
 
 export async function GET() {
@@ -587,12 +488,36 @@ export async function POST(request: NextRequest) {
     include: { category: { select: { name: true } } },
   });
   if (!laptop) {
-    return NextResponse.json({ error: "Không tìm thấy sản phẩm Laptop" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Không tìm thấy sản phẩm Laptop" },
+      { status: 404 }
+    );
   }
 
-  const existingBlogs = await prisma.blogPost.findMany({
-    select: { id: true, slug: true, title: true, relatedLaptopIds: true },
-  });
+  const [existingBlogs, siblingLaptops, cdnAssets, setting] = await Promise.all([
+    prisma.blogPost.findMany({
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        coverImageUrl: true,
+        content: true,
+        relatedLaptopIds: true,
+      },
+    }),
+    prisma.laptopPost.findMany({
+      where: { status: { not: "HIDDEN" }, id: { not: laptop.id } },
+      include: { category: { select: { name: true } } },
+      orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+      take: 30,
+    }),
+    prisma.mediaAsset.findMany({
+      orderBy: { createdAt: "desc" },
+      select: { url: true },
+      take: 60,
+    }),
+    prisma.siteSetting.findUnique({ where: { id: "default" } }),
+  ]);
 
   const usedSlugs = new Set(existingBlogs.map((b) => b.slug));
   let existingCount = 0;
@@ -612,24 +537,97 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  const storeName = setting?.storeName || DEFAULT_BRAND.storeName;
+  const address = setting?.address || DEFAULT_BRAND.address;
+  const phone = setting?.phone || DEFAULT_BRAND.phone;
+  const shortArea =
+    setting?.shortArea?.trim() ||
+    address.split(",").pop()?.trim() ||
+    storeName;
+  const brandInfo = { storeName, address, phone, shortArea };
+
   const neededCount = TARGET_POSTS_PER_LAPTOP - existingCount;
   const selectedAngles = Array.from({ length: neededCount }, (_, idx) => {
     return ARTICLE_ANGLES[(existingCount + idx) % ARTICLE_ANGLES.length];
   });
 
-  // Fetch up to 5 distinct Google/Web sources for this laptop
-  const webSources = await fetchTop5DistinctWebSources(laptop);
+  // Chọn 1 mẫu đối chiếu cùng danh mục/tầm giá trong kho để lập bảng so sánh thông minh
+  const competitor =
+    siblingLaptops.find(
+      (s) =>
+        s.categoryId === laptop.categoryId &&
+        Math.abs(s.price - laptop.price) <= Math.max(4_000_000, laptop.price * 0.3)
+    ) ||
+    siblingLaptops.find((s) => s.categoryId === laptop.categoryId) ||
+    siblingLaptops[0] ||
+    null;
 
-  // Rewrite into distinct shop articles via Gemini or smart fallback rewriter
-  const aiArticles = await generateArticlesWithGemini(laptop, selectedAngles, webSources);
-  const usedAi = aiArticles && aiArticles.length > 0 ? "gemini" : "rewriter";
-  const articlesToSave =
+  // Tìm top 5 nguồn bài viết từ Google + trích ảnh review thực tế
+  const webSources = await fetchTop5DistinctWebSources(laptop);
+  const webImageUrls = webSources.flatMap((s) => s.imageUrls);
+
+  // Xây dựng bộ theo dõi ảnh đã dùng trên toàn bộ Blog để ưu tiên cấp phát ảnh KHÔNG LẶP LẠI
+  const imageTracker = buildBlogImageUsageTracker(existingBlogs);
+  const candidateImages = collectCandidateImagesForLaptops({
+    targetLaptops: [laptop],
+    siblingLaptops,
+    webImageUrls,
+    cdnAssetUrls: cdnAssets.map((a) => a.url),
+    brand: brandInfo,
+  });
+
+  // Viết bài dài chuyên sâu qua Gemini (nếu có key) hoặc bộ Deep Editorial nội bộ
+  const aiArticles = await generateArticlesWithGemini(
+    laptop,
+    selectedAngles,
+    webSources,
+    competitor,
+    brandInfo
+  );
+  const usedAi = aiArticles && aiArticles.length === neededCount ? "gemini" : "smart-editorial";
+
+  const rawArticles: GeneratedArticle[] =
     aiArticles && aiArticles.length === neededCount
       ? aiArticles
-      : buildFallbackArticles(laptop, selectedAngles, webSources);
+      : selectedAngles.map((angle, idx) => {
+          const src = webSources[idx % Math.max(1, webSources.length)];
+          const built = buildDeepExpertLongFormArticle({
+            angleKey: angle.key,
+            laptop,
+            competitor,
+            sourceSnippet: src?.extractedText || src?.snippet,
+            sourceDomain: src?.domain,
+            brand: brandInfo,
+          });
+          return {
+            title: built.title,
+            slug: slugifyVi(built.title),
+            excerpt: built.excerpt,
+            content: built.contentHtml,
+            tags: built.tags,
+            metaTitle: built.metaTitle,
+            metaDescription: built.metaDescription,
+          };
+        });
 
   const createdPosts = [];
-  for (const article of articlesToSave) {
+  for (let idx = 0; idx < rawArticles.length; idx++) {
+    const article = rawArticles[idx];
+
+    // Cấp phát ảnh bìa + 2-3 ảnh minh họa riêng cho bài viết này (ưu tiên ảnh chưa dùng ở các bài trước)
+    const { coverImageUrl, inlineImages } = allocateUniqueImagesForPost({
+      candidates: candidateImages,
+      tracker: imageTracker,
+      desiredInlineCount: 3,
+      angleOffset: existingCount + idx,
+    });
+
+    const vividContent = weaveVividFiguresIntoHtml(
+      article.content,
+      coverImageUrl,
+      inlineImages
+    );
+
     let baseSlug = slugifyVi(article.slug || article.title) || `review-${laptop.slug}`;
     let finalSlug = baseSlug;
     let suffix = 2;
@@ -642,9 +640,11 @@ export async function POST(request: NextRequest) {
     const cleanPayload = sanitizeStringsDeep({
       title: article.title,
       slug: finalSlug,
-      excerpt: article.excerpt || truncateSafe(stripHtmlAndBase64ToText(article.content), 175),
-      content: article.content,
-      coverImageUrl: laptop.coverImageUrl || null,
+      excerpt:
+        article.excerpt ||
+        truncateSafe(stripHtmlAndBase64ToText(vividContent), 190),
+      content: vividContent,
+      coverImageUrl,
       tags: article.tags,
       metaTitle: article.metaTitle,
       metaDescription: article.metaDescription,
@@ -666,6 +666,7 @@ export async function POST(request: NextRequest) {
     existingCount,
     totalForLaptop: existingCount + createdPosts.length,
     sourcesFound: webSources.length,
+    uniqueImagePoolSize: candidateImages.length,
     usedAi,
     posts: createdPosts,
   });

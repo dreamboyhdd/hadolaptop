@@ -56,7 +56,7 @@ export default async function CustomerAccountPage({
   const logoSlot = shell.slotMap.get("store_logo");
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col hud-hex-bg">
       <SiteHeader
         setting={shell.setting}
         logoUrl={logoSlot?.imageUrl || null}

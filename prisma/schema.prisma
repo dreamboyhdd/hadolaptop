@@ -169,6 +169,7 @@ model SiteSetting {
   homePopularCategoriesJson String   @default("")
   catalogFiltersJson        String   @default("")
   testProcessJson           String   @default("")
+  operationsDocsJson        String   @default("")
   autoFlashSaleEnabled      Boolean  @default(true)
   updatedAt                 DateTime @updatedAt
 }
@@ -371,4 +372,27 @@ model FaqPreset {
   faqs      String   @default("[]") // JSON array [{question, answer}]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model SiteVisitLog {
+  id              String   @id @default(cuid())
+  visitorId       String
+  ipAddress       String
+  location        String   @default("")
+  country         String   @default("")
+  city            String   @default("")
+  isp             String   @default("")
+  path            String
+  referrer        String   @default("")
+  userAgent       String   @default("")
+  deviceLabel     String   @default("")
+  customerUserId  String?
+  customerName    String   @default("")
+  customerContact String   @default("")
+  createdAt       DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([visitorId, createdAt])
+  @@index([ipAddress, createdAt])
+  @@index([path])
 }

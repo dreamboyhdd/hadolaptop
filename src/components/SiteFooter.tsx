@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { HeaderCategory, HeaderSetting } from "./SiteHeader";
 import { CyberReveal } from "./CyberMotion";
+import { FooterVisitCounter } from "./FooterVisitCounter";
 import { deriveShortArea } from "@/lib/brand-defaults";
 
 interface SiteFooterProps {
@@ -41,19 +42,19 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
   ];
 
   return (
-    <footer className="mt-12 border-t border-[var(--border)] bg-[var(--surface)] backdrop-blur-2xl backdrop-saturate-150 shadow-[inset_0_1px_0_var(--glass-specular)] pb-24 md:pb-8">
-      <CyberReveal className="mx-auto max-w-7xl px-4 sm:px-6 pt-6 pb-5 space-y-6">
+    <footer className="mt-8 border-t border-[var(--border)] bg-[var(--surface)] backdrop-blur-2xl backdrop-saturate-150 shadow-[inset_0_1px_0_var(--glass-specular)] pb-20 md:pb-4">
+      <CyberReveal className="mx-auto max-w-7xl px-4 sm:px-6 pt-4 pb-3 space-y-4">
         {/* Compact Liquid Glass Trust Assurance Bar */}
-        <div className="liquid-glass grid grid-cols-2 lg:grid-cols-4 gap-2 rounded-2xl p-2.5 sm:px-4 sm:py-3">
+        <div className="liquid-glass grid grid-cols-2 md:grid-cols-4 gap-1.5 rounded-xl px-3 py-2">
           {assurances.map((item) => {
             const Icon = item.icon;
             return (
               <div
                 key={item.label}
-                className="flex items-center justify-start lg:justify-center gap-2 px-1.5 py-1"
+                className="flex items-center justify-start md:justify-center gap-1.5 px-1 py-0.5"
               >
-                <Icon className={`h-4 w-4 shrink-0 ${item.color}`} />
-                <span className="font-hud text-[11px] sm:text-xs font-semibold text-[var(--text)] truncate">
+                <Icon className={`h-3.5 w-3.5 shrink-0 ${item.color}`} />
+                <span className="font-hud text-[11px] font-semibold text-[var(--text)] truncate">
                   {item.label}
                 </span>
               </div>
@@ -61,67 +62,67 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
           })}
         </div>
 
-        {/* Main Footer Grid: 4 Balanced Columns */}
-        <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-12">
+        {/* Main Footer Grid: 3 Compact Balanced Columns from md+ */}
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-12 items-start">
           {/* Col 1: Brand & Quick Actions */}
-          <div className="lg:col-span-4 space-y-3">
-            <div className="flex items-center gap-2.5">
-              <h3 className="font-hud text-base sm:text-lg font-extrabold text-[var(--amber)]">
+          <div className="md:col-span-4 space-y-2">
+            <div className="flex items-center gap-2">
+              <h3 className="font-hud text-sm sm:text-base font-extrabold text-[var(--amber)]">
                 {setting.storeName}
               </h3>
               <span className="rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2 py-0.5 font-hud text-[10px] font-bold text-emerald-300">
                 {shortArea}
               </span>
             </div>
-            <p className="text-xs sm:text-[13px] text-[var(--muted)] leading-relaxed max-w-sm">
+            <p className="text-xs text-[var(--muted)] leading-relaxed line-clamp-2">
               {setting.tagline}. {footerDesc}
             </p>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               <a
                 href={`tel:${setting.phone}`}
-                className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1.5 px-3 py-1.5 font-hud text-[11px] font-extrabold uppercase"
+                className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1 px-2.5 py-1 font-hud text-[11px] font-extrabold uppercase"
               >
-                <Phone className="h-3.5 w-3.5" />
+                <Phone className="h-3 w-3" />
                 {setting.phone}
               </a>
               <a
                 href={setting.zaloUrl || `https://zalo.me/${setting.phone}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/45 bg-cyan-500/12 px-3 py-1.5 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
+                className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-500/12 px-2.5 py-1 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
               >
-                <MessageCircle className="h-3.5 w-3.5" />
-                Chat Zalo
+                <MessageCircle className="h-3 w-3" />
+                Zalo
               </a>
               <a
                 href={setting.googleMapUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 font-hud text-[11px] font-bold text-[var(--text)] hover:border-cyan-400/70 transition-colors"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud text-[11px] font-bold text-[var(--text)] hover:border-cyan-400/70 transition-colors"
               >
-                <MapPin className="h-3.5 w-3.5 text-[var(--cyan)]" />
+                <MapPin className="h-3 w-3 text-[var(--cyan)]" />
                 Bản đồ
               </a>
             </div>
           </div>
 
-          {/* Col 2 & 3: Categories + Services (2-col on mobile, split on desktop) */}
-          <div className="lg:col-span-5 grid grid-cols-2 gap-6">
+          {/* Col 2: Categories + Services */}
+          <div className="md:col-span-4 grid grid-cols-2 gap-4">
             <div>
-              <h4 className="font-hud text-xs font-bold uppercase tracking-wider text-[var(--text)] mb-3">
+              <h4 className="font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--text)] mb-2">
                 Danh mục máy
               </h4>
-              <ul className="space-y-2 text-xs sm:text-[13px] text-[var(--muted)]">
+              <ul className="space-y-1 text-xs text-[var(--muted)]">
                 <li>
                   <Link href="/laptop" className="hover:text-[var(--cyan)] transition-colors">
                     Tất cả laptop
                   </Link>
                 </li>
-                {categories.slice(0, 5).map((cat) => (
+                {categories.slice(0, 4).map((cat) => (
                   <li key={cat.id}>
                     <Link
                       href={`/laptop?category=${cat.slug}`}
-                      className="inline-flex items-center gap-1.5 hover:text-[var(--amber)] transition-colors"
+                      className="inline-flex items-center gap-1 hover:text-[var(--amber)] transition-colors"
                     >
                       <span className="truncate">{cat.name}</span>
                       <span className="text-[10px] opacity-60">({cat.count})</span>
@@ -132,10 +133,10 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
             </div>
 
             <div>
-              <h4 className="font-hud text-xs font-bold uppercase tracking-wider text-[var(--text)] mb-3">
+              <h4 className="font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--text)] mb-2">
                 Dịch vụ &amp; Hỗ trợ
               </h4>
-              <ul className="space-y-2 text-xs sm:text-[13px] text-[var(--muted)]">
+              <ul className="space-y-1 text-xs text-[var(--muted)]">
                 <li>
                   <Link href="/thu-cu-doi-moi" className="hover:text-[var(--cyan)] transition-colors">
                     Thu cũ đổi mới
@@ -165,22 +166,22 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
             </div>
           </div>
 
-          {/* Col 4: Store Info */}
-          <div className="md:col-span-2 lg:col-span-3 space-y-3 text-xs sm:text-[13px] text-[var(--muted)]">
-            <h4 className="font-hud text-xs font-bold uppercase tracking-wider text-[var(--text)]">
+          {/* Col 3: Store Info */}
+          <div className="md:col-span-4 space-y-2 text-xs text-[var(--muted)]">
+            <h4 className="font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--text)]">
               Cửa hàng {shortArea}
             </h4>
-            <div className="liquid-glass rounded-xl p-3.5 space-y-2.5">
+            <div className="liquid-glass rounded-xl p-3 space-y-1.5">
               <div className="flex items-start gap-2">
-                <MapPin className="h-4 w-4 shrink-0 mt-0.5 text-[var(--cyan)]" />
+                <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[var(--cyan)]" />
                 <span className="leading-snug text-[var(--text)]">{setting.address}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 shrink-0 text-[var(--teal)]" />
+                <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--teal)]" />
                 <span>{setting.workingHours}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Phone className="h-4 w-4 shrink-0 text-[var(--amber)]" />
+                <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--amber)]" />
                 <a href={`tel:${setting.phone}`} className="font-semibold text-[var(--text)] hover:text-[var(--amber)]">
                   {setting.phone}
                 </a>
@@ -189,14 +190,12 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
           </div>
         </div>
 
-        {/* Bottom Legal Line */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 border-t hairline-border pt-4 text-[11px] sm:text-xs text-[var(--muted)] md:pr-36">
-          <p className="text-center sm:text-left">
+        {/* Bottom Legal Line & Live Visit Counter */}
+        <div className="flex flex-col md:flex-row items-center justify-between gap-2.5 border-t hairline-border pt-3 text-[11px] text-[var(--muted)] md:pr-36">
+          <p className="text-center md:text-left">
             © {new Date().getFullYear()} {setting.storeName} • Laptop tuyển chọn nguyên zin
           </p>
-          <p className="text-center sm:text-right opacity-85">
-            {setting.address}
-          </p>
+          <FooterVisitCounter />
         </div>
       </CyberReveal>
     </footer>

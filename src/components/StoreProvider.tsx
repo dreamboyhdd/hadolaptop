@@ -15,6 +15,8 @@ import { ConfigProvider, theme as antdTheme } from "antd";
 import { Toaster, toast } from "sonner";
 import { ShopChatWidget } from "./ShopChatWidget";
 import { NavigationProgress } from "./NavigationProgress";
+import { VisitTracker } from "./VisitTracker";
+import { AuthModal, type AuthModalMode } from "./AuthModal";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 
 export interface StoreBrandContext {
@@ -70,6 +72,8 @@ interface StoreContextValue {
   cartSyncing: boolean;
   refreshUser: () => Promise<void>;
   brand: StoreBrandContext;
+  openAuthModal: (mode?: AuthModalMode) => void;
+  closeAuthModal: () => void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -129,7 +133,18 @@ export function StoreProvider({
   const [user, setUser] = useState<CustomerUserSummary | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [cartSyncing, setCartSyncing] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>("login");
   const prevUserIdRef = useRef<string | null>(null);
+
+  const openAuthModal = useCallback((mode: AuthModalMode = "login") => {
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+  }, []);
 
   const syncCartFromServer = useCallback(async () => {
     setCartSyncing(true);
@@ -373,6 +388,8 @@ export function StoreProvider({
             cartSyncing,
             refreshUser,
             brand,
+            openAuthModal,
+            closeAuthModal,
           }}
         >
           <Toaster
@@ -387,7 +404,13 @@ export function StoreProvider({
           <Suspense fallback={null}>
             <NavigationProgress />
           </Suspense>
+          <VisitTracker />
           {children}
+          <AuthModal
+            open={authModalOpen}
+            initialMode={authModalMode}
+            onClose={closeAuthModal}
+          />
           <ShopChatWidget />
         </StoreContext.Provider>
       </ConfigProvider>

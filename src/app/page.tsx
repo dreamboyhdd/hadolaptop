@@ -112,7 +112,7 @@ export default async function HomePage() {
   const webSiteJsonLd = buildWebSiteJsonLd(setting);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col hud-hex-bg">
       <JsonLd data={storeJsonLd} />
       <JsonLd data={webSiteJsonLd} />
 

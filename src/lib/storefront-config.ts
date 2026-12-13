@@ -42,9 +42,30 @@ export interface CatalogCustomFilter {
   enabled: boolean;
 }
 
+export interface CatalogFilterSectionsConfig {
+  showUseCases: boolean;
+  showCategories: boolean;
+  hideEmptyCategories: boolean;
+  showPriceBuckets: boolean;
+  showQuickSpecs: boolean;
+  showBrandRow: boolean;
+  showAdvancedRow: boolean;
+}
+
+export const DEFAULT_CATALOG_FILTER_SECTIONS: CatalogFilterSectionsConfig = {
+  showUseCases: false,
+  showCategories: true,
+  hideEmptyCategories: true,
+  showPriceBuckets: true,
+  showQuickSpecs: true,
+  showBrandRow: true,
+  showAdvancedRow: false,
+};
+
 export interface CatalogFiltersConfig {
   priceBuckets: CatalogPriceBucket[];
   customFilters: CatalogCustomFilter[];
+  sections: CatalogFilterSectionsConfig;
 }
 
 export const DEFAULT_HOME_QUICK_PICKS: QuickPickItem[] = [
@@ -88,6 +109,7 @@ export function parseCatalogFiltersConfig(raw?: string | null): CatalogFiltersCo
     return {
       priceBuckets: DEFAULT_PRICE_BUCKETS,
       customFilters: [],
+      sections: { ...DEFAULT_CATALOG_FILTER_SECTIONS },
     };
   }
   const parsed = parseJsonSafe<Partial<CatalogFiltersConfig>>(raw, {});
@@ -96,7 +118,11 @@ export function parseCatalogFiltersConfig(raw?: string | null): CatalogFiltersCo
       ? parsed.priceBuckets
       : DEFAULT_PRICE_BUCKETS;
   const customFilters = Array.isArray(parsed.customFilters) ? parsed.customFilters : [];
-  return { priceBuckets, customFilters };
+  const sections: CatalogFilterSectionsConfig = {
+    ...DEFAULT_CATALOG_FILTER_SECTIONS,
+    ...(parsed.sections || {}),
+  };
+  return { priceBuckets, customFilters, sections };
 }
 
 export function buildCatalogCustomFilterHref(

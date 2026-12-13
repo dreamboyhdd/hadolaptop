@@ -17,7 +17,9 @@ import { toast } from "sonner";
 import {
   CatalogConditionType,
   CatalogCustomFilter,
+  CatalogFilterSectionsConfig,
   CatalogPriceBucket,
+  DEFAULT_CATALOG_FILTER_SECTIONS,
   DEFAULT_HOME_QUICK_PICKS,
   DEFAULT_PRICE_BUCKETS,
   parseCatalogFiltersConfig,
@@ -426,12 +428,57 @@ export function AdminStorefrontConfigPanel({
           <button
             type="button"
             onClick={() =>
-              setCatalogCfg({ priceBuckets: DEFAULT_PRICE_BUCKETS, customFilters: [] })
+              setCatalogCfg({
+                priceBuckets: DEFAULT_PRICE_BUCKETS,
+                customFilters: [],
+                sections: { ...DEFAULT_CATALOG_FILTER_SECTIONS },
+              })
             }
             className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--muted)] hover:text-[var(--cyan)]"
           >
             <RotateCcw className="h-3 w-3" /> Mặc định bộ lọc
           </button>
+        </div>
+
+        {/* Tùy chỉnh bật/tắt các nhóm bộ lọc */}
+        <div className="space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-3.5">
+          <div className="font-hud text-xs font-bold text-[var(--cyan)]">
+            0. Bật / Tắt các nhóm bộ lọc trên trang /laptop (Tối giản giao diện)
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {(
+              [
+                { key: "showCategories", label: "Hiện dải Danh mục" },
+                { key: "hideEmptyCategories", label: "Ẩn danh mục 0 máy" },
+                { key: "showPriceBuckets", label: "Hiện dải Tầm giá" },
+                { key: "showQuickSpecs", label: "Hiện RAM 16GB / RTX / Sale" },
+                { key: "showBrandRow", label: "Hiện dải lọc Hãng" },
+                { key: "showUseCases", label: "Hiện 4 thẻ Tác vụ sử dụng" },
+                { key: "showAdvancedRow", label: "Hiện Bộ lọc Nâng cao (Nặng/Màn)" },
+              ] as Array<{ key: keyof CatalogFilterSectionsConfig; label: string }>
+            ).map((item) => (
+              <label
+                key={item.key}
+                className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] cursor-pointer"
+              >
+                <span className="truncate">{item.label}</span>
+                <Switch
+                  size="small"
+                  checked={Boolean(catalogCfg.sections?.[item.key])}
+                  onChange={(checked) =>
+                    setCatalogCfg((prev) => ({
+                      ...prev,
+                      sections: {
+                        ...DEFAULT_CATALOG_FILTER_SECTIONS,
+                        ...(prev.sections || {}),
+                        [item.key]: checked,
+                      },
+                    }))
+                  }
+                />
+              </label>
+            ))}
+          </div>
         </div>
 
         {/* Khoảng giá */}

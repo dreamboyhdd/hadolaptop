@@ -1,9 +1,9 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight, Laptop } from "lucide-react";
 
 import { LaptopCard, type LaptopCardData } from "./LaptopCard";
-import { CyberReveal, NeonPulseBeacon } from "./CyberMotion";
+import { CyberReveal } from "./CyberMotion";
 
 interface CategoryShelfProps {
   title: string;
@@ -34,13 +34,14 @@ export function CategoryShelf({
         <div className="hud-frame hud-chamfer p-3 sm:p-5">
           {/* Section Header */}
           <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b hairline-border pb-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="h-4 w-1 rounded-full bg-gradient-to-b from-[var(--cyan)] to-[var(--amber)]" />
-              <NeonPulseBeacon colorClass="bg-cyan-400" />
-              <h2 className="text-sm sm:text-lg font-extrabold text-[var(--text)]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--cyan-border)] bg-[var(--cyan-soft)] text-[var(--cyan)] shadow-[0_0_12px_rgba(37,244,238,0.12)]">
+                <Laptop className="h-3.5 w-3.5" />
+              </span>
+              <h2 className="text-sm sm:text-lg font-extrabold tracking-tight text-[var(--text)]">
                 {title}
               </h2>
-              <span className="rounded border border-[var(--cyan-border)] bg-[var(--cyan-soft)] px-2 py-0.5 font-hud text-[10px] sm:text-[11px] font-bold text-[var(--cyan)]">
+              <span className="rounded-full border border-[var(--cyan-border)] bg-[var(--cyan-soft)] px-2.5 py-0.5 font-hud text-[10px] sm:text-[11px] font-bold text-[var(--cyan)]">
                 {count} {badgeLabel}
               </span>
             </div>

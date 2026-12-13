@@ -65,27 +65,44 @@ body {
   background-color: var(--bg);
   background-image:
     radial-gradient(
-      ellipse 65% 42% at 10% -4%,
-      rgba(56, 189, 248, 0.16),
+      ellipse 68% 52% at 12% 10%,
+      rgba(56, 189, 248, 0.14),
       transparent 65%
     ),
     radial-gradient(
-      ellipse 60% 42% at 90% 4%,
-      rgba(129, 140, 248, 0.16),
-      transparent 65%
+      ellipse 62% 52% at 88% 82%,
+      rgba(129, 140, 248, 0.14),
+      transparent 68%
     ),
     radial-gradient(
-      ellipse 70% 40% at 50% 102%,
-      rgba(247, 195, 79, 0.09),
-      transparent 65%
-    );
+      ellipse 55% 40% at 50% 50%,
+      rgba(247, 195, 79, 0.05),
+      transparent 75%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='34.64' viewBox='0 0 60 34.64'%3E%3Cpath d='M0 17.32 L10 17.32 L20 0 L40 0 L50 17.32 L60 17.32 M10 17.32 L20 34.64 M50 17.32 L40 34.64' fill='none' stroke='%2394a3b8' stroke-opacity='0.055' stroke-width='0.8'/%3E%3C/svg%3E");
   color: var(--text);
   font-family: var(--font-inter), "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 16px;
   line-height: 1.6;
   margin: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+[data-theme="light"] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(
+      ellipse 70% 55% at 10% 10%,
+      rgba(14, 165, 233, 0.13),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 65% 55% at 90% 85%,
+      rgba(124, 58, 237, 0.11),
+      transparent 68%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='34.64' viewBox='0 0 60 34.64'%3E%3Cpath d='M0 17.32 L10 17.32 L20 0 L40 0 L50 17.32 L60 17.32 M10 17.32 L20 34.64 M50 17.32 L40 34.64' fill='none' stroke='%23475569' stroke-opacity='0.055' stroke-width='0.8'/%3E%3C/svg%3E");
 }
 
 [data-theme="light"] body {

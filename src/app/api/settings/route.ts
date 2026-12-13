@@ -40,6 +40,7 @@ const settingsSchema = z.object({
   homePopularCategoriesJson: z.string().max(10000).optional(),
   catalogFiltersJson: z.string().max(30000).optional(),
   testProcessJson: z.string().max(60000).optional(),
+  operationsDocsJson: z.string().max(100000).optional(),
   autoFlashSaleEnabled: z.boolean().optional(),
 });
 

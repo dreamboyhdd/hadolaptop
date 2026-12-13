@@ -1,0 +1,474 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Input, Select, Table, Tag } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import {
+  Activity,
+  Clock,
+  ExternalLink,
+  Eye,
+  Globe2,
+  Info,
+  MapPin,
+  MonitorSmartphone,
+  RefreshCw,
+  Search,
+  Trash2,
+  UserCheck,
+  Users,
+} from "lucide-react";
+import { DeleteConfirmModal } from "./DeleteConfirmModal";
+import { formatDateTimeVi } from "@/lib/format";
+
+interface VisitStats {
+  totalViews: number;
+  todayViews: number;
+  uniqueVisitors: number;
+  onlineNow: number;
+}
+
+interface VisitLogRow {
+  id: string;
+  visitorId: string;
+  ipAddress: string;
+  location: string;
+  country: string;
+  city: string;
+  isp: string;
+  path: string;
+  referrer: string;
+  userAgent: string;
+  deviceLabel: string;
+  customerUserId: string | null;
+  customerName: string;
+  customerContact: string;
+  visitCount: number;
+  createdAt: string;
+}
+
+interface TopPageRow {
+  path: string;
+  count: number;
+}
+
+interface TopLocationRow {
+  location: string;
+  count: number;
+}
+
+export function AdminAnalyticsPanel({
+  notify,
+}: {
+  notify: (type: "ok" | "err", text: string) => void;
+}) {
+  const [stats, setStats] = useState<VisitStats>({
+    totalViews: 0,
+    todayViews: 0,
+    uniqueVisitors: 0,
+    onlineNow: 0,
+  });
+  const [logs, setLogs] = useState<VisitLogRow[]>([]);
+  const [topPages, setTopPages] = useState<TopPageRow[]>([]);
+  const [topLocations, setTopLocations] = useState<TopLocationRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [search, setSearch] = useState("");
+  const [visitorTypeFilter, setVisitorTypeFilter] = useState<
+    "ALL" | "LOGGED_IN" | "GUEST"
+  >("ALL");
+  const [clearModalOpen, setClearModalOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
+
+  const loadAnalytics = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/analytics/visit?admin=1", {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        notify("err", "Không thể tải dữ liệu thống kê truy cập.");
+        return;
+      }
+      const data = await res.json();
+      if (data.stats) setStats(data.stats);
+      setLogs(Array.isArray(data.logs) ? data.logs : []);
+      setTopPages(Array.isArray(data.topPages) ? data.topPages : []);
+      setTopLocations(Array.isArray(data.topLocations) ? data.topLocations : []);
+    } catch {
+      notify("err", "Lỗi kết nối khi tải thống kê truy cập.");
+    } finally {
+      setLoading(false);
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    loadAnalytics();
+  }, [loadAnalytics]);
+
+  const filteredLogs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return logs.filter((item) => {
+      if (visitorTypeFilter === "LOGGED_IN" && !item.customerUserId) {
+        return false;
+      }
+      if (visitorTypeFilter === "GUEST" && item.customerUserId) {
+        return false;
+      }
+      if (q) {
+        const hay = [
+          item.ipAddress,
+          item.location,
+          item.isp,
+          item.path,
+          item.customerName,
+          item.customerContact,
+          item.deviceLabel,
+          item.referrer,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [logs, search, visitorTypeFilter]);
+
+  const handleClearOldLogs = async () => {
+    setClearing(true);
+    try {
+      const res = await fetch("/api/analytics/visit?mode=older30d", {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        notify(
+          "ok",
+          `Đã dọn ${data.deletedCount ?? 0} bản ghi truy cập cũ hơn 30 ngày.`
+        );
+        setClearModalOpen(false);
+        await loadAnalytics();
+      } else {
+        notify("err", "Không thể xóa lịch sử truy cập.");
+      }
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const columns: ColumnsType<VisitLogRow> = [
+    {
+      title: "Thời gian truy cập",
+      dataIndex: "createdAt",
+      key: "createdAt",
+      width: 155,
+      sorter: (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      render: (val: string) => (
+        <div className="flex items-center gap-1.5 text-xs text-[var(--text)] whitespace-nowrap">
+          <Clock className="h-3.5 w-3.5 text-[var(--cyan)] shrink-0" />
+          <span>{formatDateTimeVi(val)}</span>
+        </div>
+      ),
+    },
+    {
+      title: "Ai truy cập & Thiết bị",
+      key: "visitor",
+      width: 240,
+      render: (_, r) => (
+        <div className="space-y-1">
+          {r.customerUserId ? (
+            <div className="flex items-center gap-1.5">
+              <UserCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+              <span className="font-hud text-xs font-bold text-emerald-300">
+                {r.customerName || "Khách đã đăng nhập"}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <Users className="h-3.5 w-3.5 text-[var(--muted)] shrink-0" />
+              <span className="font-hud text-xs font-semibold text-[var(--text)]">
+                Khách vãng lai
+              </span>
+              <span className="font-mono text-[10px] text-[var(--muted)]">
+                ({r.visitorId.slice(0, 8)})
+              </span>
+            </div>
+          )}
+          {r.customerContact && (
+            <div className="text-[11px] text-[var(--amber)]">{r.customerContact}</div>
+          )}
+          <div className="flex items-center gap-1 text-[11px] text-[var(--muted)]">
+            <MonitorSmartphone className="h-3 w-3 shrink-0" />
+            <span>{r.deviceLabel || "Không rõ thiết bị"}</span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "IP & Địa điểm / Nhà mạng",
+      key: "geo",
+      width: 240,
+      render: (_, r) => (
+        <div className="space-y-1">
+          <div className="font-mono text-xs font-bold text-[var(--cyan)]">
+            {r.ipAddress}
+          </div>
+          <div className="flex items-center gap-1 text-xs text-[var(--text)]">
+            <MapPin className="h-3.5 w-3.5 text-[var(--amber)] shrink-0" />
+            <span>{r.location || "Không xác định"}</span>
+          </div>
+          {r.isp && (
+            <div className="text-[10.5px] text-[var(--muted)] truncate max-w-[220px]">
+              ISP: {r.isp}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: "Trang đã xem & Nguồn",
+      key: "path",
+      render: (_, r) => (
+        <div className="min-w-[200px] max-w-[340px] space-y-1">
+          <div className="flex items-center gap-1.5">
+            <a
+              href={r.path}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono text-xs font-semibold text-[var(--text)] hover:text-[var(--cyan)] truncate inline-flex items-center gap-1"
+            >
+              <span className="truncate">{r.path}</span>
+              <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
+            </a>
+          </div>
+          <div className="text-[11px] text-[var(--muted)]">
+            Nguồn:{" "}
+            <span className="text-[var(--teal)]">
+              {r.referrer || "Truy cập trực tiếp"}
+            </span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "Số lần truy cập",
+      dataIndex: "visitCount",
+      key: "visitCount",
+      width: 135,
+      align: "center",
+      sorter: (a, b) => a.visitCount - b.visitCount,
+      render: (count: number) => (
+        <Tag
+          color={count >= 5 ? "gold" : count >= 2 ? "cyan" : "default"}
+          className="!m-0 font-hud text-xs font-bold"
+        >
+          {count} lần
+        </Tag>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-hud text-lg font-bold text-[var(--text)] flex items-center gap-2">
+            <Activity className="h-5 w-5 text-[var(--cyan)]" />
+            Thống Kê Lượt Truy Cập, IP &amp; Vị Trí Khách Hàng
+          </h2>
+          <p className="text-xs text-[var(--muted)] mt-0.5">
+            Theo dõi thời gian thực ai đang ghé shop, địa chỉ IP, khu vực địa lý, trang đang xem và số lần quay lại.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setClearModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 font-hud text-xs font-semibold text-red-300 hover:bg-red-500/20 transition-colors"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Dọn log &gt; 30 ngày
+          </button>
+          <button
+            type="button"
+            onClick={loadAnalytics}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/45 bg-cyan-500/12 px-3 py-1.5 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20 disabled:opacity-60 transition-colors"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            {loading ? "Đang tải..." : "Tải lại"}
+          </button>
+        </div>
+      </div>
+
+      {/* 4 KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="hud-frame hud-chamfer p-4">
+          <div className="font-hud text-xs text-[var(--muted)] flex items-center gap-1.5">
+            <Globe2 className="h-3.5 w-3.5 text-[var(--cyan)]" /> Tổng lượt truy cập
+          </div>
+          <div className="mt-1 font-hud text-2xl font-bold text-[var(--cyan)]">
+            {stats.totalViews.toLocaleString("vi-VN")}
+          </div>
+        </div>
+        <div className="hud-frame hud-chamfer p-4">
+          <div className="font-hud text-xs text-[var(--muted)] flex items-center gap-1.5">
+            <Eye className="h-3.5 w-3.5 text-[var(--amber)]" /> Lượt xem hôm nay
+          </div>
+          <div className="mt-1 font-hud text-2xl font-bold text-[var(--amber)]">
+            {stats.todayViews.toLocaleString("vi-VN")}
+          </div>
+        </div>
+        <div className="hud-frame hud-chamfer p-4">
+          <div className="font-hud text-xs text-[var(--muted)] flex items-center gap-1.5">
+            <Users className="h-3.5 w-3.5 text-purple-300" /> Khách duy nhất (Cookie/IP)
+          </div>
+          <div className="mt-1 font-hud text-2xl font-bold text-purple-300">
+            {stats.uniqueVisitors.toLocaleString("vi-VN")}
+          </div>
+        </div>
+        <div className="hud-frame hud-chamfer p-4">
+          <div className="font-hud text-xs text-[var(--muted)] flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            Đang online (5 phút gần đây)
+          </div>
+          <div className="mt-1 font-hud text-2xl font-bold text-emerald-400">
+            {stats.onlineNow.toLocaleString("vi-VN")}
+          </div>
+        </div>
+      </div>
+
+      {/* Nguyên tắc ghi nhận */}
+      <div className="hud-frame rounded-xl p-4 border-cyan-400/35 bg-cyan-500/8 text-xs text-[var(--text)] space-y-1.5">
+        <div className="font-hud font-bold text-[var(--cyan)] flex items-center gap-1.5">
+          <Info className="h-4 w-4" />
+          Nguyên tắc ghi nhận &amp; định danh khách truy cập
+        </div>
+        <ul className="list-disc pl-5 space-y-1 text-[var(--muted)] leading-relaxed">
+          <li>
+            <strong className="text-[var(--text)]">Ai truy cập:</strong> Nếu khách đã đăng nhập tài khoản trên web, hệ thống hiển thị rõ <strong>Tên + SĐT/Email</strong>. Khách chưa đăng nhập được gắn mã định danh ẩn danh (Cookie 1 năm) kèm tên thiết bị &amp; trình duyệt để đếm chính xác <strong>số lần quay lại</strong>.
+          </li>
+          <li>
+            <strong className="text-[var(--text)]">IP &amp; Địa điểm:</strong> Lấy IP thực từ Proxy/Cloudflare và tra cứu Tỉnh/Thành, Quốc gia, Nhà mạng (ISP). Khi chạy thử ở máy nội bộ (`localhost`), vị trí hiển thị là <em>Localhost / Mạng nội bộ</em>.
+          </li>
+          <li>
+            <strong className="text-[var(--text)]">Chống đếm ảo:</strong> Bỏ qua bot/crawler, không tính các trang `/admin` và tự gộp nếu khách bấm F5 liên tục cùng một trang trong vòng 15 giây.
+          </li>
+        </ul>
+      </div>
+
+      {/* Top Pages & Top Locations */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="hud-frame rounded-xl p-4 space-y-3">
+          <h3 className="font-hud text-xs font-bold uppercase tracking-wider text-[var(--amber)]">
+            Top trang được xem nhiều nhất
+          </h3>
+          {topPages.length === 0 ? (
+            <p className="text-xs text-[var(--muted)]">Chưa có dữ liệu.</p>
+          ) : (
+            <div className="space-y-2">
+              {topPages.map((p) => (
+                <div
+                  key={p.path}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/50 px-3 py-1.5 text-xs"
+                >
+                  <span className="font-mono text-[var(--text)] truncate">{p.path}</span>
+                  <span className="font-hud font-bold text-[var(--cyan)] shrink-0">
+                    {p.count.toLocaleString("vi-VN")} lượt
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="hud-frame rounded-xl p-4 space-y-3">
+          <h3 className="font-hud text-xs font-bold uppercase tracking-wider text-[var(--cyan)]">
+            Top khu vực / địa điểm truy cập
+          </h3>
+          {topLocations.length === 0 ? (
+            <p className="text-xs text-[var(--muted)]">Chưa có dữ liệu.</p>
+          ) : (
+            <div className="space-y-2">
+              {topLocations.map((loc) => (
+                <div
+                  key={loc.location}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/50 px-3 py-1.5 text-xs"
+                >
+                  <span className="flex items-center gap-1.5 text-[var(--text)] truncate">
+                    <MapPin className="h-3.5 w-3.5 text-[var(--amber)] shrink-0" />
+                    <span className="truncate">{loc.location}</span>
+                  </span>
+                  <span className="font-hud font-bold text-[var(--amber)] shrink-0">
+                    {loc.count.toLocaleString("vi-VN")} lượt
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Search & Filter */}
+      <div className="hud-frame rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+        <div className="sm:col-span-8">
+          <Input
+            allowClear
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            prefix={<Search className="h-3.5 w-3.5 text-[var(--muted)]" />}
+            placeholder="Tìm theo IP, địa điểm, tên khách, SĐT, đường dẫn (/laptop/...), thiết bị..."
+          />
+        </div>
+        <div className="sm:col-span-4">
+          <Select
+            value={visitorTypeFilter}
+            onChange={(val) => setVisitorTypeFilter(val)}
+            className="!w-full"
+            options={[
+              { value: "ALL", label: "Đối tượng: Tất cả lượt truy cập" },
+              { value: "LOGGED_IN", label: "Khách đã đăng nhập tài khoản" },
+              { value: "GUEST", label: "Khách vãng lai" },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="hud-frame rounded-xl overflow-hidden p-2 sm:p-3">
+        <Table<VisitLogRow>
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={columns}
+          dataSource={filteredLogs}
+          scroll={{ x: 960 }}
+          pagination={{
+            defaultPageSize: 15,
+            showSizeChanger: true,
+            pageSizeOptions: ["15", "30", "50", "100"],
+            showTotal: (total, range) =>
+              `Hiển thị ${range[0]}–${range[1]} trong ${total} lượt truy cập gần nhất`,
+          }}
+          locale={{
+            emptyText:
+              logs.length === 0
+                ? "Chưa ghi nhận lượt truy cập công khai nào."
+                : "Không có lượt truy cập nào khớp bộ lọc.",
+          }}
+        />
+      </div>
+
+      <DeleteConfirmModal
+        open={clearModalOpen}
+        title="Dọn lịch sử truy cập cũ (> 30 ngày)"
+        description="Hệ thống sẽ xóa các bản ghi lượt truy cập cũ hơn 30 ngày để giữ cơ sở dữ liệu nhẹ và nhanh. Bạn có chắc muốn thực hiện?"
+        loading={clearing}
+        onCancel={() => setClearModalOpen(false)}
+        onConfirm={handleClearOldLogs}
+      />
+    </div>
+  );
+}

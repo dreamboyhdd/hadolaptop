@@ -8,6 +8,7 @@ export type CdnProviderType = "local" | "r2" | "cloudinary";
 export interface UploadResult {
   url: string;
   key: string;
+  filename: string;
   provider: CdnProviderType;
 }
 
@@ -49,6 +50,42 @@ export function resolveCdnProvider(preferred?: string | null): CdnProviderType {
   return "local";
 }
 
+function slugifyFileBase(filename: string): string {
+  const base = path.basename(filename, path.extname(filename));
+  const normalized = base
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return normalized || "img";
+}
+
+function buildUniqueMediaFilename(
+  originalName: string,
+  mimeType: string
+): { uniqueBase: string; uniqueName: string; folder: string } {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mi = String(now.getMinutes()).padStart(2, "0");
+  const ss = String(now.getSeconds()).padStart(2, "0");
+  const rand = crypto.randomUUID().replace(/-/g, "").slice(0, 6);
+  const baseSlug = slugifyFileBase(originalName);
+  const ext = getExtension(originalName, mimeType);
+  const uniqueBase = `${baseSlug}-${yyyy}${mm}${dd}-${hh}${mi}${ss}-${rand}`;
+  return {
+    uniqueBase,
+    uniqueName: `${uniqueBase}${ext}`,
+    folder: `${yyyy}-${mm}`,
+  };
+}
+
 export async function uploadImageToCdn(
   file: File,
   preferredProvider?: string | null
@@ -62,12 +99,10 @@ export async function uploadImageToCdn(
 
   const provider = resolveCdnProvider(preferredProvider);
   const buffer = Buffer.from(await file.arrayBuffer());
-  const now = new Date();
-  const folder = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const uniqueName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}${getExtension(
+  const { uniqueBase, uniqueName, folder } = buildUniqueMediaFilename(
     file.name,
     file.type
-  )}`;
+  );
   const objectKey = `laptops/${folder}/${uniqueName}`;
 
   if (provider === "r2") {
@@ -100,6 +135,7 @@ export async function uploadImageToCdn(
     return {
       url: `${publicBase}/${objectKey}`,
       key: objectKey,
+      filename: uniqueName,
       provider: "r2",
     };
   }
@@ -110,14 +146,15 @@ export async function uploadImageToCdn(
     const apiSecret = process.env.CLOUDINARY_API_SECRET!;
     const uploadFolder = process.env.CLOUDINARY_UPLOAD_FOLDER || "laptop-store";
     const timestamp = Math.floor(Date.now() / 1000);
-    const paramsToSign = `folder=${uploadFolder}&timestamp=${timestamp}${apiSecret}`;
+    const paramsToSign = `folder=${uploadFolder}&public_id=${uniqueBase}&timestamp=${timestamp}${apiSecret}`;
     const signature = crypto.createHash("sha1").update(paramsToSign).digest("hex");
 
     const formData = new FormData();
-    formData.append("file", new Blob([buffer], { type: file.type }), file.name);
+    formData.append("file", new Blob([buffer], { type: file.type }), uniqueName);
     formData.append("api_key", apiKey);
     formData.append("timestamp", String(timestamp));
     formData.append("folder", uploadFolder);
+    formData.append("public_id", uniqueBase);
     formData.append("signature", signature);
 
     const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
@@ -134,6 +171,7 @@ export async function uploadImageToCdn(
     return {
       url: optimizedUrl,
       key: data.public_id,
+      filename: uniqueName,
       provider: "cloudinary",
     };
   }
@@ -147,6 +185,7 @@ export async function uploadImageToCdn(
   return {
     url: `/uploads/${folder}/${uniqueName}`,
     key: `${folder}/${uniqueName}`,
+    filename: uniqueName,
     provider: "local",
   };
 }

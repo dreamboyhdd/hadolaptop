@@ -2,12 +2,18 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Bell,
+  CalendarClock,
+  Clock,
   Search,
   ShoppingCart,
   Menu,
+  Newspaper,
+  PackageSearch,
+  Repeat,
+  ShieldCheck,
   X,
   Phone,
   MapPin,
@@ -15,8 +21,6 @@ import {
   Sun,
   Moon,
   User,
-  ChevronRight,
-  Sparkles,
 } from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { SmartMedia } from "./SmartMedia";
@@ -64,41 +68,20 @@ export function SiteHeader({
   setting,
   logoUrl,
   logoColor,
-  categories,
+  categories: _categories,
   recentLaptops = [],
 }: SiteHeaderProps) {
-  const { totalItems, theme, toggleTheme, user } = useStore();
+  const pathname = usePathname() || "/";
+  const { totalItems, theme, toggleTheme, user, openAuthModal } = useStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [notifSeen, setNotifSeen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [desktopDropdownOpen, setDesktopDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
   const [searching, setSearching] = useState(false);
 
-  const notifRef = useRef<HTMLDivElement | null>(null);
   const desktopSearchRef = useRef<HTMLDivElement | null>(null);
   const desktopInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Close notification popover on outside click or Escape
-  useEffect(() => {
-    if (!notifOpen) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
-        setNotifOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setNotifOpen(false);
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [notifOpen]);
 
   // Close desktop search dropdown on outside click
   useEffect(() => {
@@ -120,7 +103,6 @@ export function SiteHeader({
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setNotifOpen(false);
         if (window.innerWidth >= 768 && desktopInputRef.current) {
           desktopInputRef.current.focus();
           setDesktopDropdownOpen(true);
@@ -158,8 +140,6 @@ export function SiteHeader({
     }, 200);
     return () => clearTimeout(timer);
   }, [searchQuery, isSearchActive]);
-
-  const notifCount = Math.max(recentLaptops.length, 1);
 
   const renderSearchResults = (onSelect: () => void) => {
     if (searching) {
@@ -204,7 +184,7 @@ export function SiteHeader({
   return (
     <>
       <header
-        className="sticky top-0 z-30 border-b border-[var(--border)] shadow-[0_8px_28px_rgba(0,0,0,0.12)] relative"
+        className="sticky top-0 z-40 border-b border-[var(--border)] shadow-[0_8px_28px_rgba(0,0,0,0.14)]"
       >
         {/* Backdrop blur on dedicated background layer so child popovers can blur the page behind them */}
         <div
@@ -217,21 +197,21 @@ export function SiteHeader({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-[var(--cyan)]/60 to-transparent"
         />
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-3 sm:px-6 py-2.5">
+        <div className="mx-auto flex h-14 md:h-auto max-w-7xl items-center justify-between gap-2 md:gap-4 px-3 sm:px-6 md:pt-2.5 md:pb-2">
           {/* Left: Brand Logo */}
-          <Link href="/" className="group flex items-center gap-2.5 min-w-0 shrink-0">
+          <Link href="/" className="group flex items-center gap-2 md:gap-2.5 min-w-0 flex-1 md:flex-initial">
             <SmartMedia
               src={logoUrl}
               alt={setting.storeName}
               placeholderColor={logoColor}
               compact
-              className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-xl border border-cyan-400/55 shadow-[0_0_14px_rgba(37,244,238,0.22)] group-hover:border-cyan-300 transition-colors"
+              className="h-8 w-8 md:h-10 md:w-10 shrink-0 rounded-lg md:rounded-xl border border-cyan-400/55 shadow-[0_0_14px_rgba(37,244,238,0.22)] group-hover:border-cyan-300 transition-colors"
             />
             <div className="leading-tight min-w-0">
-              <div className="font-hud text-sm sm:text-base font-extrabold tracking-wide text-[var(--amber)] drop-shadow-[0_0_10px_rgba(242,177,52,0.25)] truncate">
+              <div className="font-hud text-[13.5px] sm:text-sm md:text-base font-extrabold tracking-wide text-[var(--amber)] drop-shadow-[0_0_10px_rgba(242,177,52,0.25)] truncate">
                 {setting.storeName}
               </div>
-              <div className="text-[11px] text-[var(--muted)] hidden sm:block truncate max-w-[200px] lg:max-w-[240px]">
+              <div className="text-[11px] text-[var(--muted)] hidden md:block truncate max-w-[200px] lg:max-w-[240px]">
                 {setting.address}
               </div>
             </div>
@@ -254,10 +234,7 @@ export function SiteHeader({
                 ref={desktopInputRef}
                 type="text"
                 value={searchQuery}
-                onFocus={() => {
-                  setNotifOpen(false);
-                  setDesktopDropdownOpen(true);
-                }}
+                onFocus={() => setDesktopDropdownOpen(true)}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setDesktopDropdownOpen(true);
@@ -321,121 +298,25 @@ export function SiteHeader({
           </div>
 
           {/* Right: Clean Action Cluster */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
             {/* Mobile Search Icon */}
             <button
               type="button"
               onClick={() => {
-                setNotifOpen(false);
+                setMobileMenuOpen(false);
                 setMobileSearchOpen(true);
               }}
-              className="md:hidden flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-cyan-400 hover:border-cyan-400 transition-colors"
+              className="liquid-glass-pill md:hidden flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center hud-chamfer-sm text-[var(--cyan)] hover:border-[var(--cyan)] transition-colors"
               aria-label="Tìm kiếm laptop"
             >
               <Search className="h-4 w-4" />
             </button>
 
-            {/* Notifications (Click outside or ESC closes) */}
-            <div className="relative" ref={notifRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setDesktopDropdownOpen(false);
-                  setNotifOpen((v) => !v);
-                  setNotifSeen(true);
-                }}
-                className={`relative flex h-9 w-9 items-center justify-center hud-chamfer-sm text-[var(--amber)] ${
-                  notifOpen
-                    ? "liquid-glass-pill-active"
-                    : "liquid-glass-pill"
-                }`}
-                aria-label="Thông báo máy mới"
-                aria-expanded={notifOpen}
-              >
-                <Bell className="h-4 w-4" />
-                {!notifSeen && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#ff2d2d] px-1 text-[10px] font-bold text-white shadow">
-                    {notifCount}
-                  </span>
-                )}
-              </button>
-
-              <AnimatePresence>
-                {notifOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                    role="dialog"
-                    aria-label="Thông báo cửa hàng"
-                    className="liquid-glass-elevated fixed inset-x-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-96 rounded-2xl p-3.5 z-40 shadow-[0_24px_60px_rgba(2,6,18,0.82)]"
-                  >
-                    <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
-                      <div className="flex items-center gap-2">
-                        <Sparkles className="h-4 w-4 text-[var(--amber)]" />
-                        <span className="font-hud text-xs font-bold uppercase tracking-wide text-[var(--text)]">
-                          Thông báo & Máy mới về
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setNotifOpen(false)}
-                        aria-label="Đóng thông báo"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
-                    {setting.announcementText && (
-                      <div className="mt-2.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-2 text-xs text-[var(--text)] leading-relaxed">
-                        {setting.announcementText}
-                      </div>
-                    )}
-
-                    {recentLaptops.length > 0 && (
-                      <div className="mt-3 space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
-                        {recentLaptops.slice(0, 5).map((item) => (
-                          <Link
-                            key={item.id}
-                            href={`/laptop/${item.slug}`}
-                            onClick={() => setNotifOpen(false)}
-                            className="liquid-glass-pill flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-hud font-semibold text-[var(--text)] line-clamp-1">
-                                {item.title}
-                              </div>
-                              <div className="mt-0.5 font-hud text-[11px] font-bold text-[var(--amber)]">
-                                {formatVnd(item.price)}
-                              </div>
-                            </div>
-                            <ChevronRight className="h-4 w-4 shrink-0 text-[var(--muted)]" />
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="mt-3 border-t border-[var(--border)] pt-2.5 text-center">
-                      <Link
-                        href="/laptop"
-                        onClick={() => setNotifOpen(false)}
-                        className="inline-flex items-center gap-1 font-hud text-[11px] font-bold text-cyan-300 hover:underline"
-                      >
-                        Xem tất cả laptop mới về →
-                      </Link>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
             {/* Theme Toggle (Mobile & Desktop) */}
             <button
               type="button"
               onClick={toggleTheme}
-              className="liquid-glass-pill flex h-9 w-9 items-center justify-center hud-chamfer-sm text-[var(--amber)]"
+              className="liquid-glass-pill flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center hud-chamfer-sm text-[var(--amber)]"
               aria-label={theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
               title={theme === "dark" ? "Giao diện sáng" : "Giao diện tối"}
             >
@@ -446,150 +327,151 @@ export function SiteHeader({
             <Link
               href="/thanh-toan"
               onClick={() => {
-                setNotifOpen(false);
+                setMobileMenuOpen(false);
                 setDesktopDropdownOpen(false);
               }}
-              className="group relative flex h-9 items-center justify-center gap-2 hud-chamfer-sm border border-[var(--amber)]/65 bg-[var(--amber)]/15 px-3 sm:px-3.5 font-hud text-xs font-bold uppercase tracking-wide text-[var(--amber)] shadow-[0_0_16px_rgba(242,177,52,0.18)] hover:bg-[var(--amber)] hover:text-slate-950 hover:border-[var(--amber)] hover:shadow-[0_0_22px_rgba(242,177,52,0.45)] active:scale-[0.98] transition-all duration-200"
+              className="group relative flex h-8 w-8 sm:h-9 sm:w-9 md:w-auto items-center justify-center gap-2 hud-chamfer-sm border border-[var(--amber)]/65 bg-[var(--amber)]/15 md:px-3.5 font-hud text-xs font-bold uppercase tracking-wide text-[var(--amber)] shadow-[0_0_16px_rgba(242,177,52,0.18)] hover:bg-[var(--amber)] hover:text-slate-950 hover:border-[var(--amber)] hover:shadow-[0_0_22px_rgba(242,177,52,0.45)] active:scale-[0.98] transition-all duration-200"
               aria-label="Mở trang giỏ hàng và thanh toán"
             >
               <ShoppingCart className="h-4 w-4 shrink-0" />
-              <span className="hidden sm:inline">Giỏ hàng</span>
+              <span className="hidden md:inline">Giỏ hàng</span>
               {totalItems > 0 && (
-                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--amber)] px-1.5 text-[10px] font-extrabold text-slate-950 group-hover:bg-slate-950 group-hover:text-[var(--amber)] transition-colors">
+                <span className="absolute -right-1 -top-1 md:static flex h-4 min-w-[16px] md:h-5 md:min-w-[20px] items-center justify-center rounded-full bg-[var(--amber)] px-1 md:px-1.5 text-[9.5px] md:text-[10px] font-extrabold text-slate-950 group-hover:bg-slate-950 group-hover:text-[var(--amber)] transition-colors shadow">
                   {totalItems}
                 </span>
               )}
             </Link>
 
-            {/* Desktop Customer Account / Login */}
+            {/* Customer Account / Login (Mobile & Desktop) */}
             {user ? (
               <Link
                 href="/tai-khoan"
-                className="group hidden md:inline-flex h-9 items-center gap-2 hud-chamfer-sm border border-cyan-400/50 bg-cyan-500/10 pl-1.5 pr-3 font-hud text-xs font-bold text-[var(--text)] shadow-[0_0_14px_rgba(37,244,238,0.14)] hover:border-cyan-300 hover:bg-cyan-500/20 hover:shadow-[0_0_18px_rgba(37,244,238,0.3)] max-w-[185px] active:scale-[0.98] transition-all duration-200"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label={`Tài khoản ${user.name}`}
+                title={user.name}
+                className="group inline-flex h-8 w-8 sm:h-9 sm:w-9 md:w-auto items-center justify-center md:justify-start gap-2 hud-chamfer-sm border border-cyan-400/50 bg-cyan-500/10 md:pl-1.5 md:pr-3 font-hud text-xs font-bold text-[var(--text)] shadow-[0_0_14px_rgba(37,244,238,0.14)] hover:border-cyan-300 hover:bg-cyan-500/20 hover:shadow-[0_0_18px_rgba(37,244,238,0.3)] md:max-w-[185px] active:scale-[0.98] transition-all duration-200"
               >
                 {user.avatarUrl ? (
                   <img
                     src={user.avatarUrl}
                     alt={user.name}
-                    className="h-6 w-6 shrink-0 rounded-full object-cover border border-cyan-400/70"
+                    className="h-5 w-5 md:h-6 md:w-6 shrink-0 rounded-full object-cover border border-cyan-400/70"
                   />
                 ) : (
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-cyan-400/50 bg-cyan-500/20 text-[11px] font-extrabold text-[var(--cyan)]">
+                  <span className="flex h-5 w-5 md:h-6 md:w-6 shrink-0 items-center justify-center rounded-full border border-cyan-400/50 bg-cyan-500/20 text-[10px] md:text-[11px] font-extrabold text-[var(--cyan)]">
                     {(user.name || "U").trim().charAt(0).toUpperCase()}
                   </span>
                 )}
-                <span className="truncate">{user.name}</span>
+                <span className="hidden md:inline truncate">{user.name}</span>
               </Link>
             ) : (
-              <Link
-                href="/tai-khoan/dang-nhap"
-                className="hidden md:inline-flex h-9 items-center gap-1.5 hud-chamfer-sm border border-cyan-400/60 bg-cyan-500/15 px-3.5 font-hud text-xs font-bold uppercase tracking-wide text-[var(--cyan)] shadow-[0_0_14px_rgba(37,244,238,0.16)] hover:bg-cyan-400 hover:text-slate-950 hover:border-cyan-300 hover:shadow-[0_0_20px_rgba(37,244,238,0.45)] active:scale-[0.98] transition-all duration-200"
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  openAuthModal("login");
+                }}
+                aria-label="Đăng nhập / Đăng ký"
+                title="Đăng nhập / Đăng ký"
+                className="inline-flex h-8 w-8 sm:h-9 sm:w-9 md:w-auto items-center justify-center gap-1.5 hud-chamfer-sm border border-cyan-400/60 bg-cyan-500/15 md:px-3.5 font-hud text-xs font-bold uppercase tracking-wide text-[var(--cyan)] shadow-[0_0_14px_rgba(37,244,238,0.16)] hover:bg-cyan-400 hover:text-slate-950 hover:border-cyan-300 hover:shadow-[0_0_20px_rgba(37,244,238,0.45)] active:scale-[0.98] transition-all duration-200 cursor-pointer"
               >
-                <User className="h-3.5 w-3.5 shrink-0" />
-                <span>Đăng nhập</span>
-              </Link>
+                <User className="h-4 w-4 md:h-3.5 md:w-3.5 shrink-0" />
+                <span className="hidden md:inline">Đăng nhập</span>
+              </button>
             )}
 
             {/* Mobile Hamburger */}
             <button
               type="button"
-              onClick={() => {
-                setNotifOpen(false);
-                setMobileMenuOpen((v) => !v);
-              }}
-              className="md:hidden flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
-              aria-label="Mở menu"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className={`md:hidden flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center hud-chamfer-sm transition-colors ${
+                mobileMenuOpen
+                  ? "liquid-glass-pill-active text-[var(--cyan)]"
+                  : "liquid-glass-pill text-[var(--text)]"
+              }`}
+              aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"}
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
           </div>
         </div>
 
-        {/* Desktop Secondary Service Navigation Strip */}
-        <nav
-          aria-label="Điều hướng nhanh dịch vụ"
-          className="hidden md:block border-t hairline-border"
-        >
-          <div className="mx-auto flex h-9 max-w-7xl items-center justify-between px-4 sm:px-6 text-xs">
-            <div className="flex items-center gap-5">
-              <Link
-                href="/laptop"
-                className="font-hud font-semibold text-[var(--text)] hover:text-cyan-400 transition-colors"
-              >
-                Kho máy tuyển chọn
-              </Link>
-              <Link
-                href="/thu-cu-doi-moi"
-                className="font-hud font-semibold text-[var(--amber)] hover:text-cyan-300 transition-colors"
-              >
-                Thu cũ đổi mới
-              </Link>
-              <Link
-                href="/dat-lich"
-                className="font-hud font-medium text-[var(--muted)] hover:text-cyan-400 transition-colors"
-              >
-                Đặt lịch xem máy
-              </Link>
-              <Link
-                href="/tra-cuu-don-hang"
-                className="font-hud font-medium text-[var(--muted)] hover:text-cyan-400 transition-colors"
-              >
-                Tra cứu đơn hàng
-              </Link>
-              <Link
-                href="/quy-trinh-test"
-                className="font-hud font-medium text-[var(--teal)] hover:text-cyan-300 transition-colors"
-              >
-                Test 15 bước
-              </Link>
-              <Link
-                href="/tin-tuc"
-                className="font-hud font-medium text-[var(--muted)] hover:text-cyan-400 transition-colors"
-              >
-                Blog & Cẩm nang
-              </Link>
+        {/* Desktop Service Navigation Strip (Hidden on mobile so sticky mobile header stays ultra-clean) */}
+        <nav aria-label="Điều hướng nhanh dịch vụ" className="hidden md:block">
+          <div className="mx-auto flex h-9 max-w-7xl items-center justify-between gap-4 px-6">
+            <div className="flex items-center gap-4 lg:gap-5">
+              {[
+                {
+                  href: "/laptop",
+                  label: "Kho máy tuyển chọn",
+                  icon: Laptop,
+                },
+                {
+                  href: "/thu-cu-doi-moi",
+                  label: "Thu cũ đổi mới",
+                  icon: Repeat,
+                },
+                {
+                  href: "/dat-lich",
+                  label: "Đặt lịch xem máy",
+                  icon: CalendarClock,
+                },
+                {
+                  href: "/tra-cuu-don-hang",
+                  label: "Tra cứu đơn hàng",
+                  icon: PackageSearch,
+                },
+                {
+                  href: "/quy-trinh-test",
+                  label: "Test 15 bước",
+                  icon: ShieldCheck,
+                },
+                {
+                  href: "/tin-tuc",
+                  label: "Blog & Cẩm nang",
+                  icon: Newspaper,
+                },
+              ].map((nav) => {
+                const Icon = nav.icon;
+                const isActive =
+                  pathname === nav.href ||
+                  (nav.href !== "/" && pathname.startsWith(`${nav.href}/`));
+
+                return (
+                  <Link
+                    key={nav.href}
+                    href={nav.href}
+                    className={`relative inline-flex h-9 items-center gap-1.5 font-hud text-[11.5px] font-semibold tracking-tight transition-colors duration-150 ${
+                      isActive
+                        ? "text-[var(--cyan)]"
+                        : "text-[var(--text)]/80 hover:text-[var(--cyan)]"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 opacity-85" />
+                    <span className="whitespace-nowrap">{nav.label}</span>
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-gradient-to-r from-[var(--cyan)] to-indigo-400 shadow-[0_0_8px_rgba(37,244,238,0.6)]"
+                      />
+                    )}
+                  </Link>
+                );
+              })}
             </div>
-            <div className="hidden lg:flex items-center gap-2 text-[11px] font-mono text-[var(--muted)]">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--teal)] animate-pulse" />
-              <span>{setting.workingHours}</span>
-            </div>
+
+            {setting.workingHours && (
+              <div className="hidden lg:inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-[var(--muted)]">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--teal)] animate-pulse" />
+                <Clock className="h-3 w-3 text-[var(--cyan)]/85" />
+                <span>{setting.workingHours}</span>
+              </div>
+            )}
           </div>
         </nav>
 
-        {/* Mobile Quick-Service Strip (concise 4-item bar) */}
-        <nav
-          aria-label="Dịch vụ nhanh trên điện thoại"
-          className="md:hidden border-t hairline-border"
-        >
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-3 py-1.5 text-[11px]">
-            <Link
-              href="/laptop"
-              className="liquid-glass-pill shrink-0 rounded-full px-2.5 py-1 font-hud font-semibold text-[var(--text)]"
-            >
-              Kho máy
-            </Link>
-            <Link
-              href="/thu-cu-doi-moi"
-              className="liquid-glass-pill-gold shrink-0 rounded-full px-2.5 py-1 font-hud font-bold"
-            >
-              Thu cũ đổi mới
-            </Link>
-            <Link
-              href="/dat-lich"
-              className="liquid-glass-pill-active shrink-0 rounded-full px-2.5 py-1 font-hud font-semibold"
-            >
-              Đặt lịch
-            </Link>
-            <Link
-              href="/tin-tuc"
-              className="liquid-glass-pill shrink-0 rounded-full px-2.5 py-1 font-hud text-[var(--muted)]"
-            >
-              Blog
-            </Link>
-          </div>
-        </nav>
-
-        {/* Mobile Dropdown Drawer (Clean & Concise Liquid Glass) */}
+        {/* Mobile Dropdown Drawer (Organized, Zero-Duplication Liquid Glass) */}
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
@@ -597,76 +479,95 @@ export function SiteHeader({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="liquid-glass-elevated md:hidden overflow-hidden border-x-0 border-b-0"
+              className="liquid-glass-elevated md:hidden overflow-hidden border-x-0 border-b-0 max-h-[calc(100dvh-56px)] overflow-y-auto"
             >
               <div className="px-3.5 py-3 space-y-2.5">
-                <Link
-                  href="/laptop"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="liquid-glass-pill-gold flex items-center justify-between rounded-xl px-3 py-2 font-hud text-xs font-bold"
-                >
-                  <span className="flex items-center gap-2">
-                    <Laptop className="h-4 w-4" /> Tất cả laptop
-                  </span>
-                  <span>→</span>
-                </Link>
-
-                {categories.length > 0 && (
+                {/* Main Services 2x3 Grid */}
+                <div>
+                  <div className="mb-1.5 px-0.5 font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                    Dịch vụ &amp; Danh mục
+                  </div>
                   <div className="grid grid-cols-2 gap-1.5">
-                    {categories.slice(0, 6).map((cat) => (
-                      <Link
-                        key={cat.id}
-                        href={`/laptop?category=${cat.slug}`}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="liquid-glass-pill truncate rounded-xl px-2.5 py-2 text-xs font-medium text-[var(--text)]"
-                      >
-                        {cat.name}
-                      </Link>
-                    ))}
+                    {[
+                      {
+                        href: "/laptop",
+                        label: "Kho máy tuyển chọn",
+                        icon: Laptop,
+                        highlight: "gold",
+                      },
+                      {
+                        href: "/thu-cu-doi-moi",
+                        label: "Thu cũ đổi mới",
+                        icon: Repeat,
+                        highlight: "default",
+                      },
+                      {
+                        href: "/dat-lich",
+                        label: "Đặt lịch xem máy",
+                        icon: CalendarClock,
+                        highlight: "default",
+                      },
+                      {
+                        href: "/tra-cuu-don-hang",
+                        label: "Tra cứu đơn hàng",
+                        icon: PackageSearch,
+                        highlight: "default",
+                      },
+                      {
+                        href: "/quy-trinh-test",
+                        label: "Test 15 bước",
+                        icon: ShieldCheck,
+                        highlight: "default",
+                      },
+                      {
+                        href: "/tin-tuc",
+                        label: "Blog & Cẩm nang",
+                        icon: Newspaper,
+                        highlight: "default",
+                      },
+                    ].map((item) => {
+                      const Icon = item.icon;
+                      const isActive =
+                        pathname === item.href ||
+                        (item.href !== "/" && pathname.startsWith(`${item.href}/`));
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-[11.5px] font-semibold transition-colors ${
+                            isActive
+                              ? "liquid-glass-pill-active"
+                              : item.highlight === "gold"
+                                ? "liquid-glass-pill-gold"
+                                : "liquid-glass-pill text-[var(--text)]"
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5 shrink-0 opacity-85" />
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Concise Store Info */}
+                {(setting.address || setting.workingHours) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t hairline-border text-[10.5px] text-[var(--muted)]">
+                    {setting.address && (
+                      <span className="inline-flex items-center gap-1 truncate max-w-full">
+                        <MapPin className="h-3 w-3 shrink-0 text-[var(--cyan)]" />
+                        <span className="truncate">{setting.address}</span>
+                      </span>
+                    )}
+                    {setting.workingHours && (
+                      <span className="inline-flex items-center gap-1 shrink-0">
+                        <Clock className="h-3 w-3 text-[var(--amber)]" />
+                        <span>{setting.workingHours}</span>
+                      </span>
+                    )}
                   </div>
                 )}
-
-                <div className="grid grid-cols-2 gap-1.5 pt-1 border-t hairline-border">
-                  <Link
-                    href="/thu-cu-doi-moi"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="liquid-glass-pill-gold rounded-xl px-2.5 py-2 text-center font-hud text-[11px] font-bold"
-                  >
-                    Thu cũ đổi mới
-                  </Link>
-                  <Link
-                    href="/dat-lich"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="liquid-glass-pill-active rounded-xl px-2.5 py-2 text-center font-hud text-[11px] font-bold"
-                  >
-                    Đặt lịch xem máy
-                  </Link>
-                  <Link
-                    href="/tra-cuu-don-hang"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="liquid-glass-pill rounded-xl px-2.5 py-2 text-center font-hud text-[11px] text-[var(--text)]"
-                  >
-                    Tra cứu đơn
-                  </Link>
-                  <Link
-                    href="/tin-tuc"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="liquid-glass-pill rounded-xl px-2.5 py-2 text-center font-hud text-[11px] text-[var(--text)]"
-                  >
-                    Blog &amp; Cẩm nang
-                  </Link>
-                </div>
-
-                <div className="pt-1 border-t hairline-border">
-                  <Link
-                    href={user ? "/tai-khoan" : "/tai-khoan/dang-nhap"}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="liquid-glass-pill-active flex w-full items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-semibold truncate"
-                  >
-                    <User className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{user ? user.name : "Tài khoản"}</span>
-                  </Link>
-                </div>
               </div>
             </motion.div>
           )}

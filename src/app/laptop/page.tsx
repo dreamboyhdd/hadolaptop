@@ -361,8 +361,13 @@ export default async function CatalogPage({
   const catalogFiltersCfg = parseCatalogFiltersConfig(
     (setting as { catalogFiltersJson?: string | null })?.catalogFiltersJson
   );
+  const filterSections = catalogFiltersCfg.sections;
   const activePriceBuckets = catalogFiltersCfg.priceBuckets.filter((b) => b.enabled);
   const activeCustomFilters = catalogFiltersCfg.customFilters.filter((f) => f.enabled);
+  const visibleCategories = filterSections.hideEmptyCategories
+    ? categories.filter((c) => c.count > 0 || activeCat === c.slug)
+    : categories;
+  const hasAdvancedSelection = Boolean(activeWeight || activeScreenSize || activePanel);
 
   const activeChips: Array<{ label: string; clearHref: string }> = [
     ...(activeUseCaseObj
@@ -452,7 +457,7 @@ export default async function CatalogPage({
   });
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col hud-hex-bg">
       <JsonLd data={breadcrumbJsonLd} />
       <JsonLd data={catalogJsonLd} />
       <SiteHeader
@@ -465,14 +470,14 @@ export default async function CatalogPage({
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 pt-5 sm:pt-6">
         <CyberReveal>
-          <div className="hud-frame hud-chamfer p-4 sm:p-6 space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--border)] pb-3.5">
+          <div className="hud-frame hud-chamfer p-3.5 sm:p-4 space-y-2.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--border)] pb-3">
             <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold hud-gradient-text">
+              <h1 className="text-lg sm:text-2xl font-extrabold hud-gradient-text">
                 Kho Laptop Đang Bán ({totalCount} máy)
               </h1>
-              <p className="mt-0.5 text-xs sm:text-sm text-[var(--muted)]">
-                Lọc nhanh theo tầm giá, RAM, hãng máy hoặc nhu cầu sử dụng.
+              <p className="mt-0.5 text-xs text-[var(--muted)]">
+                Tìm kiếm &amp; lọc nhanh máy tuyển chọn sẵn kho.
               </p>
             </div>
 
@@ -517,150 +522,155 @@ export default async function CatalogPage({
             inStockHref={buildUrl({ inStock: inStockOnly ? "" : "1" })}
             clearAllHref="/laptop"
           >
-          {/* Gợi ý theo Tác vụ thực tế */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-hud text-xs font-bold text-[var(--cyan)]">
-                <SlidersHorizontal className="h-3.5 w-3.5" /> Gợi ý theo tác vụ thực tế:
-              </span>
-              {activeUseCaseObj && (
-                <span className="hidden sm:inline text-[11px] text-[var(--muted)]">
-                  {activeUseCaseObj.hint}
+          {/* Gợi ý theo Tác vụ thực tế (chỉ hiện khi Admin bật) */}
+          {filterSections.showUseCases && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-hud text-xs font-bold text-[var(--cyan)]">
+                  <SlidersHorizontal className="h-3.5 w-3.5" /> Nhu cầu sử dụng:
                 </span>
-              )}
-            </div>
-            <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
-              {USE_CASE_OPTIONS.map((task) => {
-                const selected = activeUseCase === task.key;
-                return (
-                  <Link
-                    key={task.key}
-                    href={buildUrl({ useCase: selected ? "" : task.key })}
-                    className={`w-[210px] sm:w-auto shrink-0 rounded-xl px-3 py-2 text-left ${
-                      selected
-                        ? "liquid-glass-pill-active"
-                        : "liquid-glass-pill"
-                    }`}
-                  >
-                    <div
-                      className={`font-hud text-xs font-bold truncate ${
-                        selected ? "text-[var(--cyan)]" : "text-[var(--text)]"
+                {activeUseCaseObj && (
+                  <span className="hidden sm:inline text-[11px] text-[var(--muted)]">
+                    {activeUseCaseObj.hint}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
+                {USE_CASE_OPTIONS.map((task) => {
+                  const selected = activeUseCase === task.key;
+                  return (
+                    <Link
+                      key={task.key}
+                      href={buildUrl({ useCase: selected ? "" : task.key })}
+                      className={`w-[200px] sm:w-auto shrink-0 rounded-xl px-3 py-1.5 text-left ${
+                        selected ? "liquid-glass-pill-active" : "liquid-glass-pill"
                       }`}
                     >
-                      {task.shortLabel}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-[var(--muted)] line-clamp-1">
-                      {task.hint}
-                    </div>
-                  </Link>
-                );
-              })}
+                      <div
+                        className={`font-hud text-xs font-bold truncate ${
+                          selected ? "text-[var(--cyan)]" : "text-[var(--text)]"
+                        }`}
+                      >
+                        {task.shortLabel}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[var(--muted)] line-clamp-1">
+                        {task.hint}
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Danh mục (cuộn ngang mượt trên Mobile) */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
-            <span className="inline-flex shrink-0 items-center gap-1 font-hud text-xs text-[var(--muted)] mr-1">
-              Danh mục:
-            </span>
-            <Link
-              href={buildUrl({ category: "" })}
-              className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
-                !activeCat
-                  ? "liquid-glass-pill-gold font-bold"
-                  : "liquid-glass-pill text-[var(--muted)]"
-              }`}
-            >
-              Tất cả
-            </Link>
-            {categories.map((c) => (
+          {/* Danh mục gọn */}
+          {filterSections.showCategories && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
+              <span className="inline-flex shrink-0 items-center gap-1 font-hud text-[11px] text-[var(--muted)] mr-1">
+                Danh mục:
+              </span>
               <Link
-                key={c.id}
-                href={buildUrl({ category: activeCat === c.slug ? "" : c.slug })}
-                className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
-                  activeCat === c.slug
-                    ? "liquid-glass-pill-active font-bold"
+                href={buildUrl({ category: "" })}
+                className={`shrink-0 rounded-full px-2.5 py-1 font-hud text-xs ${
+                  !activeCat
+                    ? "liquid-glass-pill-gold font-bold"
                     : "liquid-glass-pill text-[var(--muted)]"
                 }`}
               >
-                {c.name} ({c.count})
+                Tất cả
               </Link>
-            ))}
-          </div>
-
-          {/* Khoảng giá + RAM + RTX + Còn hàng (Mobile 1-tap horizontal strip) */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
-            <span className="shrink-0 font-hud text-xs text-[var(--muted)] mr-1">Tầm giá:</span>
-            {activePriceBuckets.map((b) => {
-              const isSelected = minPriceStr === b.min && maxPriceStr === b.max;
-              return (
+              {visibleCategories.map((c) => (
                 <Link
-                  key={b.id}
-                  href={buildUrl({
-                    minPrice: isSelected ? "" : b.min,
-                    maxPrice: isSelected ? "" : b.max,
-                  })}
-                  className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
-                    isSelected
-                      ? "liquid-glass-pill-gold font-bold"
-                      : "liquid-glass-pill text-[var(--text)]"
-                  }`}
-                >
-                  {b.label}
-                </Link>
-              );
-            })}
-
-            {["8GB", "16GB", "32GB"].map((ramOpt) => {
-              const isSelected = activeRam === ramOpt;
-              return (
-                <Link
-                  key={ramOpt}
-                  href={buildUrl({ ram: isSelected ? "" : ramOpt })}
-                  className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
-                    isSelected
+                  key={c.id}
+                  href={buildUrl({ category: activeCat === c.slug ? "" : c.slug })}
+                  className={`shrink-0 rounded-full px-2.5 py-1 font-hud text-xs ${
+                    activeCat === c.slug
                       ? "liquid-glass-pill-active font-bold"
-                      : "liquid-glass-pill text-[var(--text)]"
+                      : "liquid-glass-pill text-[var(--muted)]"
                   }`}
                 >
-                  RAM {ramOpt}
+                  {c.name} ({c.count})
                 </Link>
-              );
-            })}
+              ))}
+            </div>
+          )}
 
-            <Link
-              href={buildUrl({ gpu: activeGpu === "RTX" ? "" : "RTX" })}
-              className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
-                activeGpu === "RTX"
-                  ? "liquid-glass-pill-active font-bold"
-                  : "liquid-glass-pill text-[var(--text)]"
-              }`}
-            >
-              Card rời RTX
-            </Link>
+          {/* Khoảng giá + Lọc nhanh gọn (RAM 16GB+, Card RTX, Còn hàng, Flash Sale) */}
+          {(filterSections.showPriceBuckets || filterSections.showQuickSpecs) && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
+              {filterSections.showPriceBuckets && activePriceBuckets.length > 0 && (
+                <>
+                  <span className="shrink-0 font-hud text-[11px] text-[var(--muted)] mr-1">
+                    Tầm giá:
+                  </span>
+                  {activePriceBuckets.map((b) => {
+                    const isSelected = minPriceStr === b.min && maxPriceStr === b.max;
+                    return (
+                      <Link
+                        key={b.id}
+                        href={buildUrl({
+                          minPrice: isSelected ? "" : b.min,
+                          maxPrice: isSelected ? "" : b.max,
+                        })}
+                        className={`shrink-0 rounded-full px-2.5 py-1 font-hud text-xs ${
+                          isSelected
+                            ? "liquid-glass-pill-gold font-bold"
+                            : "liquid-glass-pill text-[var(--text)]"
+                        }`}
+                      >
+                        {b.label}
+                      </Link>
+                    );
+                  })}
+                </>
+              )}
 
-            <Link
-              href={buildUrl({ inStock: inStockOnly ? "" : "1" })}
-              className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
-                inStockOnly
-                  ? "border border-[var(--teal)] bg-[var(--teal)]/20 text-[var(--teal)] font-bold shadow-sm"
-                  : "liquid-glass-pill text-[var(--text)]"
-              }`}
-            >
-              • Còn hàng
-            </Link>
-
-            <Link
-              href={buildUrl({ flashSale: flashSaleOnly ? "" : "1" })}
-              className={`shrink-0 rounded-full px-3 py-1 font-hud text-xs ${
-                flashSaleOnly
-                  ? "bg-gradient-to-r from-rose-600 to-amber-500 text-white font-bold shadow-sm"
-                  : "liquid-glass-pill text-[var(--text)] hover:border-rose-400/50"
-              }`}
-            >
-              🔥 Flash Sale
-            </Link>
-          </div>
+              {filterSections.showQuickSpecs && (
+                <>
+                  <Link
+                    href={buildUrl({ ram: activeRam === "16GB" ? "" : "16GB" })}
+                    className={`shrink-0 rounded-full px-2.5 py-1 font-hud text-xs ${
+                      activeRam === "16GB"
+                        ? "liquid-glass-pill-active font-bold"
+                        : "liquid-glass-pill text-[var(--text)]"
+                    }`}
+                  >
+                    RAM 16GB+
+                  </Link>
+                  <Link
+                    href={buildUrl({ gpu: activeGpu === "RTX" ? "" : "RTX" })}
+                    className={`shrink-0 rounded-full px-2.5 py-1 font-hud text-xs ${
+                      activeGpu === "RTX"
+                        ? "liquid-glass-pill-active font-bold"
+                        : "liquid-glass-pill text-[var(--text)]"
+                    }`}
+                  >
+                    Card RTX
+                  </Link>
+                  <Link
+                    href={buildUrl({ inStock: inStockOnly ? "" : "1" })}
+                    className={`shrink-0 rounded-full px-2.5 py-1 font-hud text-xs ${
+                      inStockOnly
+                        ? "border border-[var(--teal)] bg-[var(--teal)]/20 text-[var(--teal)] font-bold shadow-sm"
+                        : "liquid-glass-pill text-[var(--text)]"
+                    }`}
+                  >
+                    • Còn hàng
+                  </Link>
+                  <Link
+                    href={buildUrl({ flashSale: flashSaleOnly ? "" : "1" })}
+                    className={`shrink-0 rounded-full px-2.5 py-1 font-hud text-xs ${
+                      flashSaleOnly
+                        ? "bg-gradient-to-r from-rose-600 to-amber-500 text-white font-bold shadow-sm"
+                        : "liquid-glass-pill text-[var(--text)] hover:border-rose-400/50"
+                    }`}
+                  >
+                    🔥 Flash Sale
+                  </Link>
+                </>
+              )}
+            </div>
+          )}
 
           {activeCustomFilters.length > 0 && (
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
@@ -709,70 +719,87 @@ export default async function CatalogPage({
             </div>
           )}
 
-          {/* Bộ lọc nâng cao: Trọng lượng, Kích thước màn hình, Tấm nền */}
-          <div className="space-y-2 border-t hairline-border pt-2.5">
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
-              <span className="shrink-0 font-hud text-[11px] text-[var(--muted)]">
-                Trọng lượng:
-              </span>
-              {WEIGHT_OPTIONS.map((opt) => {
-                const selected = activeWeight === opt.key;
-                return (
-                  <Link
-                    key={opt.key}
-                    href={buildUrl({ weight: selected ? "" : opt.key })}
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
-                      selected
-                        ? "liquid-glass-pill-active font-bold"
-                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {opt.label}
-                  </Link>
-                );
-              })}
+          {/* Bộ lọc nâng cao thu gọn */}
+          {(filterSections.showAdvancedRow || hasAdvancedSelection) && (
+            <details
+              open={hasAdvancedSelection}
+              className="group rounded-xl border border-[var(--border)]/70 bg-[var(--surface-2)]/30 px-3 py-1.5"
+            >
+              <summary className="cursor-pointer list-none flex items-center justify-between font-hud text-[11px] font-semibold text-[var(--cyan)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <SlidersHorizontal className="h-3 w-3" />
+                  Bộ lọc nâng cao (Trọng lượng • Màn hình • Tấm nền)
+                </span>
+                <span className="text-[10px] text-[var(--muted)] group-open:hidden">
+                  Bấm để mở ▾
+                </span>
+                <span className="hidden text-[10px] text-[var(--muted)] group-open:inline">
+                  Thu gọn ▴
+                </span>
+              </summary>
+              <div className="mt-2 pt-2 border-t hairline-border flex flex-wrap items-center gap-1.5">
+                <span className="shrink-0 font-hud text-[11px] text-[var(--muted)]">
+                  Trọng lượng:
+                </span>
+                {WEIGHT_OPTIONS.map((opt) => {
+                  const selected = activeWeight === opt.key;
+                  return (
+                    <Link
+                      key={opt.key}
+                      href={buildUrl({ weight: selected ? "" : opt.key })}
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
+                        selected
+                          ? "liquid-glass-pill-active font-bold"
+                          : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {opt.label}
+                    </Link>
+                  );
+                })}
 
-              <span className="shrink-0 font-hud text-[11px] text-[var(--muted)] ml-2">
-                Màn hình:
-              </span>
-              {SCREEN_SIZE_OPTIONS.map((opt) => {
-                const selected = activeScreenSize === opt.key;
-                return (
-                  <Link
-                    key={opt.key}
-                    href={buildUrl({ screenSize: selected ? "" : opt.key })}
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
-                      selected
-                        ? "liquid-glass-pill-active font-bold"
-                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {opt.label}
-                  </Link>
-                );
-              })}
+                <span className="shrink-0 font-hud text-[11px] text-[var(--muted)] ml-2">
+                  Màn hình:
+                </span>
+                {SCREEN_SIZE_OPTIONS.map((opt) => {
+                  const selected = activeScreenSize === opt.key;
+                  return (
+                    <Link
+                      key={opt.key}
+                      href={buildUrl({ screenSize: selected ? "" : opt.key })}
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
+                        selected
+                          ? "liquid-glass-pill-active font-bold"
+                          : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {opt.label}
+                    </Link>
+                  );
+                })}
 
-              <span className="shrink-0 font-hud text-[11px] text-[var(--muted)] ml-2">
-                Tấm nền:
-              </span>
-              {PANEL_OPTIONS.map((opt) => {
-                const selected = activePanel === opt.key;
-                return (
-                  <Link
-                    key={opt.key}
-                    href={buildUrl({ panel: selected ? "" : opt.key })}
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
-                      selected
-                        ? "liquid-glass-pill-active font-bold"
-                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {opt.label}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
+                <span className="shrink-0 font-hud text-[11px] text-[var(--muted)] ml-2">
+                  Tấm nền:
+                </span>
+                {PANEL_OPTIONS.map((opt) => {
+                  const selected = activePanel === opt.key;
+                  return (
+                    <Link
+                      key={opt.key}
+                      href={buildUrl({ panel: selected ? "" : opt.key })}
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
+                        selected
+                          ? "liquid-glass-pill-active font-bold"
+                          : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {opt.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </details>
+          )}
           </CatalogMobileFilterWrapper>
 
           {activeChips.length > 0 && (
@@ -797,33 +824,46 @@ export default async function CatalogPage({
 
           {/* Hãng & Sắp xếp */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t hairline-border">
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
-              <span className="shrink-0 font-hud text-xs text-[var(--muted)] mr-1">Hãng:</span>
-              {brands.map((b) => {
-                const isSelected = activeBrandLower === b.toLowerCase();
-                return (
+            {filterSections.showBrandRow ? (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
+                <span className="shrink-0 font-hud text-xs text-[var(--muted)] mr-1">Hãng:</span>
+                {brands.map((b) => {
+                  const isSelected = activeBrandLower === b.toLowerCase();
+                  return (
+                    <Link
+                      key={b}
+                      href={buildUrl({ brand: isSelected ? "" : b })}
+                      className={`shrink-0 rounded-lg px-2.5 py-1 font-hud text-[11px] ${
+                        isSelected
+                          ? "liquid-glass-pill-gold font-bold"
+                          : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {b}
+                    </Link>
+                  );
+                })}
+                {hasAnyFilter && (
                   <Link
-                    key={b}
-                    href={buildUrl({ brand: isSelected ? "" : b })}
-                    className={`shrink-0 rounded-lg px-2.5 py-1 font-hud text-[11px] ${
-                      isSelected
-                        ? "liquid-glass-pill-gold font-bold"
-                        : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
-                    }`}
+                    href="/laptop"
+                    className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-red-500/45 bg-red-500/10 px-2.5 py-1 font-hud text-[11px] font-bold text-red-400"
                   >
-                    {b}
+                    <RotateCcw className="h-3 w-3" /> Xóa lọc
                   </Link>
-                );
-              })}
-              {hasAnyFilter && (
-                <Link
-                  href="/laptop"
-                  className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--red)]/45 bg-[var(--red)]/10 px-2.5 py-1 font-hud text-[11px] font-bold text-[var(--red)]"
-                >
-                  <RotateCcw className="h-3 w-3" /> Xóa lọc
-                </Link>
-              )}
-            </div>
+                )}
+              </div>
+            ) : (
+              <div>
+                {hasAnyFilter && (
+                  <Link
+                    href="/laptop"
+                    className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-red-500/45 bg-red-500/10 px-2.5 py-1 font-hud text-[11px] font-bold text-red-400"
+                  >
+                    <RotateCcw className="h-3 w-3" /> Xóa lọc
+                  </Link>
+                )}
+              </div>
+            )}
 
             <div className="flex items-center gap-1.5 text-xs overflow-x-auto no-scrollbar">
               <span className="shrink-0 font-hud text-[var(--muted)]">Sắp xếp:</span>

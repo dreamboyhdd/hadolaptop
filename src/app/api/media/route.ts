@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     const uploaded = await uploadImageToCdn(file, setting?.cdnProvider);
     const asset = await prisma.mediaAsset.create({
       data: {
-        filename: file.name,
+        filename: uploaded.filename,
         url: uploaded.url,
         key: uploaded.key,
         provider: uploaded.provider,

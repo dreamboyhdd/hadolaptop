@@ -221,7 +221,7 @@ export default async function LaptopDetailPage({
   ].filter((row) => row.value && row.value.trim() !== "" && row.value.trim() !== "-");
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col hud-hex-bg">
       <JsonLd data={productJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
       <JsonLd data={faqJsonLd} />
