@@ -872,7 +872,7 @@ export function LaptopActionBox({
                 className="hud-btn-gold hud-chamfer-sm flex w-full items-center justify-center gap-2 py-3 text-sm uppercase tracking-wider"
               >
                 <Sparkles className="h-4 w-4" />
-                Đặt Mua Ngay (30 Giây)
+                Đặt Mua Ngay
               </button>
             )}
 

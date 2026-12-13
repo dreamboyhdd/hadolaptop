@@ -1,7 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MapPin, Phone, Trophy, Eye, ShieldCheck, RefreshCw, CheckCircle2, SlidersHorizontal, BookOpen } from "lucide-react";
+import { MapPin, Phone, Trophy, Eye, ShieldCheck, CheckCircle2, BookOpen } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getStoreShellData, LAPTOP_SUMMARY_SELECT } from "@/lib/store-data";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -19,7 +19,6 @@ import {
   NeonPulseBeacon,
 } from "@/components/CyberMotion";
 import { buildGoogleMapEmbedUrl, formatVnd } from "@/lib/format";
-import { parseHomeQuickPicks } from "@/lib/storefront-config";
 import { buildComputerStoreJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
 import {
   ensureAutoFlashSaleSynced,
@@ -139,65 +138,6 @@ export default async function HomePage() {
             totalOrders,
           }}
         />
-
-        {/* Trust Bar + Quick Budget & Specs Strip */}
-        <section className="mx-auto max-w-7xl px-3 sm:px-6 mt-5 space-y-4">
-          <CyberStaggerGrid className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {[
-              { icon: CheckCircle2, title: "Máy nguyên zin 100%", sub: "Kiểm tra kỹ 15 bước →", color: "text-[var(--teal)]", bg: "bg-emerald-500/12", href: "/quy-trinh-test" },
-              { icon: RefreshCw, title: "Bao test 7 ngày", sub: "Lỗi đổi máy hoặc hoàn tiền", color: "text-[var(--cyan)]", bg: "bg-[var(--cyan-soft)]", href: "/quy-trinh-test" },
-              { icon: ShieldCheck, title: "Bảo hành 1 - 12 tháng", sub: "Hỗ trợ phần mềm trọn đời", color: "text-[var(--amber)]", bg: "bg-amber-500/12", href: "/quy-trinh-test" },
-              { icon: MapPin, title: "Xem máy trực tiếp", sub: setting.address, color: "text-purple-400", bg: "bg-purple-500/12", href: "/dat-lich" },
-            ].map((trust) => {
-              const Icon = trust.icon;
-              return (
-                <CyberStaggerItem key={trust.title}>
-                  <Link
-                    href={trust.href}
-                    className="liquid-glass group flex h-full items-center gap-3 rounded-2xl px-3.5 py-2.5 hover:border-[var(--cyan)] hover:shadow-[0_8px_24px_var(--neon-shadow)] transition-[border-color,box-shadow] duration-200"
-                  >
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${trust.bg}`}>
-                      <Icon className={`h-4.5 w-4.5 ${trust.color} group-hover:scale-110 transition-transform`} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-[13px] font-bold text-[var(--text)] truncate group-hover:text-[var(--cyan)] transition-colors">
-                        {trust.title}
-                      </div>
-                      <div className="text-[11px] text-[var(--muted)] truncate">
-                        {trust.sub}
-                      </div>
-                    </div>
-                  </Link>
-                </CyberStaggerItem>
-              );
-            })}
-          </CyberStaggerGrid>
-
-          {(() => {
-            const quickPicks = parseHomeQuickPicks(
-              setting?.homeQuickPicksJson
-            ).filter((c) => c.enabled);
-            if (quickPicks.length === 0) return null;
-            return (
-              <CyberReveal delay={0.05}>
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 px-0.5">
-                  <span className="inline-flex shrink-0 items-center gap-1.5 font-hud text-xs font-bold text-[var(--amber)]">
-                    <SlidersHorizontal className="h-3.5 w-3.5" /> Chọn nhanh:
-                  </span>
-                  {quickPicks.map((chip) => (
-                    <Link
-                      key={chip.id || chip.label}
-                      href={chip.href}
-                      className="liquid-glass-pill shrink-0 rounded-full px-3.5 py-1.5 font-hud text-xs font-medium text-[var(--text)] hover:text-[var(--cyan)]"
-                    >
-                      {chip.label}
-                    </Link>
-                  ))}
-                </div>
-              </CyberReveal>
-            );
-          })()}
-        </section>
 
         {/* Flash Sale Countdown Banner */}
         <FlashSaleBanner items={flashSaleItems} />
