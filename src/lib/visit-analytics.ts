@@ -16,6 +16,60 @@ export interface PublicVisitStats {
 }
 
 const geoCache = new Map<string, { value: GeoIpResolution; expiresAt: number }>();
+let ignoredIpsCache: { value: string; expiresAt: number } | null = null;
+
+export function invalidateIgnoredIpCache() {
+  ignoredIpsCache = null;
+}
+
+export function parseIgnoredIpList(raw?: string | null): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[\n,;]+/)) {
+    const clean = normalizeClientIp(part);
+    if (!clean || clean === "unknown") continue;
+    if (!seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+export function isIpIgnored(ip: string, rawList?: string | null): boolean {
+  const normalized = normalizeClientIp(ip);
+  if (!normalized || normalized === "unknown") return false;
+  const entries = parseIgnoredIpList(rawList);
+  for (const entry of entries) {
+    if (entry === normalized) return true;
+    if (entry.endsWith("*")) {
+      const prefix = entry.slice(0, -1);
+      if (prefix && normalized.startsWith(prefix)) return true;
+    }
+  }
+  return false;
+}
+
+export async function shouldIgnoreIpTracking(ip: string): Promise<boolean> {
+  const normalized = normalizeClientIp(ip);
+  if (!normalized || normalized === "unknown") return false;
+  try {
+    if (!ignoredIpsCache || ignoredIpsCache.expiresAt <= Date.now()) {
+      const setting = await prisma.siteSetting.findUnique({
+        where: { id: "default" },
+        select: { ignoredVisitIps: true },
+      });
+      ignoredIpsCache = {
+        value: setting?.ignoredVisitIps || "",
+        expiresAt: Date.now() + 30 * 1000,
+      };
+    }
+    return isIpIgnored(normalized, ignoredIpsCache.value);
+  } catch {
+    return false;
+  }
+}
 
 export function normalizeClientIp(rawIp: string | null | undefined): string {
   if (!rawIp) return "unknown";
@@ -26,17 +80,23 @@ export function normalizeClientIp(rawIp: string | null | undefined): string {
   return ip || "unknown";
 }
 
-export function extractClientIp(req: NextRequest): string {
+export function extractClientIpFromHeaders(headersList: {
+  get(name: string): string | null;
+}): string {
   const candidates = [
-    req.headers.get("cf-connecting-ip"),
-    req.headers.get("x-forwarded-for"),
-    req.headers.get("x-real-ip"),
+    headersList.get("cf-connecting-ip"),
+    headersList.get("x-forwarded-for"),
+    headersList.get("x-real-ip"),
   ];
   for (const cand of candidates) {
     const clean = normalizeClientIp(cand);
     if (clean && clean !== "unknown") return clean;
   }
   return "127.0.0.1";
+}
+
+export function extractClientIp(req: NextRequest): string {
+  return extractClientIpFromHeaders(req.headers);
 }
 
 export function isPrivateOrLocalIp(ip: string): boolean {

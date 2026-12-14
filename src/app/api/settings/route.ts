@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { invalidateStoreShellCache } from "@/lib/store-data";
+import { invalidateIgnoredIpCache } from "@/lib/visit-analytics";
 import {
   invalidateAutoFlashSaleMemoryGuard,
   syncAutoFlashSaleWindow,
@@ -42,6 +43,7 @@ const settingsSchema = z.object({
   testProcessJson: z.string().max(60000).optional(),
   operationsDocsJson: z.string().max(100000).optional(),
   autoFlashSaleEnabled: z.boolean().optional(),
+  ignoredVisitIps: z.string().max(10000).optional(),
 });
 
 export async function GET() {
@@ -98,6 +100,10 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.autoFlashSaleEnabled !== undefined) {
     invalidateAutoFlashSaleMemoryGuard();
     await syncAutoFlashSaleWindow();
+  }
+
+  if (parsed.data.ignoredVisitIps !== undefined) {
+    invalidateIgnoredIpCache();
   }
 
   invalidateStoreShellCache();

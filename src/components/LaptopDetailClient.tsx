@@ -592,11 +592,12 @@ export function LaptopActionBox({
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [selectedUpgradeIds, setSelectedUpgradeIds] = useState<string[]>([]);
   const [upgradesOpen, setUpgradesOpen] = useState(false);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(0);
   const isSold = laptop.status === "SOLD";
 
   useEffect(() => {
     if (!laptop.flashSaleEndsAt) return;
+    setNowMs(Date.now());
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
   }, [laptop.flashSaleEndsAt]);
@@ -611,6 +612,7 @@ export function LaptopActionBox({
   );
   const flashRemainingText = (() => {
     if (!isFlashSaleActive) return "";
+    if (nowMs === 0) return "--:--:--";
     const totalSec = Math.max(0, Math.floor((flashSaleEndMs - nowMs) / 1000));
     const days = Math.floor(totalSec / 86400);
     const hrs = Math.floor((totalSec % 86400) / 3600);

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Input, Modal, Select, Tag } from "antd";
 import {
+  Activity,
   ArrowRight,
   BookOpen,
   CheckCircle2,
@@ -24,6 +25,7 @@ import {
   ShoppingBag,
   Star,
   Trash2,
+  Users,
 } from "lucide-react";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
 import { parseJsonSafe } from "@/lib/format";
@@ -46,6 +48,8 @@ export interface StoredDocSection {
 }
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  analytics: Activity,
+  customers: Users,
   globe: Globe,
   orders: ShoppingBag,
   laptop: Laptop,
@@ -64,18 +68,21 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
 
 const TAB_OPTIONS = [
   { value: "", label: "Không gắn phím tắt tab" },
-  { value: "branding", label: "Thương hiệu & SEO" },
+  { value: "overview", label: "Tổng quan" },
+  { value: "analytics", label: "Thống kê truy cập" },
   { value: "orders", label: "Đơn hàng" },
+  { value: "customers", label: "Khách hàng" },
+  { value: "chat", label: "Live Chat" },
+  { value: "tradein", label: "Thu cũ & Lịch hẹn" },
   { value: "laptops", label: "Bài viết Laptop" },
+  { value: "categories", label: "Quản lý Danh mục" },
+  { value: "marketing", label: "Flash Sale & Voucher" },
   { value: "blog", label: "Blog & SEO" },
   { value: "reviews", label: "Đánh giá khách" },
-  { value: "tradein", label: "Thu cũ & Lịch hẹn" },
-  { value: "marketing", label: "Flash Sale & Voucher" },
   { value: "media", label: "Giao diện & Banner" },
   { value: "cdn", label: "Thư viện CDN" },
+  { value: "branding", label: "Thương hiệu & SEO" },
   { value: "testprocess", label: "Test 15 bước" },
-  { value: "categories", label: "Quản lý Danh mục" },
-  { value: "chat", label: "Live Chat" },
   { value: "settings", label: "Tích hợp & Thanh toán" },
 ];
 
@@ -126,7 +133,7 @@ const DEFAULT_DOC_SECTIONS: StoredDocSection[] = [
     badge: "Cốt lõi",
     badgeColor: "gold",
     summary:
-      "Quản lý toàn bộ đơn đặt mua từ website, hỗ trợ 3 hình thức nhận/giao hàng, đối soát chuyển khoản VietQR tự động/thủ công và đồng bộ Google Sheets.",
+      "Quản lý toàn bộ đơn đặt mua dạng bảng Table (kèm 4 chỉ số KPI, lọc nâng cao, checkbox xóa nhiều), đổi nhanh trạng thái thanh toán/tiến độ và mở Modal chi tiết đối soát VietQR & Google Sheets.",
     workflows: [
       {
         heading: "A. 3 Hình thức nhận & giao hàng",
@@ -137,11 +144,10 @@ const DEFAULT_DOC_SECTIONS: StoredDocSection[] = [
         ],
       },
       {
-        heading: "B. Luồng 5 trạng thái thanh toán & Xử lý lỗi CK",
+        heading: "B. Thao tác nhanh trên bảng & Đối soát thanh toán",
         steps: [
-          "UNPAID (Chờ thanh toán) -> CUSTOMER_REPORTED (Khách báo đã CK): Kiểm tra biến động số dư ngân hàng trước khi xác nhận.",
-          "Nếu ĐÃ nhận tiền: Bấm '✓ Xác nhận đã nhận cọc' hoặc '✓ Xác nhận đã thanh toán đủ'. Hệ thống tự chuyển đơn Mới -> Đã xác nhận.",
-          "Nếu CHƯA nhận được tiền: Bấm '⚠ Chưa nhận được tiền / Lỗi CK' (PAYMENT_ISSUE) để khách thấy cảnh báo khi tra cứu tại /tra-cuu-don-hang.",
+          "Đổi nhanh Tiến độ đơn hoặc Trạng thái thanh toán trực tiếp trên từng dòng của bảng, hoặc tick checkbox để xóa nhiều đơn hàng test/đã hủy.",
+          "Bấm 'Chi tiết' để xem danh sách máy, gói nâng cấp, ghi chú, đồng bộ lại Google Sheets / gửi lại thông báo điện thoại, hoặc bấm '✓ Xác nhận đã nhận cọc' / '✓ Xác nhận đã thanh toán đủ' / '⚠ Lỗi CK'.",
         ],
       },
     ],
@@ -296,13 +302,13 @@ const DEFAULT_DOC_SECTIONS: StoredDocSection[] = [
     badge: "Cấu trúc",
     badgeColor: "default",
     summary:
-      "Phân loại nhóm laptop (Laptop Văn phòng, Gaming, Đồ họa, ThinkPad...) giúp khách lọc nhanh ngoài trang chủ.",
+      "Quản lý nhóm laptop dạng Table (tìm kiếm, sắp xếp theo thứ tự/số máy, checkbox xóa nhiều danh mục trống) hiển thị trên thanh lọc và kệ trang chủ.",
     workflows: [
       {
-        heading: "A. Sắp xếp & Nhãn danh mục",
+        heading: "A. Sắp xếp, Lọc & Xóa danh mục",
         steps: [
           "Thêm/sửa tên danh mục, đường dẫn slug, nhãn badge nổi bật và số thứ tự hiển thị (sortOrder).",
-          "Kiểm tra số lượng máy thuộc danh mục trước khi xoá danh mục.",
+          "Hệ thống tự khóa checkbox với các danh mục đang có máy; chỉ cho phép chọn xóa hàng loạt các danh mục trống (0 máy).",
         ],
       },
     ],
@@ -346,7 +352,47 @@ const DEFAULT_DOC_SECTIONS: StoredDocSection[] = [
       {
         heading: "B. Tùy chỉnh Thanh Menu Admin",
         steps: [
-          "Bấm 'Cài đặt Sidebar' ở cuối thanh menu trái để ẩn/hiện từng mục, đổi tên hiển thị hoặc sắp xếp thứ tự menu theo thói quen vận hành.",
+          "Sidebar mặc định đã được sắp xếp theo nhóm tần suất sử dụng (Điều hành -> Bán hàng & CSKH -> Kho hàng & Nội dung -> Giao diện -> Cấu hình).",
+          "Bấm 'Cài đặt Sidebar' ở cuối thanh menu trái để ẩn/hiện từng mục, đổi tên hiển thị hoặc sắp xếp lại thứ tự theo thói quen vận hành.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "customers",
+    tabKey: "customers",
+    iconKey: "customers",
+    title: "13. Quản lý Khách hàng & Hồ sơ 360°",
+    badge: "CRM",
+    badgeColor: "cyan",
+    summary:
+      "Theo dõi toàn bộ tài khoản thành viên lẫn khách đặt đơn vãng lai (nhóm theo SĐT), xem hồ sơ 360° và hỗ trợ chỉnh sửa/đặt lại mật khẩu hoặc xóa nhiều.",
+    workflows: [
+      {
+        heading: "A. Tra cứu & Xem Hồ sơ Khách hàng 360°",
+        steps: [
+          "Lọc theo nhóm: Đã đăng ký tài khoản, Khách mua chưa đăng ký, Đã phát sinh đơn hàng, Đăng nhập Google.",
+          "Bấm 'Hồ sơ' để xem toàn bộ lịch sử đơn hàng, lịch hẹn xem máy, giỏ hàng hiện tại, 15 lượt truy cập gần nhất và sửa thông tin / đặt lại mật khẩu cho khách.",
+          "Tick chọn nhiều tài khoản thành viên để xóa hàng loạt (lịch sử đơn hàng và lịch hẹn cũ vẫn được giữ nguyên để đối soát).",
+        ],
+      },
+    ],
+  },
+  {
+    id: "analytics",
+    tabKey: "analytics",
+    iconKey: "analytics",
+    title: "14. Thống kê Truy cập, IP/Địa điểm & Chuông Thông báo Admin",
+    badge: "Realtime",
+    badgeColor: "green",
+    summary:
+      "Theo dõi lượt truy cập thực tế (khách online 5 phút, hôm nay, tổng lượt), IP/khu vực/thiết bị qua /api/store-traffic và nhận cảnh báo hoạt động mới ở góc phải Header Admin.",
+    workflows: [
+      {
+        heading: "A. Trung tâm Thông báo & Thống kê IP",
+        steps: [
+          "Bấm vào biểu tượng Chuông ở góc phải trên cùng Admin để xem nhanh Đơn mới, Khách đang online, Chat chờ và Thu cũ/Lịch hẹn mới; bấm vào từng dòng để nhảy thẳng tới tab xử lý.",
+          "Trong tab Thống kê truy cập, xem Top trang được quan tâm, Top khu vực truy cập, lọc theo Khách đã đăng nhập / Khách vãng lai và dọn log cũ > 30 ngày định kỳ.",
         ],
       },
     ],

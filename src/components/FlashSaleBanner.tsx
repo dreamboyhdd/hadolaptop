@@ -23,10 +23,11 @@ function formatCountdown(msRemaining: number) {
 }
 
 export function FlashSaleBanner({ items }: { items: FlashSaleItemData[] }) {
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(0);
 
   useEffect(() => {
     if (items.length === 0) return;
+    setNowMs(Date.now());
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [items.length]);
@@ -62,7 +63,10 @@ export function FlashSaleBanner({ items }: { items: FlashSaleItemData[] }) {
 
           <div className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-rose-600 to-amber-500 px-3.5 py-1.5 font-hud text-xs font-extrabold text-white shadow-[0_4px_16px_rgba(244,63,94,0.35)]">
             <Clock className="h-3.5 w-3.5" />
-            <span>Kết thúc sau: {formatCountdown(soonestEnd - nowMs)}</span>
+            <span>
+              Kết thúc sau:{" "}
+              {nowMs > 0 ? formatCountdown(soonestEnd - nowMs) : "--:--:--"}
+            </span>
           </div>
         </div>
 

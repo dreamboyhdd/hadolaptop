@@ -171,6 +171,7 @@ model SiteSetting {
   testProcessJson           String   @default("")
   operationsDocsJson        String   @default("")
   autoFlashSaleEnabled      Boolean  @default(true)
+  ignoredVisitIps           String   @default("")
   updatedAt                 DateTime @updatedAt
 }
 

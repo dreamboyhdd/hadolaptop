@@ -62,11 +62,15 @@ import {
   Globe,
   ZoomIn,
   Activity,
+  Users,
 } from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { SmartMedia } from "./SmartMedia";
 import { AdminBrandingAndSeoPanel } from "./admin/AdminBrandingAndSeoPanel";
 import { AdminAnalyticsPanel } from "./admin/AdminAnalyticsPanel";
+import { AdminCustomersPanel } from "./admin/AdminCustomersPanel";
+import { AdminOrdersPanel } from "./admin/AdminOrdersPanel";
+import { AdminCategoriesPanel } from "./admin/AdminCategoriesPanel";
 import { AdminNotificationsBell } from "./admin/AdminNotificationsBell";
 import { AdminOverviewPanel } from "./admin/AdminOverviewPanel";
 import { AdminLiveChatPanel } from "./admin/AdminLiveChatPanel";
@@ -94,6 +98,7 @@ type TabKey =
   | "media"
   | "cdn"
   | "orders"
+  | "customers"
   | "tradein"
   | "marketing"
   | "blog"
@@ -255,6 +260,12 @@ interface AdminDashboardClientProps {
   initialSetting: SettingRow | null;
 }
 
+const EMPTY_LAPTOPS: LaptopRow[] = [];
+const EMPTY_CATEGORIES: CategoryRow[] = [];
+const EMPTY_ORDERS: OrderRow[] = [];
+const EMPTY_SLOTS: ImageSlotRow[] = [];
+const EMPTY_ASSETS: MediaAssetRow[] = [];
+
 const COLOR_PRESETS = ["#102a43", "#1e1b4b", "#0f292e", "#2d1b3d", "#172554", "#1f2937"];
 
 const laptopFormSchema = z.object({
@@ -349,19 +360,25 @@ interface SidebarPrefs {
 }
 
 const DEFAULT_MENU_CONFIG: SidebarMenuItemConfig[] = [
+  // 1. Điều hành & Số liệu
   { key: "overview", visible: true, customLabel: "" },
   { key: "analytics", visible: true, customLabel: "" },
-  { key: "branding", visible: true, customLabel: "" },
+  // 2. Bán hàng & Chăm sóc khách
+  { key: "orders", visible: true, customLabel: "" },
+  { key: "customers", visible: true, customLabel: "" },
+  { key: "chat", visible: true, customLabel: "" },
+  { key: "tradein", visible: true, customLabel: "" },
+  // 3. Kho hàng, Khuyến mãi & Nội dung
   { key: "laptops", visible: true, customLabel: "" },
   { key: "categories", visible: true, customLabel: "" },
-  { key: "media", visible: true, customLabel: "" },
-  { key: "cdn", visible: true, customLabel: "" },
-  { key: "orders", visible: true, customLabel: "" },
-  { key: "tradein", visible: true, customLabel: "" },
   { key: "marketing", visible: true, customLabel: "" },
   { key: "blog", visible: true, customLabel: "" },
   { key: "reviews", visible: true, customLabel: "" },
-  { key: "chat", visible: true, customLabel: "" },
+  // 4. Giao diện & Kho ảnh
+  { key: "media", visible: true, customLabel: "" },
+  { key: "cdn", visible: true, customLabel: "" },
+  // 5. Cấu hình hệ thống & Vận hành
+  { key: "branding", visible: true, customLabel: "" },
   { key: "testprocess", visible: true, customLabel: "" },
   { key: "settings", visible: true, customLabel: "" },
   { key: "docs", visible: true, customLabel: "" },
@@ -375,16 +392,16 @@ const DEFAULT_SIDEBAR_PREFS: SidebarPrefs = {
   menuConfig: DEFAULT_MENU_CONFIG,
 };
 
-const SIDEBAR_PREFS_STORAGE_KEY = "tb_admin_sidebar_prefs_v2";
+const SIDEBAR_PREFS_STORAGE_KEY = "tb_admin_sidebar_prefs_v3";
 
 export function AdminDashboardClient({
   adminUser,
-  initialLaptops,
-  initialCategories,
-  initialOrders,
-  initialSlots,
-  initialAssets,
-  initialSetting,
+  initialLaptops = EMPTY_LAPTOPS,
+  initialCategories = EMPTY_CATEGORIES,
+  initialOrders = EMPTY_ORDERS,
+  initialSlots = EMPTY_SLOTS,
+  initialAssets = EMPTY_ASSETS,
+  initialSetting = null,
 }: AdminDashboardClientProps) {
   const router = useRouter();
   const { theme, toggleTheme } = useStore();
@@ -448,6 +465,14 @@ export function AdminDashboardClient({
           if (cdnIdx !== -1 && mediaIdx !== -1 && cdnIdx > mediaIdx + 1) {
             const [cdnItem] = mergedMenu.splice(cdnIdx, 1);
             mergedMenu.splice(mediaIdx + 1, 0, cdnItem);
+          }
+        }
+        if (!existingKeys.has("customers")) {
+          const custIdx = mergedMenu.findIndex((m) => m.key === "customers");
+          const ordIdx = mergedMenu.findIndex((m) => m.key === "orders");
+          if (custIdx !== -1 && ordIdx !== -1 && custIdx > ordIdx + 1) {
+            const [custItem] = mergedMenu.splice(custIdx, 1);
+            mergedMenu.splice(ordIdx + 1, 0, custItem);
           }
         }
         setSidebarPrefs({
@@ -673,63 +698,6 @@ export function AdminDashboardClient({
   const [cdnSearch, setCdnSearch] = useState("");
   const [cdnPage, setCdnPage] = useState(1);
   const [cdnPageSize, setCdnPageSize] = useState(15);
-
-  // Orders Tab Filter & Pagination State
-  const [orderSearch, setOrderSearch] = useState("");
-  const [orderStatusFilter, setOrderStatusFilter] = useState<string>("ALL");
-  const [orderPaymentFilter, setOrderPaymentFilter] = useState<string>("ALL");
-  const [orderMethodFilter, setOrderMethodFilter] = useState<string>("ALL");
-  const [orderPage, setOrderPage] = useState(1);
-  const [orderPageSize, setOrderPageSize] = useState(10);
-
-  const filteredOrders = useMemo(() => {
-    const q = orderSearch.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (orderStatusFilter !== "ALL" && o.status !== orderStatusFilter) return false;
-      if (
-        orderPaymentFilter !== "ALL" &&
-        (o.paymentStatus || "UNPAID") !== orderPaymentFilter
-      ) {
-        return false;
-      }
-      if (orderMethodFilter !== "ALL" && o.paymentMethod !== orderMethodFilter) {
-        return false;
-      }
-      if (q) {
-        const itemsText = o.items.map((i) => i.titleSnapshot).join(" ");
-        const hay = `${o.orderCode} ${o.customerName} ${o.customerPhone} ${o.shippingAddress} ${itemsText}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [
-    orders,
-    orderSearch,
-    orderStatusFilter,
-    orderPaymentFilter,
-    orderMethodFilter,
-  ]);
-
-  const totalOrderPages = Math.max(1, Math.ceil(filteredOrders.length / orderPageSize));
-  const safeOrderPage = Math.min(orderPage, totalOrderPages);
-  const paginatedOrders = useMemo(() => {
-    const start = (safeOrderPage - 1) * orderPageSize;
-    return filteredOrders.slice(start, start + orderPageSize);
-  }, [filteredOrders, safeOrderPage, orderPageSize]);
-
-  const hasOrderFilter =
-    Boolean(orderSearch.trim()) ||
-    orderStatusFilter !== "ALL" ||
-    orderPaymentFilter !== "ALL" ||
-    orderMethodFilter !== "ALL";
-
-  const resetOrderFilters = () => {
-    setOrderSearch("");
-    setOrderStatusFilter("ALL");
-    setOrderPaymentFilter("ALL");
-    setOrderMethodFilter("ALL");
-    setOrderPage(1);
-  };
 
   const filteredAssets = useMemo(() => {
     const q = cdnSearch.trim().toLowerCase();
@@ -1484,6 +1452,18 @@ export function AdminDashboardClient({
 
   const laptopColumns: ColumnsType<LaptopRow> = [
     {
+      title: "STT",
+      key: "stt",
+      width: 40,
+      align: "center",
+      className: "admin-stt-col",
+      render: (_, __, idx) => (
+        <span className="font-hud text-xs font-semibold text-[var(--muted)]">
+          {(safeLaptopPage - 1) * laptopPageSize + idx + 1}
+        </span>
+      ),
+    },
+    {
       title: "Sản phẩm",
       dataIndex: "title",
       key: "title",
@@ -1610,7 +1590,7 @@ export function AdminDashboardClient({
       title: "Lượt xem",
       dataIndex: "views",
       key: "views",
-      width: 70,
+      width: 105,
       sorter: (a, b) => a.views - b.views,
       render: (views: number) => (
         <span className="font-hud text-xs text-[var(--muted)]">{views}</span>
@@ -1664,6 +1644,18 @@ export function AdminDashboardClient({
   ];
 
   const cdnColumns: ColumnsType<MediaAssetRow> = [
+    {
+      title: "STT",
+      key: "stt",
+      width: 40,
+      align: "center",
+      className: "admin-stt-col",
+      render: (_, __, idx) => (
+        <span className="font-hud text-xs font-semibold text-[var(--muted)]">
+          {(safeCdnPage - 1) * cdnPageSize + idx + 1}
+        </span>
+      ),
+    },
     {
       title: "Ảnh",
       dataIndex: "url",
@@ -1798,6 +1790,7 @@ export function AdminDashboardClient({
     media: { defaultLabel: "Giao diện & Banner", icon: ImageIcon, badge: bannerSlots.length },
     cdn: { defaultLabel: "Thư viện CDN", icon: Images, badge: assets.length },
     orders: { defaultLabel: "Đơn hàng", icon: ShoppingBag, badge: orders.length },
+    customers: { defaultLabel: "Khách hàng", icon: Users },
     tradein: { defaultLabel: "Thu cũ & Lịch hẹn", icon: Repeat },
     marketing: { defaultLabel: "Flash Sale & Voucher", icon: Flame },
     blog: { defaultLabel: "Blog & SEO", icon: Newspaper },
@@ -2145,6 +2138,42 @@ export function AdminDashboardClient({
               </div>
             </div>
 
+            {/* 4 KPI Summary Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div className="hud-frame hud-chamfer p-3.5">
+                <div className="font-hud text-xs text-[var(--muted)] flex items-center gap-1.5">
+                  <Laptop className="h-3.5 w-3.5 text-[var(--cyan)]" /> Tổng bài viết
+                </div>
+                <div className="mt-1 font-hud text-2xl font-bold text-[var(--cyan)]">
+                  {laptops.length}
+                </div>
+              </div>
+              <div className="hud-frame hud-chamfer p-3.5">
+                <div className="font-hud text-xs text-[var(--muted)] flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--teal)]" /> Đang sẵn kho
+                </div>
+                <div className="mt-1 font-hud text-2xl font-bold text-[var(--teal)]">
+                  {availableCount}
+                </div>
+              </div>
+              <div className="hud-frame hud-chamfer p-3.5">
+                <div className="font-hud text-xs text-[var(--muted)] flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--amber)]" /> Nổi bật Carousel
+                </div>
+                <div className="mt-1 font-hud text-2xl font-bold text-[var(--amber)]">
+                  {laptops.filter((l) => l.featured).length}
+                </div>
+              </div>
+              <div className="hud-frame hud-chamfer p-3.5">
+                <div className="font-hud text-xs text-[var(--muted)] flex items-center gap-1.5">
+                  <EyeOff className="h-3.5 w-3.5 text-[var(--muted)]" /> Đã bán / Đã ẩn
+                </div>
+                <div className="mt-1 font-hud text-2xl font-bold text-[var(--text)]">
+                  {laptops.filter((l) => l.status === "SOLD" || l.status === "HIDDEN").length}
+                </div>
+              </div>
+            </div>
+
             {/* Filter Toolbar (Ant Design Inputs & Selects) */}
             <div className="hud-frame rounded-xl p-3.5 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
@@ -2156,6 +2185,7 @@ export function AdminDashboardClient({
                       setLaptopSearch(e.target.value);
                       setLaptopPage(1);
                     }}
+                    prefix={<Search className="h-3.5 w-3.5 text-[var(--muted)]" />}
                     placeholder="Tìm tên máy, CPU, RAM, slug..."
                   />
                 </div>
@@ -2280,7 +2310,7 @@ export function AdminDashboardClient({
                   size="middle"
                   columns={laptopColumns}
                   dataSource={filteredLaptops}
-                  scroll={{ x: 980 }}
+                  scroll={{ x: 1080 }}
                   rowSelection={{
                     selectedRowKeys: selectedLaptopIds,
                     preserveSelectedRowKeys: true,
@@ -2310,82 +2340,18 @@ export function AdminDashboardClient({
 
         {/* TAB: CATEGORIES CRUD */}
         {tab === "categories" && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-hud text-lg font-bold text-[var(--text)]">
-                  Danh mục laptop ({categories.length})
-                </h2>
-                <p className="text-xs text-[var(--muted)]">
-                  Quản lý các nhóm sản phẩm hiển thị trên thanh lọc và kệ trang chủ.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={openNewCategory}
-                className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-4 py-2 font-hud text-xs uppercase"
-              >
-                <Plus className="h-4 w-4" /> Thêm Danh Mục
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {categories.map((cat) => (
-                <div
-                  key={cat.id}
-                  className="hud-frame hud-chamfer p-4 flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded bg-cyan-500/15 border border-cyan-400/40 px-2 py-0.5 font-hud text-[10px] font-bold text-cyan-300">
-                          {cat.badgeLabel}
-                        </span>
-                        <span className="font-hud text-[11px] text-[var(--muted)]">
-                          Thứ tự: {cat.sortOrder ?? 0}
-                        </span>
-                      </div>
-                      <span className="font-hud text-xs font-bold text-[var(--amber)]">
-                        {cat._count?.laptops ?? 0} máy
-                      </span>
-                    </div>
-                    <h3 className="text-base font-bold text-[var(--text)]">{cat.name}</h3>
-                    <div className="font-hud text-[11px] text-cyan-400">/{cat.slug}</div>
-                    {cat.description && (
-                      <p className="text-xs text-[var(--muted)] line-clamp-2">
-                        {cat.description}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
-                    <Link
-                      href={`/laptop?category=${cat.slug}`}
-                      target="_blank"
-                      className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 font-hud text-xs text-cyan-300 hover:border-cyan-400"
-                    >
-                      Xem ngoài shop
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => openEditCategory(cat)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/10 px-3 py-1.5 font-hud text-xs text-[var(--amber)]"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" /> Sửa
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteCategory(cat.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1.5 font-hud text-xs text-red-400"
-                      title="Xóa danh mục"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <AdminCategoriesPanel
+            categories={categories}
+            onNewCategory={openNewCategory}
+            onEditCategory={openEditCategory}
+            onDeleteCategory={handleDeleteCategory}
+            onCategoriesDeleted={(deletedIds) =>
+              setCategories((prev) =>
+                prev.filter((c) => !deletedIds.includes(c.id))
+              )
+            }
+            notify={notify}
+          />
         )}
 
         {/* TAB 3: STOREFRONT BANNERS & HOMEPAGE LAYOUT */}
@@ -2799,387 +2765,21 @@ export function AdminDashboardClient({
           </div>
         )}
 
+        {/* TAB 4A: CUSTOMERS */}
+        {tab === "customers" && <AdminCustomersPanel notify={notify} />}
+
         {/* TAB 4: ORDERS */}
         {tab === "orders" && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 className="font-hud text-lg font-bold text-[var(--text)]">
-                  Đơn hàng khách đặt ({orders.length})
-                </h2>
-                {hasOrderFilter && (
-                  <span className="text-xs text-[var(--muted)]">
-                    Đang khớp:{" "}
-                    <strong className="text-[var(--amber)]">
-                      {filteredOrders.length}
-                    </strong>{" "}
-                    đơn hàng
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={handleReloadOrders}
-                disabled={reloadingOrders}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/45 bg-cyan-500/12 px-3 py-1.5 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20 disabled:opacity-60 transition-colors"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${reloadingOrders ? "animate-spin" : ""}`}
-                />
-                {reloadingOrders ? "Đang tải..." : "Tải lại"}
-              </button>
-            </div>
-
-            {/* Orders Filter Toolbar */}
-            <div className="hud-frame rounded-xl p-3.5 space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
-                <div className="lg:col-span-4">
-                  <Input
-                    value={orderSearch}
-                    onChange={(e) => {
-                      setOrderSearch(e.target.value);
-                      setOrderPage(1);
-                    }}
-                    prefix={<Search className="h-3.5 w-3.5 text-[var(--muted)]" />}
-                    placeholder="Tìm mã đơn, tên khách, SĐT, tên máy..."
-                    allowClear
-                  />
-                </div>
-                <div className="lg:col-span-3">
-                  <Select
-                    value={orderStatusFilter}
-                    onChange={(val) => {
-                      setOrderStatusFilter(val);
-                      setOrderPage(1);
-                    }}
-                    className="!w-full"
-                    options={[
-                      { value: "ALL", label: "Tiến độ: Tất cả" },
-                      { value: "NEW", label: "Mới đặt" },
-                      { value: "CONFIRMED", label: "Đã xác nhận" },
-                      { value: "SHIPPING", label: "Đang giao" },
-                      { value: "COMPLETED", label: "Hoàn thành" },
-                      { value: "CANCELLED", label: "Đã hủy" },
-                    ]}
-                  />
-                </div>
-                <div className="lg:col-span-3">
-                  <Select
-                    value={orderPaymentFilter}
-                    onChange={(val) => {
-                      setOrderPaymentFilter(val);
-                      setOrderPage(1);
-                    }}
-                    className="!w-full"
-                    options={[
-                      { value: "ALL", label: "Thanh toán: Tất cả" },
-                      { value: "UNPAID", label: "Chờ thanh toán" },
-                      { value: "CUSTOMER_REPORTED", label: "Khách báo đã CK" },
-                      { value: "PAYMENT_ISSUE", label: "Chưa nhận được tiền / Lỗi CK" },
-                      { value: "DEPOSIT_PAID", label: "Đã nhận cọc COD" },
-                      { value: "PAID", label: "Đã thanh toán đủ" },
-                    ]}
-                  />
-                </div>
-                <div className="lg:col-span-2">
-                  <Select
-                    value={orderMethodFilter}
-                    onChange={(val) => {
-                      setOrderMethodFilter(val);
-                      setOrderPage(1);
-                    }}
-                    className="!w-full"
-                    options={[
-                      { value: "ALL", label: "Mọi PT" },
-                      { value: "COD", label: "COD" },
-                      { value: "BANK_TRANSFER", label: "VietQR CK" },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              {hasOrderFilter && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)]/60 pt-2 text-xs">
-                  <span className="text-[var(--muted)]">
-                    Tìm thấy{" "}
-                    <strong className="text-[var(--amber)]">
-                      {filteredOrders.length}
-                    </strong>{" "}
-                    đơn hàng phù hợp
-                  </span>
-                  <button
-                    type="button"
-                    onClick={resetOrderFilters}
-                    className="rounded-lg border border-[var(--red)]/40 bg-[var(--red)]/10 px-2.5 py-1 font-hud text-[11px] text-[var(--red)] hover:bg-[var(--red)]/20"
-                  >
-                    Xóa bộ lọc
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {filteredOrders.length === 0 ? (
-              <div className="hud-frame hud-chamfer p-8 text-center space-y-3 text-sm text-[var(--muted)]">
-                <p>
-                  {orders.length === 0
-                    ? "Chưa có đơn hàng nào. Khi khách bấm đặt mua, đơn sẽ hiện ở đây và tự đẩy sang Google Sheets + báo điện thoại."
-                    : "Không có đơn hàng nào khớp bộ lọc hiện tại."}
-                </p>
-                {hasOrderFilter && (
-                  <button
-                    type="button"
-                    onClick={resetOrderFilters}
-                    className="hud-btn-gold hud-chamfer-sm px-4 py-2 font-hud text-xs uppercase"
-                  >
-                    Xem lại tất cả
-                  </button>
-                )}
-              </div>
-            ) : (
-              <>
-                <div className="space-y-3">
-                  {paginatedOrders.map((o) => (
-                  <div
-                    key={o.id}
-                    className="hud-frame rounded-xl p-4 space-y-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
-                      <div>
-                        <span className="font-hud text-sm font-bold text-[var(--amber)]">
-                          #{o.orderCode}
-                        </span>
-                        <span className="ml-2 text-xs text-[var(--muted)]">
-                          {formatDateTimeVi(o.createdAt)}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`rounded-full border px-2.5 py-0.5 font-hud text-[10px] font-bold ${
-                            getPaymentStatusMeta(o.paymentStatus).badgeClass
-                          }`}
-                        >
-                          {getPaymentStatusMeta(o.paymentStatus).label}
-                        </span>
-                        <Select
-                          size="small"
-                          value={o.paymentStatus || "UNPAID"}
-                          onChange={(val) =>
-                            handleOrderAction(o.id, { paymentStatus: val })
-                          }
-                          aria-label="Trạng thái thanh toán"
-                          className="!min-w-[205px]"
-                          options={[
-                            { value: "UNPAID", label: "TT: Chờ thanh toán" },
-                            { value: "CUSTOMER_REPORTED", label: "TT: Khách báo đã CK" },
-                            { value: "PAYMENT_ISSUE", label: "TT: Chưa nhận tiền / Lỗi CK" },
-                            { value: "DEPOSIT_PAID", label: "TT: Đã nhận cọc COD" },
-                            { value: "PAID", label: "TT: Đã thanh toán đủ" },
-                          ]}
-                        />
-                        <select
-                          value={o.status}
-                          onChange={(e) =>
-                            handleOrderAction(o.id, { status: e.target.value })
-                          }
-                          aria-label="Tiến độ giao hàng"
-                          className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud text-xs text-[var(--text)]"
-                        >
-                          <option value="NEW">Mới</option>
-                          <option value="CONFIRMED">Đã xác nhận</option>
-                          <option value="SHIPPING">Đang giao</option>
-                          <option value="COMPLETED">Hoàn thành</option>
-                          <option value="CANCELLED">Đã hủy</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm">
-                      <div className="space-y-1">
-                        <div>
-                          <strong className="text-[var(--text)]">{o.customerName}</strong>{" "}
-                          —{" "}
-                          <a
-                            href={`tel:${o.customerPhone}`}
-                            className="inline-flex items-center gap-1 font-hud font-bold text-[var(--teal)] underline"
-                          >
-                            <Phone className="h-3 w-3" /> {o.customerPhone}
-                          </a>
-                        </div>
-                        <div className="text-[var(--muted)]">
-                          {o.deliveryMethod === "SHOP_PICKUP"
-                            ? "Nhận tại shop"
-                            : `${getDeliveryMethodLabel(o.deliveryMethod)}: ${o.shippingAddress}`}
-                        </div>
-                        {o.note && (
-                          <div className="text-cyan-300">Ghi chú: {o.note}</div>
-                        )}
-                      </div>
-
-                      <div className="space-y-1">
-                        {o.items.map((it) => (
-                          <div key={it.id} className="text-xs text-[var(--text)]">
-                            • {it.titleSnapshot} (x{it.quantity}) —{" "}
-                            <span className="text-[var(--amber)]">
-                              {formatVnd(it.priceSnapshot)}
-                            </span>
-                            {it.upgradeSummary && (
-                              <div className="pl-3 text-[11px] text-cyan-300">
-                                + Nâng cấp: {it.upgradeSummary}
-                                {it.unitExtraPrice ? ` (+${formatVnd(it.unitExtraPrice)}/máy)` : ""}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                        {o.couponCode && (o.discountAmount ?? 0) > 0 && (
-                          <div className="text-xs text-emerald-300">
-                            Mã giảm {o.couponCode}: -{formatVnd(o.discountAmount || 0)}
-                          </div>
-                        )}
-                        <div className="font-hud text-sm font-bold text-[var(--amber)] pt-1">
-                          Tổng: {formatVnd(o.totalAmount)}
-                        </div>
-                        <div className="text-xs text-[var(--muted)]">
-                          Phương thức:{" "}
-                          <strong className="text-[var(--text)]">
-                            {o.paymentMethod === "BANK_TRANSFER"
-                              ? "Chuyển khoản VietQR"
-                              : "COD"}
-                          </strong>
-                          {o.paymentMethod === "COD" && (o.depositAmount ?? 0) > 0 && (
-                            <span className="text-amber-300">
-                              {" "}
-                              (Yêu cầu cọc giao hàng: {formatVnd(o.depositAmount || 0)})
-                            </span>
-                          )}
-                        </div>
-                        {o.status !== "CANCELLED" &&
-                          (o.paymentStatus === "UNPAID" ||
-                            o.paymentStatus === "CUSTOMER_REPORTED" ||
-                            o.paymentStatus === "PAYMENT_ISSUE") && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {(o.paymentMethod === "COD" || (o.depositAmount ?? 0) > 0) && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleOrderAction(o.id, {
-                                    paymentStatus: "DEPOSIT_PAID",
-                                    status: o.status === "NEW" ? "CONFIRMED" : o.status,
-                                  })
-                                }
-                                className="rounded border border-emerald-400/50 bg-emerald-500/15 px-2 py-1 font-hud text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25"
-                              >
-                                ✓ Xác nhận đã nhận cọc
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleOrderAction(o.id, {
-                                  paymentStatus: "PAID",
-                                  status: o.status === "NEW" ? "CONFIRMED" : o.status,
-                                })
-                              }
-                              className="rounded border border-cyan-400/50 bg-cyan-500/15 px-2 py-1 font-hud text-[11px] font-bold text-cyan-300 hover:bg-cyan-500/25"
-                            >
-                              ✓ Xác nhận đã thanh toán đủ
-                            </button>
-                            {o.paymentStatus === "CUSTOMER_REPORTED" && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleOrderAction(o.id, {
-                                    paymentStatus: "PAYMENT_ISSUE",
-                                  })
-                                }
-                                className="rounded border border-red-400/50 bg-red-500/15 px-2 py-1 font-hud text-[11px] font-bold text-red-300 hover:bg-red-500/25"
-                              >
-                                ⚠ Chưa nhận được tiền / Lỗi CK
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-2.5 text-[11px]">
-                      <span className="text-[var(--muted)]">
-                        Google Sheets:{" "}
-                        <strong
-                          className={
-                            o.sheetsStatus === "SENT"
-                              ? "text-[var(--teal)]"
-                              : "text-[var(--amber)]"
-                          }
-                        >
-                          {o.sheetsStatus}
-                        </strong>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleOrderAction(o.id, { action: "retry_sheets" })
-                        }
-                        className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-0.5 text-cyan-300 hover:border-cyan-400"
-                      >
-                        <RefreshCw className="h-3 w-3" /> Đồng bộ Sheets
-                      </button>
-
-                      <span className="text-[var(--muted)] ml-2">
-                        Báo điện thoại:{" "}
-                        <strong
-                          className={
-                            o.notifyStatus === "SENT"
-                              ? "text-[var(--teal)]"
-                              : "text-[var(--amber)]"
-                          }
-                        >
-                          {o.notifyStatus}
-                        </strong>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleOrderAction(o.id, { action: "retry_notify" })
-                        }
-                        className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-0.5 text-cyan-300 hover:border-cyan-400"
-                      >
-                        <Send className="h-3 w-3" /> Gửi lại TB
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="hud-frame rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <span className="font-hud text-xs text-[var(--muted)]">
-                  Hiển thị{" "}
-                  <strong className="text-[var(--text)]">
-                    {(safeOrderPage - 1) * orderPageSize + 1}–
-                    {Math.min(safeOrderPage * orderPageSize, filteredOrders.length)}
-                  </strong>{" "}
-                  trong{" "}
-                  <strong className="text-[var(--amber)]">{filteredOrders.length}</strong>{" "}
-                  đơn hàng
-                </span>
-                <Pagination
-                  current={safeOrderPage}
-                  pageSize={orderPageSize}
-                  total={filteredOrders.length}
-                  showSizeChanger
-                  pageSizeOptions={["10", "20", "50"]}
-                  onChange={(page, size) => {
-                    setOrderPage(page);
-                    if (size && size !== orderPageSize) {
-                      setOrderPageSize(size);
-                      setOrderPage(1);
-                    }
-                  }}
-                />
-              </div>
-            </>
-            )}
-          </div>
+          <AdminOrdersPanel
+            orders={orders}
+            reloading={reloadingOrders}
+            onReload={handleReloadOrders}
+            onOrderAction={handleOrderAction}
+            onOrdersDeleted={(deletedIds) =>
+              setOrders((prev) => prev.filter((o) => !deletedIds.includes(o.id)))
+            }
+            notify={notify}
+          />
         )}
 
         {/* TAB 4.1: THU CŨ ĐỔI MỚI & LỊCH HẸN */}

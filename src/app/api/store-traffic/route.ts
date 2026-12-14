@@ -10,6 +10,7 @@ import {
   isLikelyBotUserAgent,
   parseDeviceLabel,
   resolveGeoFromIp,
+  shouldIgnoreIpTracking,
 } from "@/lib/visit-analytics";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const [recentLogs, visitorTotals, topPagesRaw, topLocationsRaw] =
+    const [recentLogs, visitorTotals, topPagesRaw, topLocationsRaw, setting] =
       await Promise.all([
         prisma.siteVisitLog.findMany({
           orderBy: { createdAt: "desc" },
@@ -57,6 +58,10 @@ export async function GET(req: NextRequest) {
           orderBy: { _count: { id: "desc" } },
           take: 8,
         }),
+        prisma.siteSetting.findUnique({
+          where: { id: "default" },
+          select: { ignoredVisitIps: true },
+        }),
       ]);
 
     const visitorCountMap = new Map<string, number>();
@@ -72,6 +77,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       stats,
       logs,
+      currentAdminIp: extractClientIp(req),
+      ignoredVisitIps: setting?.ignoredVisitIps || "",
       topPages: topPagesRaw.map((p) => ({ path: p.path, count: p._count.id })),
       topLocations: topLocationsRaw.map((l) => ({
         location: l.location || "Không xác định",
@@ -112,6 +119,11 @@ export async function POST(req: NextRequest) {
         : `v_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
 
     const ipAddress = extractClientIp(req);
+
+    if (await shouldIgnoreIpTracking(ipAddress)) {
+      const stats = await getPublicVisitStats();
+      return NextResponse.json({ ok: true, skipped: "ignored_ip", stats });
+    }
 
     // Chống F5 / double-render liên tục: bỏ qua nếu cùng visitorId + cùng path trong vòng 15 giây
     const dedupThreshold = new Date(Date.now() - 15 * 1000);

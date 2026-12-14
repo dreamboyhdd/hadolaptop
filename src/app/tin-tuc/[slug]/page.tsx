@@ -1,10 +1,15 @@
 import React, { cache } from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, Eye, Tag } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getStoreShellData } from "@/lib/store-data";
+import {
+  extractClientIpFromHeaders,
+  shouldIgnoreIpTracking,
+} from "@/lib/visit-analytics";
 import { formatDateTimeVi, parseJsonSafe } from "@/lib/format";
 import {
   buildBlogPostingJsonLd,
@@ -86,9 +91,12 @@ export default async function BlogDetailPage({
 
   if (!post || !post.published) notFound();
 
-  prisma.blogPost
-    .update({ where: { id: post.id }, data: { views: { increment: 1 } } })
-    .catch(() => undefined);
+  const clientIp = extractClientIpFromHeaders(await headers());
+  if (!(await shouldIgnoreIpTracking(clientIp))) {
+    prisma.blogPost
+      .update({ where: { id: post.id }, data: { views: { increment: 1 } } })
+      .catch(() => undefined);
+  }
 
   const relatedIds = parseJsonSafe<string[]>(post.relatedLaptopIds, []);
   const relatedLaptops =

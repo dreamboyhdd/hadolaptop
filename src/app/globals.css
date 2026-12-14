@@ -1165,3 +1165,53 @@ select:-webkit-autofill:focus {
     0 -8px 26px rgba(15, 27, 51, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
+
+/* Ant Design Table: ensure sticky fixed columns stay 100% opaque and never bleed through */
+.ant-table-wrapper .ant-table-cell-fix-right,
+.ant-table-wrapper .ant-table-cell-fix-left {
+  background: #0f1628 !important;
+  z-index: 3 !important;
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-right,
+.ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-left {
+  background: #19243e !important;
+  z-index: 4 !important;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr:hover > td.ant-table-cell-fix-right,
+.ant-table-wrapper .ant-table-tbody > tr:hover > td.ant-table-cell-fix-left {
+  background: #19243e !important;
+}
+
+[data-theme="light"] .ant-table-wrapper .ant-table-cell-fix-right,
+[data-theme="light"] .ant-table-wrapper .ant-table-cell-fix-left {
+  background: #ffffff !important;
+}
+
+[data-theme="light"] .ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-right,
+[data-theme="light"] .ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-left,
+[data-theme="light"] .ant-table-wrapper .ant-table-tbody > tr:hover > td.ant-table-cell-fix-right,
+[data-theme="light"] .ant-table-wrapper .ant-table-tbody > tr:hover > td.ant-table-cell-fix-left {
+  background: #f1f6ff !important;
+}
+
+.ant-table-wrapper .ant-table-cell-fix-right-first::after,
+.ant-table-wrapper .ant-table-cell-fix-right-all::after {
+  box-shadow: inset -8px 0 10px -8px rgba(0, 0, 0, 0.35);
+}
+
+/* Compact checkbox & STT columns in Admin tables */
+.ant-table-wrapper .ant-table-selection-column {
+  width: 32px !important;
+  min-width: 32px !important;
+  max-width: 32px !important;
+  padding-left: 6px !important;
+  padding-right: 4px !important;
+}
+
+.ant-table-wrapper .admin-stt-col {
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+  white-space: nowrap;
+}

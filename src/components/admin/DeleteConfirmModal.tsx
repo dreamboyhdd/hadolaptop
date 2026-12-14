@@ -26,7 +26,7 @@ export function DeleteConfirmModal({
       open={open}
       centered
       destroyOnHidden
-      maskClosable={!loading}
+      mask={{ closable: !loading }}
       closable={!loading}
       onCancel={onCancel}
       onOk={onConfirm}

@@ -70,3 +70,23 @@ export async function PATCH(
 
   return NextResponse.json({ order });
 }
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getAdminSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { id } = await context.params;
+  const existing = await prisma.order.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+  if (!existing) {
+    return NextResponse.json({ error: "Không tìm thấy đơn hàng" }, { status: 404 });
+  }
+
+  await prisma.order.delete({ where: { id } });
+  return NextResponse.json({ ok: true });
+}

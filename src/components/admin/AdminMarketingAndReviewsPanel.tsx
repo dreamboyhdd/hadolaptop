@@ -868,6 +868,18 @@ export function AdminMarketingAndReviewsPanel({
 
   const blogColumns: ColumnsType<BlogPostRow> = [
     {
+      title: "STT",
+      key: "stt",
+      width: 40,
+      align: "center",
+      className: "admin-stt-col",
+      render: (_, __, idx) => (
+        <span className="font-hud text-xs font-semibold text-[var(--muted)]">
+          {(safeBlogPage - 1) * blogPageSize + idx + 1}
+        </span>
+      ),
+    },
+    {
       title: "Bài viết",
       key: "post",
       width: 400,
@@ -1054,7 +1066,22 @@ export function AdminMarketingAndReviewsPanel({
     },
   ];
 
+  const [reviewPage, setReviewPage] = useState(1);
+  const [reviewPageSize, setReviewPageSize] = useState(10);
+
   const reviewColumns: ColumnsType<ReviewRow> = [
+    {
+      title: "STT",
+      key: "stt",
+      width: 40,
+      align: "center",
+      className: "admin-stt-col",
+      render: (_, __, idx) => (
+        <span className="font-hud text-xs font-semibold text-[var(--muted)]">
+          {(reviewPage - 1) * reviewPageSize + idx + 1}
+        </span>
+      ),
+    },
     {
       title: "Người đánh giá & Nguồn",
       key: "reviewer",
@@ -1103,10 +1130,11 @@ export function AdminMarketingAndReviewsPanel({
       title: "Nội dung đánh giá",
       dataIndex: "comment",
       key: "comment",
+      width: 300,
       render: (comment: string, rv) => {
         const photos = parseJsonSafe<string[]>(rv.photoUrls, []);
         return (
-          <div className="min-w-[220px] max-w-[360px] space-y-1.5">
+          <div className="max-w-[280px] space-y-1.5 break-words">
             <p className="text-xs text-[var(--text)] leading-relaxed">{comment}</p>
             {photos.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -1890,18 +1918,26 @@ export function AdminMarketingAndReviewsPanel({
               loading={loading}
               columns={reviewColumns}
               dataSource={filteredReviews}
-              scroll={{ x: 960 }}
+              scroll={{ x: 1080 }}
               rowSelection={{
                 selectedRowKeys: selectedReviewIds,
                 preserveSelectedRowKeys: true,
                 onChange: (keys) => setSelectedReviewIds(keys.map(String)),
               }}
               pagination={{
-                defaultPageSize: 10,
+                current: reviewPage,
+                pageSize: reviewPageSize,
                 showSizeChanger: true,
                 pageSizeOptions: ["10", "20", "50"],
                 showTotal: (total, range) =>
                   `Hiển thị ${range[0]}–${range[1]} trong ${total} đánh giá`,
+                onChange: (page, size) => {
+                  setReviewPage(page);
+                  if (size && size !== reviewPageSize) {
+                    setReviewPageSize(size);
+                    setReviewPage(1);
+                  }
+                },
               }}
               locale={{
                 emptyText:
