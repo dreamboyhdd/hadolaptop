@@ -328,7 +328,7 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
     {
       title: "STT",
       key: "stt",
-      width: 40,
+      width: 24,
       align: "center",
       className: "admin-stt-col",
       render: (_, __, idx) => (
@@ -439,16 +439,16 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
     {
       title: "Thao tác",
       key: "actions",
-      width: 175,
+      width: 195,
       align: "right",
       render: (_, item) => (
-        <div className="flex items-center justify-end gap-1.5">
+        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
           <button
             type="button"
             onClick={() => setDetailTrade(item)}
-            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-500/10 px-2 py-1 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 cursor-pointer"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-500/10 px-2 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 cursor-pointer whitespace-nowrap"
           >
-            <Eye className="h-3 w-3" /> Chi tiết
+            <Eye className="h-3 w-3 shrink-0" /> Chi tiết
           </button>
           <button
             type="button"
@@ -458,9 +458,9 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
               setQuoteMax(item.estimatedMax);
               setAdminNote(item.adminNote || "");
             }}
-            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-500/10 px-2 py-1 font-hud text-[11px] font-bold text-[var(--amber)] hover:bg-amber-500/20 cursor-pointer"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-500/10 px-2 font-hud text-[11px] font-bold text-[var(--amber)] hover:bg-amber-500/20 cursor-pointer whitespace-nowrap"
           >
-            <Edit3 className="h-3 w-3" /> Giá
+            <Edit3 className="h-3 w-3 shrink-0" /> Giá
           </button>
           <button
             type="button"
@@ -485,7 +485,7 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
     {
       title: "STT",
       key: "stt",
-      width: 40,
+      width: 24,
       align: "center",
       className: "admin-stt-col",
       render: (_, __, idx) => (

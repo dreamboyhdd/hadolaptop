@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import dayjs from "dayjs";
 import "dayjs/locale/vi";
-import { Button, DatePicker, Input, InputNumber, Modal, Rate, Select, Table, Tag } from "antd";
+import { Button, DatePicker, Input, InputNumber, Modal, Rate, Select, Table, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import viVN from "antd/es/date-picker/locale/vi_VN";
 import {
@@ -101,7 +102,7 @@ interface ReviewRow {
   isVerified: boolean;
   isApproved: boolean;
   createdAt: string;
-  laptop?: { title: string; slug: string };
+  laptop?: { title: string; slug: string; coverImageUrl?: string | null };
 }
 
 interface Props {
@@ -870,7 +871,7 @@ export function AdminMarketingAndReviewsPanel({
     {
       title: "STT",
       key: "stt",
-      width: 40,
+      width: 24,
       align: "center",
       className: "admin-stt-col",
       render: (_, __, idx) => (
@@ -925,9 +926,11 @@ export function AdminMarketingAndReviewsPanel({
               )}
             </button>
             <div className="min-w-0 flex-1 space-y-0.5">
-              <div className="font-hud text-xs sm:text-sm font-bold text-[var(--text)] line-clamp-1">
-                {p.title}
-              </div>
+              <Tooltip title={p.title}>
+                <div className="font-hud text-xs sm:text-sm font-bold text-[var(--text)] truncate">
+                  {p.title}
+                </div>
+              </Tooltip>
               <div className="flex items-center gap-1.5 text-[11px] font-mono text-[var(--muted)] truncate">
                 <span className="truncate">/tin-tuc/{p.slug}</span>
                 <a
@@ -1073,7 +1076,7 @@ export function AdminMarketingAndReviewsPanel({
     {
       title: "STT",
       key: "stt",
-      width: 40,
+      width: 24,
       align: "center",
       className: "admin-stt-col",
       render: (_, __, idx) => (
@@ -1113,18 +1116,57 @@ export function AdminMarketingAndReviewsPanel({
     {
       title: "Máy & Số sao",
       key: "laptop",
-      width: 220,
-      render: (_, rv) => (
-        <div className="space-y-1">
-          <div className="text-xs font-semibold text-[var(--text)] line-clamp-2">
-            {rv.laptop?.title || rv.laptopId}
+      width: 260,
+      render: (_, rv) => {
+        const fallbackLaptop = laptops.find((l) => l.id === rv.laptopId);
+        const title = rv.laptop?.title || fallbackLaptop?.title || rv.laptopId;
+        const slug = rv.laptop?.slug || fallbackLaptop?.slug;
+        const cover = rv.laptop?.coverImageUrl ?? fallbackLaptop?.coverImageUrl;
+
+        const laptopContent = (
+          <div className="flex items-center gap-2 min-w-0 group">
+            {cover ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={cover}
+                alt={title}
+                loading="lazy"
+                className="h-9 w-12 shrink-0 rounded border border-[var(--border)] object-cover bg-black/30"
+              />
+            ) : (
+              <span className="flex h-9 w-12 shrink-0 items-center justify-center rounded border border-[var(--border)] bg-[var(--surface-2)] text-[10px] text-[var(--muted)]">
+                N/A
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <Tooltip title={title}>
+                <div className="text-xs font-semibold text-[var(--text)] group-hover:text-[var(--cyan)] transition-colors flex items-center gap-1 min-w-0">
+                  <span className="truncate">{title}</span>
+                  {slug && (
+                    <ExternalLink className="h-3 w-3 shrink-0 text-[var(--cyan)] opacity-70 group-hover:opacity-100" />
+                  )}
+                </div>
+              </Tooltip>
+            </div>
           </div>
-          <div className="font-hud text-xs font-bold text-[var(--amber)]">
-            {"★".repeat(rv.rating)}
-            <span className="opacity-30">{"★".repeat(Math.max(0, 5 - rv.rating))}</span>
+        );
+
+        return (
+          <div className="space-y-1">
+            {slug ? (
+              <Link href={`/laptop/${slug}`} target="_blank" className="block">
+                {laptopContent}
+              </Link>
+            ) : (
+              laptopContent
+            )}
+            <div className="font-hud text-xs font-bold text-[var(--amber)]">
+              {"★".repeat(rv.rating)}
+              <span className="opacity-30">{"★".repeat(Math.max(0, 5 - rv.rating))}</span>
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       title: "Nội dung đánh giá",
@@ -1488,8 +1530,38 @@ export function AdminMarketingAndReviewsPanel({
                       return {
                         value: l.id,
                         label: `${l.title} (Giá gốc: ${formatVnd(baseNormalPrice)})`,
+                        coverImageUrl: l.coverImageUrl,
+                        title: l.title,
+                        baseNormalPrice,
                       };
                     })}
+                  optionRender={(opt) => {
+                    const d = opt.data as {
+                      coverImageUrl?: string | null;
+                      title?: string;
+                      baseNormalPrice?: number;
+                    };
+                    return (
+                      <div className="flex items-center gap-2 py-0.5">
+                        {d.coverImageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={d.coverImageUrl}
+                            alt={d.title || ""}
+                            className="h-7 w-10 shrink-0 rounded border border-white/15 object-cover"
+                          />
+                        ) : (
+                          <span className="h-7 w-10 shrink-0 rounded border border-white/15 bg-white/5" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-semibold">{d.title}</div>
+                          <div className="text-[11px] text-[var(--amber)]">
+                            Giá gốc: {formatVnd(d.baseNormalPrice || 0)}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }}
                 />
               </div>
               <div className="md:col-span-3">
@@ -1534,6 +1606,46 @@ export function AdminMarketingAndReviewsPanel({
               </div>
             </div>
 
+            {(() => {
+              const selectedManual = laptops.find((l) => l.id === fsLaptopId);
+              if (!selectedManual) return null;
+              const basePrice =
+                selectedManual.flashSaleBackupPrice ?? selectedManual.price;
+              return (
+                <Link
+                  href={`/laptop/${selectedManual.slug}`}
+                  target="_blank"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-cyan-400/35 bg-cyan-500/10 p-2.5 hover:border-cyan-400 transition-colors group"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {selectedManual.coverImageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={selectedManual.coverImageUrl}
+                        alt={selectedManual.title}
+                        className="h-10 w-14 shrink-0 rounded border border-[var(--border)] object-cover bg-black/30"
+                      />
+                    ) : (
+                      <span className="flex h-10 w-14 shrink-0 items-center justify-center rounded border border-[var(--border)] bg-[var(--surface-2)] text-[10px] text-[var(--muted)]">
+                        N/A
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="truncate font-hud text-xs font-bold text-[var(--text)] group-hover:text-[var(--cyan)] transition-colors">
+                        {selectedManual.title}
+                      </div>
+                      <div className="text-[11px] text-[var(--muted)]">
+                        Giá gốc: <span className="font-semibold text-[var(--amber)]">{formatVnd(basePrice)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded border border-cyan-400/40 bg-cyan-500/15 px-2 py-1 font-hud text-[11px] font-semibold text-[var(--cyan)] shrink-0">
+                    Xem máy <ExternalLink className="h-3 w-3" />
+                  </span>
+                </Link>
+              );
+            })()}
+
             {flashItems.length > 0 && (
               <div className="space-y-2 pt-2">
                 <div className="font-hud text-xs font-bold text-[var(--muted)]">
@@ -1547,31 +1659,35 @@ export function AdminMarketingAndReviewsPanel({
                         key={it.id}
                         className="flex items-center justify-between gap-2.5 rounded-xl border border-red-500/30 bg-[var(--surface-2)] px-3 py-2.5"
                       >
-                        {it.coverImageUrl && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPreviewImg({
-                                url: it.coverImageUrl as string,
-                                title: it.title,
-                              })
-                            }
-                            title="Bấm để xem ảnh lớn"
-                            className="h-11 w-16 shrink-0 overflow-hidden rounded-lg border border-[var(--border)] cursor-zoom-in hover:border-cyan-400"
-                          >
+                        <Link
+                          href={`/laptop/${it.slug}`}
+                          target="_blank"
+                          title={`Mở trang ${it.title}`}
+                          className="h-11 w-16 shrink-0 overflow-hidden rounded-lg border border-[var(--border)] bg-black/30 hover:border-cyan-400 transition-colors flex items-center justify-center"
+                        >
+                          {it.coverImageUrl ? (
                             <SmartMedia
                               src={it.coverImageUrl}
                               alt={it.title}
                               compact
                               className="h-full w-full"
                             />
-                          </button>
-                        )}
+                          ) : (
+                            <span className="text-[10px] text-[var(--muted)]">N/A</span>
+                          )}
+                        </Link>
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs font-bold text-[var(--text)] truncate">
-                              {it.title}
-                            </span>
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <Tooltip title={it.title}>
+                              <Link
+                                href={`/laptop/${it.slug}`}
+                                target="_blank"
+                                className="inline-flex items-center gap-1 min-w-0 max-w-full text-xs font-bold text-[var(--text)] hover:text-[var(--cyan)] transition-colors"
+                              >
+                                <span className="truncate">{it.title}</span>
+                                <ExternalLink className="h-3 w-3 shrink-0 text-[var(--cyan)] opacity-75" />
+                              </Link>
+                            </Tooltip>
                             <span
                               className={`rounded px-1.5 py-0.5 font-hud text-[9.5px] font-bold ${
                                 isAutoJob

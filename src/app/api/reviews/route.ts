@@ -25,7 +25,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const reviews = await prisma.laptopReview.findMany({
-      include: { laptop: { select: { title: true, slug: true } } },
+      include: {
+        laptop: { select: { title: true, slug: true, coverImageUrl: true } },
+      },
       orderBy: { createdAt: "desc" },
     });
     return NextResponse.json({ reviews });

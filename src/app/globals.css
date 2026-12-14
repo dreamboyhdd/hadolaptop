@@ -1202,16 +1202,30 @@ select:-webkit-autofill:focus {
 }
 
 /* Compact checkbox & STT columns in Admin tables */
-.ant-table-wrapper .ant-table-selection-column {
-  width: 32px !important;
-  min-width: 32px !important;
-  max-width: 32px !important;
-  padding-left: 6px !important;
-  padding-right: 4px !important;
+.ant-table-wrapper .ant-table-container table > colgroup > col.ant-table-selection-col {
+  width: 28px !important;
+  min-width: 28px !important;
 }
 
-.ant-table-wrapper .admin-stt-col {
-  padding-left: 4px !important;
-  padding-right: 4px !important;
-  white-space: nowrap;
+.ant-table-wrapper .ant-table-thead > tr > th.ant-table-selection-column,
+.ant-table-wrapper .ant-table-tbody > tr > td.ant-table-selection-column {
+  width: 28px !important;
+  min-width: 28px !important;
+  max-width: 28px !important;
+  padding: 4px 2px !important;
+  text-align: center !important;
+}
+
+.ant-table-wrapper .ant-table-container table > colgroup > col.ant-table-selection-col + col {
+  width: 30px !important;
+  min-width: 30px !important;
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th.admin-stt-col,
+.ant-table-wrapper .ant-table-tbody > tr > td.admin-stt-col {
+  width: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
+  padding: 4px 1px !important;
+  white-space: nowrap !important;
 }

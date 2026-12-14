@@ -44,7 +44,15 @@ export async function GET(req: NextRequest) {
 
   const orders = await prisma.order.findMany({
     where: status ? { status } : undefined,
-    include: { items: true },
+    include: {
+      items: {
+        include: {
+          laptop: {
+            select: { slug: true, coverImageUrl: true, title: true },
+          },
+        },
+      },
+    },
     orderBy: { createdAt: "desc" },
   });
 

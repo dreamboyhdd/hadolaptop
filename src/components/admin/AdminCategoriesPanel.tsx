@@ -101,7 +101,7 @@ export function AdminCategoriesPanel({
     {
       title: "STT",
       key: "stt",
-      width: 40,
+      width: 24,
       align: "center",
       className: "admin-stt-col",
       render: (_, __, idx) => (
@@ -178,20 +178,20 @@ export function AdminCategoriesPanel({
       width: 210,
       align: "right",
       render: (_, cat) => (
-        <div className="flex items-center justify-end gap-1.5">
+        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
           <Link
             href={`/laptop?category=${cat.slug}`}
             target="_blank"
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-hud text-[11px] text-[var(--cyan)] hover:border-cyan-400"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 font-hud text-[11px] text-[var(--cyan)] hover:border-cyan-400 whitespace-nowrap"
           >
-            <ExternalLink className="h-3 w-3" /> Shop
+            <ExternalLink className="h-3 w-3 shrink-0" /> Shop
           </Link>
           <button
             type="button"
             onClick={() => onEditCategory(cat)}
-            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/10 px-2.5 py-1 font-hud text-[11px] font-bold text-[var(--amber)] hover:bg-amber-500/20 cursor-pointer"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/10 px-2.5 font-hud text-[11px] font-bold text-[var(--amber)] hover:bg-amber-500/20 cursor-pointer whitespace-nowrap"
           >
-            <Edit3 className="h-3 w-3" /> Sửa
+            <Edit3 className="h-3 w-3 shrink-0" /> Sửa
           </button>
           <button
             type="button"

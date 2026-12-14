@@ -1,11 +1,14 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Input, Modal, Select, Table, Tag } from "antd";
+import Link from "next/link";
+import { Input, Modal, Select, Table, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   CheckCircle2,
+  ExternalLink,
   Eye,
+  Laptop,
   Phone,
   RefreshCw,
   Search,
@@ -47,6 +50,11 @@ export interface AdminOrderRow {
     quantity: number;
     upgradeSummary?: string;
     unitExtraPrice?: number;
+    laptop?: {
+      slug: string;
+      coverImageUrl: string | null;
+      title: string;
+    } | null;
   }>;
 }
 
@@ -202,7 +210,7 @@ export function AdminOrdersPanel({
     {
       title: "STT",
       key: "stt",
-      width: 40,
+      width: 24,
       align: "center",
       className: "admin-stt-col",
       render: (_, __, idx) => (
@@ -266,15 +274,48 @@ export function AdminOrdersPanel({
     {
       title: "Sản phẩm & Tổng tiền",
       key: "items",
-      width: 260,
       sorter: (a, b) => a.totalAmount - b.totalAmount,
       render: (_, o) => (
-        <div className="space-y-1 text-xs">
-          {o.items.slice(0, 2).map((it) => (
-            <div key={it.id} className="text-[var(--text)] line-clamp-1">
-              • {it.titleSnapshot} (x{it.quantity})
-            </div>
-          ))}
+        <div className="space-y-1.5 text-xs">
+          {o.items.slice(0, 2).map((it) => {
+            const inner = (
+              <div className="flex items-center gap-2 min-w-0 group">
+                {it.laptop?.coverImageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={it.laptop.coverImageUrl}
+                    alt={it.titleSnapshot}
+                    loading="lazy"
+                    className="h-8 w-11 shrink-0 rounded border border-[var(--border)] object-cover bg-black/30"
+                  />
+                ) : (
+                  <span className="flex h-8 w-11 shrink-0 items-center justify-center rounded border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]">
+                    <Laptop className="h-3.5 w-3.5" />
+                  </span>
+                )}
+                <Tooltip title={`${it.titleSnapshot} (x${it.quantity})`}>
+                  <span className="text-[var(--text)] group-hover:text-[var(--cyan)] transition-colors truncate flex-1 min-w-0">
+                    {it.titleSnapshot} (x{it.quantity})
+                  </span>
+                </Tooltip>
+                {it.laptop?.slug && (
+                  <ExternalLink className="h-3 w-3 shrink-0 text-[var(--cyan)] opacity-70 group-hover:opacity-100" />
+                )}
+              </div>
+            );
+            return it.laptop?.slug ? (
+              <Link
+                key={it.id}
+                href={`/laptop/${it.laptop.slug}`}
+                target="_blank"
+                className="block"
+              >
+                {inner}
+              </Link>
+            ) : (
+              <div key={it.id}>{inner}</div>
+            );
+          })}
           {o.items.length > 2 && (
             <div className="text-[10.5px] text-[var(--muted)]">
               + {o.items.length - 2} sản phẩm khác...
@@ -344,25 +385,25 @@ export function AdminOrdersPanel({
     {
       title: "Thao tác",
       key: "actions",
-      width: 130,
+      width: 150,
       align: "right",
       render: (_, o) => (
-        <div className="flex items-center justify-end gap-1.5">
+        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
           <button
             type="button"
             onClick={() => setDetailOrder(o)}
-            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-500/10 px-2.5 py-1 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors cursor-pointer"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-500/10 px-2.5 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Eye className="h-3 w-3" />
+            <Eye className="h-3 w-3 shrink-0" />
             Chi tiết
           </button>
           <button
             type="button"
             onClick={() => setDeleteTarget(o)}
             aria-label={`Xóa đơn #${o.orderCode}`}
-            className="inline-flex items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 p-1.5 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-3.5 w-3.5 shrink-0" />
           </button>
         </div>
       ),
@@ -525,10 +566,12 @@ export function AdminOrdersPanel({
         <Table<AdminOrderRow>
           rowKey="id"
           size="middle"
+          tableLayout="fixed"
           loading={reloading}
           columns={columns}
           dataSource={filteredOrders}
           rowSelection={{
+            columnWidth: 28,
             selectedRowKeys: selectedIds,
             onChange: (keys) => setSelectedIds(keys.map(String)),
           }}

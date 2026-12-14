@@ -347,7 +347,7 @@ export function AdminCustomersPanel({
     {
       title: "STT",
       key: "stt",
-      width: 40,
+      width: 24,
       align: "center",
       className: "admin-stt-col",
       render: (_, __, idx) => (
@@ -484,13 +484,13 @@ export function AdminCustomersPanel({
       align: "right",
       render: (_, r) =>
         r.isRegistered ? (
-          <div className="flex items-center justify-end gap-1.5">
+          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
             <button
               type="button"
               onClick={() => openDetailModal(r)}
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-500/10 px-2.5 py-1 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors cursor-pointer"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-500/10 px-2.5 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Eye className="h-3 w-3" />
+              <Eye className="h-3 w-3 shrink-0" />
               Hồ sơ
             </button>
             <button

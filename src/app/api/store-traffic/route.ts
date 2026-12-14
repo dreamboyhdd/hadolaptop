@@ -8,6 +8,7 @@ import {
   extractClientIp,
   getPublicVisitStats,
   isLikelyBotUserAgent,
+  normalizeClientIp,
   parseDeviceLabel,
   resolveGeoFromIp,
   shouldIgnoreIpTracking,
@@ -218,6 +219,19 @@ export async function DELETE(req: NextRequest) {
     const session = await getAdminSession();
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const ipParam = req.nextUrl.searchParams.get("ip")?.trim();
+    if (ipParam) {
+      const cleanIp = normalizeClientIp(ipParam);
+      if (!cleanIp || cleanIp === "unknown") {
+        return NextResponse.json({ error: "Địa chỉ IP không hợp lệ." }, { status: 400 });
+      }
+      const where = cleanIp.endsWith("*")
+        ? { ipAddress: { startsWith: cleanIp.slice(0, -1) } }
+        : { ipAddress: cleanIp };
+      const result = await prisma.siteVisitLog.deleteMany({ where });
+      return NextResponse.json({ ok: true, deletedCount: result.count, ip: cleanIp });
     }
 
     const mode = req.nextUrl.searchParams.get("mode") || "older30d";

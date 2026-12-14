@@ -1454,7 +1454,7 @@ export function AdminDashboardClient({
     {
       title: "STT",
       key: "stt",
-      width: 40,
+      width: 24,
       align: "center",
       className: "admin-stt-col",
       render: (_, __, idx) => (
@@ -1509,9 +1509,11 @@ export function AdminDashboardClient({
               )}
               <span className="text-[11px] text-[var(--muted)]">{l.brand}</span>
             </div>
-            <div className="mt-1 font-hud text-xs sm:text-sm font-bold text-[var(--text)] line-clamp-1">
-              {l.title}
-            </div>
+            <Tooltip title={l.title}>
+              <div className="mt-1 font-hud text-xs sm:text-sm font-bold text-[var(--text)] truncate">
+                {l.title}
+              </div>
+            </Tooltip>
             <div className="text-[11px] text-[var(--muted)] truncate">
               {[l.cpu?.split("(")[0].trim(), l.ram?.split("(")[0].trim(), l.ssd?.split("(")[0].trim()]
                 .filter(Boolean)
@@ -1647,7 +1649,7 @@ export function AdminDashboardClient({
     {
       title: "STT",
       key: "stt",
-      width: 40,
+      width: 24,
       align: "center",
       className: "admin-stt-col",
       render: (_, __, idx) => (

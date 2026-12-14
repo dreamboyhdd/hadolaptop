@@ -44,7 +44,15 @@ export default async function AdminPage() {
       },
     }),
     prisma.order.findMany({
-      include: { items: true },
+      include: {
+        items: {
+          include: {
+            laptop: {
+              select: { slug: true, coverImageUrl: true, title: true },
+            },
+          },
+        },
+      },
       orderBy: { createdAt: "desc" },
     }),
     prisma.imageSlot.findMany({

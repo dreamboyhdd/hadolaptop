@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Input, Select, Table, Tag } from "antd";
+import { Input, Modal, Select, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   Activity,
@@ -22,6 +22,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
+import { BulkSelectionBar } from "./BulkSelectionBar";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
 import { formatDateTimeVi } from "@/lib/format";
 
@@ -83,6 +84,13 @@ export function AdminAnalyticsPanel({
   >("ALL");
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [deletingBulk, setDeletingBulk] = useState(false);
+  const [deleteIpTarget, setDeleteIpTarget] = useState<string | null>(null);
+  const [deleteIpModalOpen, setDeleteIpModalOpen] = useState(false);
+  const [deleteIpInput, setDeleteIpInput] = useState("");
+  const [deletingByIp, setDeletingByIp] = useState(false);
   const [currentAdminIp, setCurrentAdminIp] = useState("");
   const [ignoredIps, setIgnoredIps] = useState<string[]>([]);
   const [savingIgnoredIps, setSavingIgnoredIps] = useState(false);
@@ -191,6 +199,68 @@ export function AdminAnalyticsPanel({
     }
   };
 
+  const handleDeleteByIp = async (targetIp: string) => {
+    const clean = targetIp.trim();
+    if (!clean) {
+      notify("err", "Vui lòng nhập địa chỉ IP cần xóa log.");
+      return;
+    }
+    setDeletingByIp(true);
+    try {
+      const res = await fetch(
+        `/api/store-traffic?ip=${encodeURIComponent(clean)}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        }
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        notify("err", data?.error || "Không thể xóa log theo IP.");
+        return;
+      }
+      notify(
+        "ok",
+        `Đã xóa ${data?.deletedCount ?? 0} bản ghi truy cập của IP ${data?.ip || clean}.`
+      );
+      setDeleteIpTarget(null);
+      setDeleteIpModalOpen(false);
+      setDeleteIpInput("");
+      setSelectedIds([]);
+      await loadAnalytics();
+    } catch {
+      notify("err", "Lỗi kết nối khi xóa log theo IP.");
+    } finally {
+      setDeletingByIp(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setDeletingBulk(true);
+    try {
+      const res = await fetch("/api/admin/store-traffic/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ ids: selectedIds }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        notify("err", data?.error || "Không thể xóa hàng loạt lượt truy cập.");
+        return;
+      }
+      notify("ok", `Đã xóa ${data?.deletedCount ?? selectedIds.length} lượt truy cập.`);
+      setSelectedIds([]);
+      setBulkDeleteOpen(false);
+      await loadAnalytics();
+    } catch {
+      notify("err", "Lỗi kết nối khi xóa lượt truy cập.");
+    } finally {
+      setDeletingBulk(false);
+    }
+  };
+
   const handleClearOldLogs = async () => {
     setClearing(true);
     try {
@@ -221,7 +291,7 @@ export function AdminAnalyticsPanel({
     {
       title: "STT",
       key: "stt",
-      width: 40,
+      width: 24,
       align: "center",
       className: "admin-stt-col",
       render: (_, __, idx) => (
@@ -291,19 +361,31 @@ export function AdminAnalyticsPanel({
                 {r.ipAddress}
               </span>
               {r.ipAddress && (
-                <button
-                  type="button"
-                  disabled={savingIgnoredIps || isIgnored}
-                  onClick={() => saveIgnoredIps([...ignoredIps, r.ipAddress])}
-                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-hud text-[10px] font-semibold border transition-colors ${
-                    isIgnored
-                      ? "border-amber-400/40 bg-amber-500/15 text-[var(--amber)] cursor-default"
-                      : "border-white/15 bg-white/5 text-[var(--muted)] hover:border-amber-400/50 hover:text-[var(--amber)] cursor-pointer"
-                  }`}
-                >
-                  <Ban className="h-2.5 w-2.5" />
-                  {isIgnored ? "Đang chặn" : "Chặn IP"}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={savingIgnoredIps || isIgnored}
+                    onClick={() => saveIgnoredIps([...ignoredIps, r.ipAddress])}
+                    className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-hud text-[10px] font-semibold border transition-colors ${
+                      isIgnored
+                        ? "border-amber-400/40 bg-amber-500/15 text-[var(--amber)] cursor-default"
+                        : "border-white/15 bg-white/5 text-[var(--muted)] hover:border-amber-400/50 hover:text-[var(--amber)] cursor-pointer"
+                    }`}
+                  >
+                    <Ban className="h-2.5 w-2.5" />
+                    {isIgnored ? "Đang chặn" : "Chặn IP"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingByIp}
+                    onClick={() => setDeleteIpTarget(r.ipAddress)}
+                    title={`Xóa tất cả log của IP ${r.ipAddress}`}
+                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-hud text-[10px] font-semibold border border-red-500/35 bg-red-500/10 text-red-300 hover:bg-red-500/20 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="h-2.5 w-2.5" />
+                    Xóa log
+                  </button>
+                </>
               )}
             </div>
             <div className="flex items-center gap-1 text-xs text-[var(--text)]">
@@ -377,6 +459,16 @@ export function AdminAnalyticsPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteIpInput(currentAdminIp || "");
+              setDeleteIpModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 font-hud text-xs font-semibold text-[var(--amber)] hover:bg-amber-500/20 transition-colors cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Xóa log theo IP
+          </button>
           <button
             type="button"
             onClick={() => setClearModalOpen(true)}
@@ -498,7 +590,7 @@ export function AdminAnalyticsPanel({
             placeholder="Nhập IP muốn loại trừ rồi nhấn Enter (vd: 127.0.0.1, ::1, 192.168.1.*)"
             className="flex-1"
             open={false}
-            suffixIcon={null}
+            suffix={null}
           />
           <button
             type="button"
@@ -589,6 +681,14 @@ export function AdminAnalyticsPanel({
         </div>
       </div>
 
+      <BulkSelectionBar
+        selectedCount={selectedIds.length}
+        itemLabel="lượt truy cập"
+        onClear={() => setSelectedIds([])}
+        onBulkDelete={() => setBulkDeleteOpen(true)}
+        deleting={deletingBulk}
+      />
+
       {/* Table */}
       <div className="hud-frame rounded-xl overflow-hidden p-2 sm:p-3">
         <Table<VisitLogRow>
@@ -597,6 +697,12 @@ export function AdminAnalyticsPanel({
           loading={loading}
           columns={columns}
           dataSource={filteredLogs}
+          rowSelection={{
+            columnWidth: 28,
+            selectedRowKeys: selectedIds,
+            preserveSelectedRowKeys: true,
+            onChange: (keys) => setSelectedIds(keys.map(String)),
+          }}
           scroll={{ x: 960 }}
           pagination={{
             current: tablePage,
@@ -621,6 +727,66 @@ export function AdminAnalyticsPanel({
           }}
         />
       </div>
+
+      <DeleteConfirmModal
+        open={Boolean(deleteIpTarget)}
+        title={`Xóa toàn bộ log của IP ${deleteIpTarget || ""}?`}
+        description={`Tất cả lịch sử truy cập của địa chỉ IP "${deleteIpTarget || ""}" sẽ bị xóa khỏi thống kê.`}
+        loading={deletingByIp}
+        onCancel={() => setDeleteIpTarget(null)}
+        onConfirm={() => deleteIpTarget && handleDeleteByIp(deleteIpTarget)}
+      />
+
+      <Modal
+        open={deleteIpModalOpen}
+        centered
+        destroyOnHidden
+        title="Xóa lịch sử truy cập theo IP"
+        onCancel={() => setDeleteIpModalOpen(false)}
+        onOk={() => handleDeleteByIp(deleteIpInput)}
+        confirmLoading={deletingByIp}
+        okText="Xóa tất cả log của IP này"
+        cancelText="Hủy"
+        okButtonProps={{ danger: true }}
+      >
+        <div className="space-y-3 py-2">
+          <p className="text-xs text-[var(--muted)]">
+            Nhập địa chỉ IP cần xóa sạch lịch sử truy cập (hỗ trợ cả dải IP như <code>192.168.1.*</code>).
+          </p>
+          <Input
+            value={deleteIpInput}
+            onChange={(e) => setDeleteIpInput(e.target.value)}
+            placeholder="Ví dụ: 127.0.0.1 hoặc ::1 hoặc 113.161.10.25"
+            onPressEnter={() => handleDeleteByIp(deleteIpInput)}
+          />
+          {ignoredIps.length > 0 && (
+            <div className="space-y-1">
+              <div className="text-[11px] text-[var(--muted)]">Chọn nhanh từ IP đang chặn:</div>
+              <div className="flex flex-wrap gap-1.5">
+                {ignoredIps.map((ip) => (
+                  <button
+                    key={ip}
+                    type="button"
+                    onClick={() => setDeleteIpInput(ip)}
+                    className="rounded border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-[var(--amber)] hover:bg-amber-500/20 cursor-pointer"
+                  >
+                    {ip}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      <DeleteConfirmModal
+        open={bulkDeleteOpen}
+        title={`Xóa ${selectedIds.length} lượt truy cập đã chọn?`}
+        description="Các bản ghi lượt truy cập đã chọn sẽ bị xóa vĩnh viễn khỏi lịch sử thống kê."
+        loading={deletingBulk}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={handleBulkDelete}
+      />
 
       <DeleteConfirmModal
         open={clearModalOpen}
