@@ -9,6 +9,7 @@ interface BulkSelectionBarProps {
   onClear: () => void;
   onBulkDelete: () => void;
   deleting?: boolean;
+  extraActions?: React.ReactNode;
 }
 
 export function BulkSelectionBar({
@@ -17,6 +18,7 @@ export function BulkSelectionBar({
   onClear,
   onBulkDelete,
   deleting = false,
+  extraActions,
 }: BulkSelectionBarProps) {
   if (selectedCount <= 0) return null;
 
@@ -32,7 +34,8 @@ export function BulkSelectionBar({
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {extraActions}
         <button
           type="button"
           onClick={onClear}

@@ -427,6 +427,7 @@ export function AdminDashboardClient({
   const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [deletingItem, setDeletingItem] = useState(false);
+  const [compressingMedia, setCompressingMedia] = useState(false);
   const [scanningOrphans, setScanningOrphans] = useState(false);
   const [cleaningOrphans, setCleaningOrphans] = useState(false);
   const [orphanScanResult, setOrphanScanResult] = useState<{
@@ -708,19 +709,63 @@ export function AdminDashboardClient({
   const [slots, setSlots] = useState<ImageSlotRow[]>(initialSlots);
   const [assets, setAssets] = useState<MediaAssetRow[]>(initialAssets);
   const [cdnSearch, setCdnSearch] = useState("");
+  const [cdnCompressionFilter, setCdnCompressionFilter] = useState<
+    "all" | "uncompressed" | "compressed"
+  >("all");
   const [cdnPage, setCdnPage] = useState(1);
   const [cdnPageSize, setCdnPageSize] = useState(15);
 
+  const getAssetCompressionStatus = useCallback(
+    (a: MediaAssetRow): "compressed" | "uncompressed" | "other" => {
+      const mime = (a.mimeType || "").toLowerCase();
+      const name = (a.filename || "").toLowerCase();
+      if (mime === "image/webp" || name.endsWith(".webp")) return "compressed";
+      if (mime === "image/gif" || mime === "image/avif" || mime === "image/svg+xml") {
+        return "other";
+      }
+      return "uncompressed";
+    },
+    []
+  );
+
+  const cdnCompressionStats = useMemo(() => {
+    let compressedCount = 0;
+    const uncompressedIds: string[] = [];
+    for (const a of assets) {
+      const st = getAssetCompressionStatus(a);
+      if (st === "compressed") compressedCount += 1;
+      else if (st === "uncompressed") uncompressedIds.push(a.id);
+    }
+    return {
+      compressedCount,
+      uncompressedCount: uncompressedIds.length,
+      uncompressedIds,
+    };
+  }, [assets, getAssetCompressionStatus]);
+
   const filteredAssets = useMemo(() => {
     const q = cdnSearch.trim().toLowerCase();
-    if (!q) return assets;
-    return assets.filter(
-      (a) =>
+    return assets.filter((a) => {
+      if (cdnCompressionFilter !== "all") {
+        const st = getAssetCompressionStatus(a);
+        if (cdnCompressionFilter === "compressed" && st !== "compressed") return false;
+        if (cdnCompressionFilter === "uncompressed" && st !== "uncompressed") return false;
+      }
+      if (!q) return true;
+      return (
         a.filename.toLowerCase().includes(q) ||
         a.altText.toLowerCase().includes(q) ||
         a.provider.toLowerCase().includes(q)
-    );
-  }, [assets, cdnSearch]);
+      );
+    });
+  }, [assets, cdnSearch, cdnCompressionFilter, getAssetCompressionStatus]);
+
+  const selectedUncompressedIds = useMemo(() => {
+    const selectedSet = new Set(selectedCdnIds);
+    return assets
+      .filter((a) => selectedSet.has(a.id) && getAssetCompressionStatus(a) === "uncompressed")
+      .map((a) => a.id);
+  }, [assets, selectedCdnIds, getAssetCompressionStatus]);
 
   const totalCdnPages = Math.max(1, Math.ceil(filteredAssets.length / cdnPageSize));
   const safeCdnPage = Math.min(cdnPage, totalCdnPages);
@@ -1178,6 +1223,49 @@ export function AdminDashboardClient({
       notify("err", "Lỗi kết nối khi quét ảnh rác CDN.");
     } finally {
       setScanningOrphans(false);
+    }
+  };
+
+  const handleCompressAssets = async (targetIds: string[]) => {
+    if (targetIds.length === 0) {
+      notify("err", "Không có ảnh chưa nén nào được chọn.");
+      return;
+    }
+    setCompressingMedia(true);
+    try {
+      const res = await fetch("/api/admin/media/compress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assetIds: targetIds }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        notify("err", data?.error || "Nén ảnh WebP thất bại.");
+        return;
+      }
+      const updatedList = Array.isArray(data.updatedAssets)
+        ? (data.updatedAssets as MediaAssetRow[])
+        : [];
+      if (updatedList.length > 0) {
+        const updatedMap = new Map(updatedList.map((u) => [u.id, u]));
+        setAssets((prev) => prev.map((a) => updatedMap.get(a.id) || a));
+        setSelectedCdnIds((prev) => prev.filter((id) => !updatedMap.has(id)));
+      }
+      if ((data.compressedCount || 0) > 0) {
+        const savedText = formatBytes(data.savedBytes || 0);
+        notify(
+          "ok",
+          `Đã nén ${data.compressedCount} ảnh sang WebP, tiết kiệm ${savedText}!`
+        );
+      } else if ((data.failedCount || 0) > 0) {
+        notify("err", data.errors?.[0] || "Không thể nén ảnh đã chọn.");
+      } else {
+        notify("ok", "Các ảnh đã chọn đều đã ở định dạng tối ưu.");
+      }
+    } catch {
+      notify("err", "Lỗi kết nối khi nén ảnh WebP.");
+    } finally {
+      setCompressingMedia(false);
     }
   };
 
@@ -1784,13 +1872,40 @@ export function AdminDashboardClient({
       title: "Dung lượng",
       dataIndex: "sizeBytes",
       key: "sizeBytes",
-      width: 115,
+      width: 110,
       sorter: (a, b) => a.sizeBytes - b.sizeBytes,
       render: (sizeBytes: number) => (
         <span className="font-mono text-xs text-[var(--muted)]">
           {formatBytes(sizeBytes)}
         </span>
       ),
+    },
+    {
+      title: "Trạng thái WebP",
+      key: "compressionStatus",
+      width: 130,
+      render: (_, a) => {
+        const status = getAssetCompressionStatus(a);
+        if (status === "compressed") {
+          return (
+            <Tag color="green" className="!m-0">
+              Đã nén WebP
+            </Tag>
+          );
+        }
+        if (status === "other") {
+          return (
+            <Tag color="default" className="!m-0">
+              Định dạng gốc
+            </Tag>
+          );
+        }
+        return (
+          <Tag color="gold" className="!m-0">
+            Chưa nén
+          </Tag>
+        );
+      },
     },
     {
       title: "Ngày tải lên",
@@ -1808,30 +1923,44 @@ export function AdminDashboardClient({
     {
       title: "Thao tác",
       key: "actions",
-      width: 145,
+      width: 210,
       fixed: "right",
-      render: (_, a) => (
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              navigator.clipboard?.writeText(a.url);
-              notify("ok", "Đã copy link ảnh!");
-            }}
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-[11px] text-[var(--cyan)] hover:border-cyan-400"
-          >
-            <Copy className="h-3 w-3" /> Copy
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDeleteAsset(a.id)}
-            aria-label={`Xóa ${a.filename}`}
-            className="inline-flex items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 p-1.5 text-red-400 hover:bg-red-500/20"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      ),
+      render: (_, a) => {
+        const isUncompressed = getAssetCompressionStatus(a) === "uncompressed";
+        return (
+          <div className="flex items-center gap-1.5">
+            {isUncompressed && (
+              <button
+                type="button"
+                disabled={compressingMedia}
+                onClick={() => handleCompressAssets([a.id])}
+                title="Chuyển ảnh này sang WebP & tự động cập nhật mọi link đang dùng"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--teal)]/50 bg-[var(--teal)]/12 px-2 py-1 text-[11px] font-semibold text-[var(--teal)] hover:bg-[var(--teal)]/20 disabled:opacity-50"
+              >
+                <Sparkles className="h-3 w-3" /> Nén
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(a.url);
+                notify("ok", "Đã copy link ảnh!");
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-[11px] text-[var(--cyan)] hover:border-cyan-400"
+            >
+              <Copy className="h-3 w-3" /> Copy
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDeleteAsset(a.id)}
+              aria-label={`Xóa ${a.filename}`}
+              className="inline-flex items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 p-1.5 text-red-400 hover:bg-red-500/20"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      },
     },
   ];
 
@@ -2597,12 +2726,14 @@ export function AdminDashboardClient({
                   </h2>
                   <p className="text-xs text-[var(--muted)]">
                     Provider hiện tại: <strong className="uppercase text-[var(--cyan)]">{setting.cdnProvider}</strong>
-                    {cdnSearch.trim() && ` • Khớp bộ lọc: ${filteredAssets.length} ảnh`}
+                    {" • "}Đã nén WebP: <strong className="text-[var(--teal)]">{cdnCompressionStats.compressedCount}</strong>
+                    {" • "}Chưa nén: <strong className="text-[var(--amber)]">{cdnCompressionStats.uncompressedCount}</strong>
+                    {(cdnSearch.trim() || cdnCompressionFilter !== "all") && ` • Khớp bộ lọc: ${filteredAssets.length} ảnh`}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative w-52 sm:w-60">
+                  <div className="relative w-48 sm:w-56">
                     <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--muted)]" />
                     <input
                       type="text"
@@ -2615,6 +2746,46 @@ export function AdminDashboardClient({
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] pl-8 pr-3 py-2 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
                     />
                   </div>
+
+                  <Select<"all" | "uncompressed" | "compressed">
+                    value={cdnCompressionFilter}
+                    onChange={(val) => {
+                      setCdnCompressionFilter(val);
+                      setCdnPage(1);
+                    }}
+                    className="min-w-[165px]"
+                    options={[
+                      { value: "all", label: `Tất cả (${assets.length})` },
+                      {
+                        value: "uncompressed",
+                        label: `Chưa nén (${cdnCompressionStats.uncompressedCount})`,
+                      },
+                      {
+                        value: "compressed",
+                        label: `Đã nén WebP (${cdnCompressionStats.compressedCount})`,
+                      },
+                    ]}
+                  />
+
+                  {cdnCompressionStats.uncompressedCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCdnCompressionFilter("uncompressed");
+                        setCdnPage(1);
+                        setSelectedCdnIds(cdnCompressionStats.uncompressedIds);
+                        notify(
+                          "ok",
+                          `Đã chọn ${cdnCompressionStats.uncompressedCount} ảnh chưa nén. Bấm "Nén WebP" để xử lý.`
+                        );
+                      }}
+                      title="Lọc và chọn toàn bộ ảnh JPG/PNG chưa nén WebP"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--teal)]/50 bg-[var(--teal)]/12 px-3 py-2 font-hud text-xs font-bold text-[var(--teal)] hover:bg-[var(--teal)]/20 transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Chọn chưa nén ({cdnCompressionStats.uncompressedCount})
+                    </button>
+                  )}
 
                   {/* View Mode Switcher: Table (AntD) vs Grid */}
                   <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-0.5">
@@ -2676,7 +2847,22 @@ export function AdminDashboardClient({
                 itemLabel="ảnh CDN"
                 onClear={() => setSelectedCdnIds([])}
                 onBulkDelete={handleBulkDeleteAssets}
-                deleting={deletingItem}
+                deleting={deletingItem || compressingMedia}
+                extraActions={
+                  selectedUncompressedIds.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => handleCompressAssets(selectedUncompressedIds)}
+                      disabled={compressingMedia || deletingItem}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--teal)]/60 bg-[var(--teal)]/15 px-3.5 py-1.5 font-hud text-xs font-bold text-[var(--teal)] hover:bg-[var(--teal)] hover:text-slate-950 transition-colors disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {compressingMedia
+                        ? "Đang nén WebP..."
+                        : `Nén WebP (${selectedUncompressedIds.length} ảnh)`}
+                    </button>
+                  ) : null
+                }
               />
 
               {filteredAssets.length === 0 ? (
@@ -2789,21 +2975,54 @@ export function AdminDashboardClient({
                             <span className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 font-hud text-[9px] uppercase text-cyan-300">
                               {a.provider}
                             </span>
+                            {(() => {
+                              const st = getAssetCompressionStatus(a);
+                              return (
+                                <span
+                                  className={`absolute left-1.5 bottom-1 rounded px-1.5 py-0.5 font-hud text-[9px] font-bold ${
+                                    st === "compressed"
+                                      ? "bg-emerald-500/85 text-slate-950"
+                                      : st === "uncompressed"
+                                      ? "bg-amber-400/90 text-slate-950"
+                                      : "bg-slate-700/85 text-slate-100"
+                                  }`}
+                                >
+                                  {st === "compressed"
+                                    ? "WebP"
+                                    : st === "uncompressed"
+                                    ? "Chưa nén"
+                                    : "Gốc"}
+                                </span>
+                              );
+                            })()}
                           </div>
                           <div className="truncate text-[11px] font-medium text-[var(--text)]" title={a.filename}>
                             {a.filename}
                           </div>
                           <div className="flex items-center justify-between gap-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard?.writeText(a.url);
-                                notify("ok", "Đã copy link ảnh!");
-                              }}
-                              className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-1 text-[10px] text-[var(--cyan)] hover:border-cyan-400"
-                            >
-                              <Copy className="h-3 w-3" /> Copy URL
-                            </button>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(a.url);
+                                  notify("ok", "Đã copy link ảnh!");
+                                }}
+                                className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-1 text-[10px] text-[var(--cyan)] hover:border-cyan-400"
+                              >
+                                <Copy className="h-3 w-3" /> Copy
+                              </button>
+                              {getAssetCompressionStatus(a) === "uncompressed" && (
+                                <button
+                                  type="button"
+                                  disabled={compressingMedia}
+                                  onClick={() => handleCompressAssets([a.id])}
+                                  title="Nén sang WebP"
+                                  className="inline-flex items-center gap-1 rounded border border-[var(--teal)]/50 bg-[var(--teal)]/12 px-2 py-1 text-[10px] font-semibold text-[var(--teal)] hover:bg-[var(--teal)]/20 disabled:opacity-50"
+                                >
+                                  <Sparkles className="h-3 w-3" /> Nén
+                                </button>
+                              )}
+                            </div>
                             <button
                               type="button"
                               onClick={() => handleDeleteAsset(a.id)}

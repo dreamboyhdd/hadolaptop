@@ -88,28 +88,19 @@ function buildUniqueMediaFilename(
   };
 }
 
-export async function uploadImageToCdn(
-  file: File,
-  preferredProvider?: string | null
-): Promise<UploadResult> {
-  if (!ALLOWED_MIME_TYPES.has(file.type)) {
-    throw new Error("Định dạng ảnh không hợp lệ. Chỉ hỗ trợ JPG, PNG, WebP, AVIF, GIF.");
-  }
-  if (file.size > MAX_FILE_BYTES) {
-    throw new Error("Dung lượng ảnh vượt quá giới hạn 8MB.");
-  }
-
-  const provider = resolveCdnProvider(preferredProvider);
-  const rawBuffer = Buffer.from(await file.arrayBuffer());
-  let finalBuffer: Buffer = rawBuffer;
-  let finalMimeType = file.type;
-  let finalOriginalName = file.name;
-
-  // Tự động nén & chuyển đổi JPG / PNG / WebP sang WebP tối ưu (giữ nguyên GIF/AVIF)
+export async function compressBufferToWebp(
+  rawBuffer: Buffer,
+  mimeType: string,
+  originalName: string,
+  options?: { force?: boolean }
+): Promise<{ buffer: Buffer; mimeType: string; filename: string; converted: boolean }> {
+  const force = options?.force ?? false;
   if (
-    file.type === "image/jpeg" ||
-    file.type === "image/png" ||
-    file.type === "image/webp"
+    force ||
+    mimeType === "image/jpeg" ||
+    mimeType === "image/jpg" ||
+    mimeType === "image/png" ||
+    mimeType === "image/webp"
   ) {
     try {
       const sharpMod = await import("sharp");
@@ -125,16 +116,41 @@ export async function uploadImageToCdn(
         .webp({ quality: 82 })
         .toBuffer();
 
-      // Chỉ dùng bản WebP nếu thực sự nhẹ hơn hoặc input là PNG/JPG
-      if (webpBuffer.length > 0 && (file.type !== "image/webp" || webpBuffer.length < rawBuffer.length)) {
-        finalBuffer = webpBuffer;
-        finalMimeType = "image/webp";
-        finalOriginalName = `${path.basename(file.name, path.extname(file.name))}.webp`;
+      if (
+        webpBuffer.length > 0 &&
+        (force || mimeType !== "image/webp" || webpBuffer.length < rawBuffer.length)
+      ) {
+        return {
+          buffer: webpBuffer,
+          mimeType: "image/webp",
+          filename: `${path.basename(originalName, path.extname(originalName)) || "img"}.webp`,
+          converted: true,
+        };
       }
-    } catch {
+    } catch (err) {
+      if (force) {
+        throw err instanceof Error
+          ? err
+          : new Error("Không thể nén ảnh sang WebP bằng sharp.");
+      }
       // Fallback an toàn về ảnh gốc nếu sharp không xử lý được định dạng đặc biệt
     }
   }
+  return {
+    buffer: rawBuffer,
+    mimeType,
+    filename: originalName,
+    converted: false,
+  };
+}
+
+export async function uploadBufferToCdn(
+  finalBuffer: Buffer,
+  finalOriginalName: string,
+  finalMimeType: string,
+  preferredProvider?: string | null
+): Promise<UploadResult> {
+  const provider = resolveCdnProvider(preferredProvider);
 
   const { uniqueBase, uniqueName, folder } = buildUniqueMediaFilename(
     finalOriginalName,
@@ -231,6 +247,59 @@ export async function uploadImageToCdn(
     mimeType: finalMimeType,
     sizeBytes: finalBuffer.length,
   };
+}
+
+export async function readImageBufferFromAsset(asset: {
+  url: string;
+  key: string;
+  provider: string;
+}): Promise<Buffer> {
+  if (asset.provider === "local") {
+    const safeRel = path.normalize(asset.key).replace(/^(\.\.[/\\])+/, "");
+    const target = path.join(process.cwd(), "public", "uploads", safeRel);
+    try {
+      return await fs.readFile(target);
+    } catch {
+      if (asset.url.startsWith("/")) {
+        const altTarget = path.join(process.cwd(), "public", asset.url.replace(/^\/+/, ""));
+        return await fs.readFile(altTarget);
+      }
+      throw new Error(`Không tìm thấy file ảnh trên ổ đĩa: ${asset.key}`);
+    }
+  }
+
+  if (!/^https?:\/\//i.test(asset.url)) {
+    throw new Error(`URL ảnh không hợp lệ để tải về nén: ${asset.url}`);
+  }
+  const res = await fetch(asset.url);
+  if (!res.ok) {
+    throw new Error(`Không tải được ảnh từ CDN (HTTP ${res.status})`);
+  }
+  return Buffer.from(await res.arrayBuffer());
+}
+
+export async function uploadImageToCdn(
+  file: File,
+  preferredProvider?: string | null
+): Promise<UploadResult> {
+  if (!ALLOWED_MIME_TYPES.has(file.type)) {
+    throw new Error("Định dạng ảnh không hợp lệ. Chỉ hỗ trợ JPG, PNG, WebP, AVIF, GIF.");
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    throw new Error("Dung lượng ảnh vượt quá giới hạn 8MB.");
+  }
+
+  const rawBuffer = Buffer.from(await file.arrayBuffer());
+  const compressed = await compressBufferToWebp(rawBuffer, file.type, file.name, {
+    force: false,
+  });
+
+  return uploadBufferToCdn(
+    compressed.buffer,
+    compressed.filename,
+    compressed.mimeType,
+    preferredProvider
+  );
 }
 
 export async function deleteImageFromCdn(key: string, provider: string): Promise<void> {
