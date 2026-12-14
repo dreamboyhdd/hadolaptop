@@ -16,7 +16,7 @@ export function FooterVisitCounter() {
   useEffect(() => {
     let active = true;
 
-    fetch("/api/analytics/visit", { cache: "no-store" })
+    fetch("/api/store-traffic", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (active && d?.stats) {

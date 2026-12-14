@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Sidebar, Menu, MenuItem } from "react-pro-sidebar";
@@ -964,13 +964,13 @@ export function AdminDashboardClient({
     }
   };
 
-  const notify = (type: "ok" | "err", msg: string) => {
+  const notify = useCallback((type: "ok" | "err", msg: string) => {
     if (type === "ok") {
       toast.success(msg);
     } else {
       toast.error(msg);
     }
-  };
+  }, []);
 
   const handleLogout = async () => {
     await fetch("/api/admin/logout", { method: "POST" });

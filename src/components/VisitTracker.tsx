@@ -23,7 +23,7 @@ export function VisitTracker() {
     lastSentRef.current = { path: pathname, at: now };
 
     const controller = new AbortController();
-    fetch("/api/analytics/visit", {
+    fetch("/api/store-traffic", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

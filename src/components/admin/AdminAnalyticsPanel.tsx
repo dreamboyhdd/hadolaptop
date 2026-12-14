@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Input, Select, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -80,27 +80,36 @@ export function AdminAnalyticsPanel({
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
 
+  const notifyRef = useRef(notify);
+  useEffect(() => {
+    notifyRef.current = notify;
+  }, [notify]);
+
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/analytics/visit?admin=1", {
+      const res = await fetch("/api/store-traffic?admin=1", {
         cache: "no-store",
+        credentials: "include",
       });
-      if (!res.ok) {
-        notify("err", "Không thể tải dữ liệu thống kê truy cập.");
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        notifyRef.current(
+          "err",
+          data?.error || `Không thể tải dữ liệu thống kê truy cập (HTTP ${res.status}).`
+        );
         return;
       }
-      const data = await res.json();
       if (data.stats) setStats(data.stats);
       setLogs(Array.isArray(data.logs) ? data.logs : []);
       setTopPages(Array.isArray(data.topPages) ? data.topPages : []);
       setTopLocations(Array.isArray(data.topLocations) ? data.topLocations : []);
     } catch {
-      notify("err", "Lỗi kết nối khi tải thống kê truy cập.");
+      notifyRef.current("err", "Lỗi kết nối khi tải thống kê truy cập.");
     } finally {
       setLoading(false);
     }
-  }, [notify]);
+  }, []);
 
   useEffect(() => {
     loadAnalytics();
@@ -137,8 +146,9 @@ export function AdminAnalyticsPanel({
   const handleClearOldLogs = async () => {
     setClearing(true);
     try {
-      const res = await fetch("/api/analytics/visit?mode=older30d", {
+      const res = await fetch("/api/store-traffic?mode=older30d", {
         method: "DELETE",
+        credentials: "include",
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
