@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -16,6 +16,7 @@ import {
 import {
   ArrowLeft,
   CalendarClock,
+  Camera,
   CheckCircle2,
   CreditCard,
   Edit3,
@@ -33,6 +34,7 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
+  Trash2,
   Truck,
   User,
   Wallet,
@@ -222,6 +224,9 @@ export function CustomerAccountClient({
   const [hasPassword, setHasPassword] = useState(initialUser.hasPassword);
   const [displayName, setDisplayName] = useState(initialUser.name);
   const [displayPhone, setDisplayPhone] = useState(initialUser.phone || "");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(initialUser.avatarUrl);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [orderSearch, setOrderSearch] = useState<string>("");
 
@@ -285,6 +290,54 @@ export function CustomerAccountClient({
       return matchCode || matchItem;
     });
   }, [initialOrders, statusFilter, orderSearch]);
+
+  const handleAvatarFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/auth/avatar", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toast.error(data?.error || "Cập nhật ảnh đại diện thất bại.");
+        return;
+      }
+      setAvatarUrl(data.avatarUrl || null);
+      await refreshUser();
+      toast.success("Đã cập nhật ảnh đại diện!");
+    } catch {
+      toast.error("Lỗi kết nối khi tải ảnh đại diện.");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!avatarUrl || uploadingAvatar) return;
+    setUploadingAvatar(true);
+    try {
+      const res = await fetch("/api/auth/avatar", { method: "DELETE" });
+      if (!res.ok) {
+        toast.error("Không thể xóa ảnh đại diện.");
+        return;
+      }
+      setAvatarUrl(null);
+      await refreshUser();
+      toast.success("Đã gỡ ảnh đại diện.");
+    } catch {
+      toast.error("Lỗi kết nối.");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
 
   const handleSaveProfile = profileForm.handleSubmit(async (values) => {
     try {
@@ -464,17 +517,67 @@ export function CustomerAccountClient({
 
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            {initialUser.avatarUrl ? (
-              <img
-                src={initialUser.avatarUrl}
-                alt={displayName}
-                className="h-16 w-16 rounded-2xl border-2 border-[var(--amber)]/60 object-cover shadow-md"
+            <div className="relative shrink-0 self-start sm:self-center">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                onChange={handleAvatarFileChange}
               />
-            ) : (
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-[var(--amber)]/50 bg-gradient-to-br from-[var(--amber)]/20 to-[var(--teal)]/20 text-xl font-extrabold text-[var(--amber)]">
-                {initials}
-              </div>
-            )}
+              <button
+                type="button"
+                disabled={uploadingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+                title="Bấm để cập nhật ảnh đại diện"
+                aria-label="Cập nhật ảnh đại diện"
+                className="group relative block h-16 w-16 overflow-hidden rounded-2xl border-2 border-[var(--amber)]/60 shadow-md focus:outline-none focus:ring-2 focus:ring-[var(--cyan)] cursor-pointer disabled:opacity-60"
+              >
+                {avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatarUrl}
+                    alt={displayName}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--amber)]/20 to-[var(--teal)]/20 text-xl font-extrabold text-[var(--amber)]">
+                    {initials}
+                  </div>
+                )}
+                <span className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity text-white">
+                  {uploadingAvatar ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Camera className="h-5 w-5" />
+                  )}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={uploadingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+                title="Đổi ảnh đại diện"
+                className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--cyan)] shadow hover:border-[var(--cyan)] transition-colors cursor-pointer"
+              >
+                {uploadingAvatar ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Camera className="h-3 w-3" />
+                )}
+              </button>
+              {avatarUrl && !uploadingAvatar && (
+                <button
+                  type="button"
+                  onClick={handleRemoveAvatar}
+                  title="Gỡ ảnh đại diện"
+                  aria-label="Gỡ ảnh đại diện"
+                  className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-red-400/50 bg-[var(--surface)] text-red-400 shadow hover:bg-red-500/20 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="h-2.5 w-2.5" />
+                </button>
+              )}
+            </div>
 
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
