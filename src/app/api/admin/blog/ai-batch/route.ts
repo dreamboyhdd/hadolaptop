@@ -11,6 +11,7 @@ import {
 } from "@/lib/format";
 import { sanitizeRichHtml, stripHtmlAndBase64ToText } from "@/lib/html-content";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
+import { pingIndexNow } from "@/lib/indexnow";
 import {
   allocateUniqueImagesForPost,
   analyzeHardwareIntelligence,
@@ -622,11 +623,16 @@ export async function POST(request: NextRequest) {
       angleOffset: existingCount + idx,
     });
 
-    const vividContent = weaveVividFiguresIntoHtml(
+    const vividBase = weaveVividFiguresIntoHtml(
       article.content,
       coverImageUrl,
       inlineImages
     );
+    const hasProductLink = vividBase.includes(`/laptop/${laptop.slug}`);
+    const internalLinkFooter = hasProductLink
+      ? ""
+      : `<blockquote><p><strong>Gợi ý sẵn kho:</strong> Xem cấu hình chi tiết, ảnh thực tế và giá ưu đãi của <a href="/laptop/${laptop.slug}">${laptop.title}</a> tại ${brandInfo.storeName} — kiểm tra kỹ <a href="/quy-trinh-test">15 bước nguyên zin</a>, bao test 7 ngày, hoặc tham khảo thêm <a href="/mua-laptop/laptop-cu-nguyen-zin-hcm">kho laptop cũ nguyên zin TP.HCM</a>.</p></blockquote>`;
+    const vividContent = `${vividBase}${internalLinkFooter}`;
 
     let baseSlug = slugifyVi(article.slug || article.title) || `review-${laptop.slug}`;
     let finalSlug = baseSlug;
@@ -656,6 +662,13 @@ export async function POST(request: NextRequest) {
       data: cleanPayload,
     });
     createdPosts.push(created);
+  }
+
+  if (createdPosts.length > 0) {
+    pingIndexNow(
+      createdPosts.map((p) => `/tin-tuc/${p.slug}`),
+      setting?.siteUrl
+    ).catch(() => undefined);
   }
 
   return NextResponse.json({

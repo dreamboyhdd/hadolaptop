@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { getSiteUrl } from "@/lib/seo";
+import { SEO_LANDING_PAGES } from "@/lib/seo-landing-pages";
 
 export const dynamic = "force-dynamic";
 
@@ -90,5 +91,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.75,
   }));
 
-  return [...staticRoutes, ...categoryRoutes, ...laptopRoutes, ...blogRoutes];
+  const nicheLandingRoutes: MetadataRoute.Sitemap = SEO_LANDING_PAGES.map(
+    (page) => ({
+      url: `${siteUrl}/mua-laptop/${page.slug}`,
+      lastModified: new Date(),
+      changeFrequency: "daily",
+      priority: 0.85,
+    })
+  );
+
+  return [
+    ...staticRoutes,
+    ...nicheLandingRoutes,
+    ...categoryRoutes,
+    ...laptopRoutes,
+    ...blogRoutes,
+  ];
 }

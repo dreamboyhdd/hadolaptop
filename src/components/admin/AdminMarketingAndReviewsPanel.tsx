@@ -139,6 +139,7 @@ export function AdminMarketingAndReviewsPanel({
   const [posts, setPosts] = useState<BlogPostRow[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [pingingIndexNow, setPingingIndexNow] = useState(false);
 
   // Flash Sale form state
   const [fsLaptopId, setFsLaptopId] = useState("");
@@ -694,6 +695,33 @@ export function AdminMarketingAndReviewsPanel({
     } finally {
       setAiBatchRunning(false);
       setAiBatchProgress(null);
+    }
+  };
+
+  const handlePingIndexNow = async () => {
+    setPingingIndexNow(true);
+    try {
+      const res = await fetch("/api/admin/seo/ping-indexnow", { method: "POST" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        notify("err", data?.error || "Ping IndexNow thất bại.");
+        return;
+      }
+      if (data?.result?.skipped === "localhost") {
+        notify(
+          "ok",
+          `IndexNow sẵn sàng (${data.result.count} URL). Khi lên domain thật sẽ tự động bắn ping!`
+        );
+      } else {
+        notify(
+          "ok",
+          `Đã gửi ping IndexNow thành công ${data?.result?.count ?? 0} URL lên công cụ tìm kiếm!`
+        );
+      }
+    } catch {
+      notify("err", "Lỗi kết nối khi ping IndexNow.");
+    } finally {
+      setPingingIndexNow(false);
     }
   };
 
@@ -1374,6 +1402,20 @@ export function AdminMarketingAndReviewsPanel({
                   <Sparkles className="h-3.5 w-3.5" />
                 )}
                 {aiBatchRunning ? "Đang tạo bài AI..." : "Tạo bài viết AI (5 bài/máy)"}
+              </button>
+              <button
+                type="button"
+                onClick={handlePingIndexNow}
+                disabled={pingingIndexNow}
+                title="Gửi tín hiệu báo URL mới/cập nhật cho công cụ tìm kiếm (IndexNow)"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/50 bg-cyan-500/12 px-3 py-2 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20 disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {pingingIndexNow ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Zap className="h-3.5 w-3.5" />
+                )}
+                {pingingIndexNow ? "Đang ping..." : "Ping IndexNow"}
               </button>
               <button
                 type="button"

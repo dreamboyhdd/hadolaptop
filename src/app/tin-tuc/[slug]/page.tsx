@@ -14,9 +14,12 @@ import { formatDateTimeVi, parseJsonSafe } from "@/lib/format";
 import {
   buildBlogPostingJsonLd,
   buildBreadcrumbJsonLd,
+  buildFaqJsonLd,
+  extractFaqsFromHtml,
   resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
+import { SEO_LANDING_PAGES } from "@/lib/seo-landing-pages";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -134,12 +137,15 @@ export default async function BlogDetailPage({
     ],
     shell.setting.siteUrl
   );
+  const blogFaqs = extractFaqsFromHtml(post.content);
+  const blogFaqJsonLd = buildFaqJsonLd(blogFaqs);
 
   return (
     <div className="min-h-screen flex flex-col hud-hex-bg">
       <BlogReadingProgress />
       <JsonLd data={blogJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
+      {blogFaqJsonLd && <JsonLd data={blogFaqJsonLd} />}
       <SiteHeader
         setting={shell.setting}
         logoUrl={logoSlot?.imageUrl || null}
@@ -204,6 +210,36 @@ export default async function BlogDetailPage({
           )}
 
           <BlogArticleContent content={post.content} />
+
+          {/* Internal SEO Silo Links */}
+          <div className="mt-6 pt-5 border-t border-[var(--border)] space-y-2.5">
+            <div className="font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              Chuyên mục gợi ý &amp; Dịch vụ tại {shell.setting.storeName}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {SEO_LANDING_PAGES.slice(0, 5).map((lp) => (
+                <Link
+                  key={lp.slug}
+                  href={`/mua-laptop/${lp.slug}`}
+                  className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1 font-hud text-[11px] font-semibold text-[var(--text)] hover:border-[var(--cyan)] hover:text-[var(--cyan)] transition-colors"
+                >
+                  {lp.label}
+                </Link>
+              ))}
+              <Link
+                href="/quy-trinh-test"
+                className="rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 font-hud text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+              >
+                Quy trình test 15 bước
+              </Link>
+              <Link
+                href="/thu-cu-doi-moi"
+                className="rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 font-hud text-[11px] font-semibold text-[var(--amber)] hover:bg-amber-500/20 transition-colors"
+              >
+                Thu cũ đổi mới
+              </Link>
+            </div>
+          </div>
         </article>
 
         {relatedLaptops.length > 0 && (

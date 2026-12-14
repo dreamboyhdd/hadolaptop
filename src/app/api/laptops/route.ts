@@ -12,6 +12,7 @@ import {
 import { invalidateStoreShellCache } from "@/lib/store-data";
 import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
+import { pingIndexNow } from "@/lib/indexnow";
 
 const laptopInputSchema = z.object({
   title: z.string().min(3).max(200),
@@ -241,6 +242,12 @@ export async function POST(req: NextRequest) {
     });
 
     invalidateStoreShellCache();
+    if (laptop.status !== "HIDDEN") {
+      prisma.siteSetting
+        .findUnique({ where: { id: "default" }, select: { siteUrl: true } })
+        .then((s) => pingIndexNow([`/laptop/${laptop.slug}`, "/laptop"], s?.siteUrl))
+        .catch(() => undefined);
+    }
     return NextResponse.json({ laptop }, { status: 201 });
   } catch (err) {
     console.error("POST /api/laptops error:", err);

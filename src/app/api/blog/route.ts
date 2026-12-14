@@ -5,6 +5,7 @@ import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep, slugifyVi, truncateSafe } from "@/lib/format";
 import { stripHtmlAndBase64ToText } from "@/lib/html-content";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
+import { pingIndexNow } from "@/lib/indexnow";
 
 const blogSchema = z.object({
   title: z.string().trim().min(5, "Tiêu đề bài viết tối thiểu 5 ký tự").max(200),
@@ -113,6 +114,13 @@ export async function POST(req: NextRequest) {
       published: data.published,
     },
   });
+
+  if (post.published) {
+    prisma.siteSetting
+      .findUnique({ where: { id: "default" }, select: { siteUrl: true } })
+      .then((s) => pingIndexNow([`/tin-tuc/${post.slug}`, "/tin-tuc"], s?.siteUrl))
+      .catch(() => undefined);
+  }
 
   return NextResponse.json({ post }, { status: 201 });
 }

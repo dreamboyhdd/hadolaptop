@@ -477,3 +477,94 @@ export function buildBlogPostingJsonLd(input: {
     },
   };
 }
+
+/**
+ * Sinh Meta Title & Meta Description tối ưu tỷ lệ click (CTR) cho trang sản phẩm laptop
+ * khi admin chưa nhập metaTitle / metaDescription thủ công.
+ */
+export function buildCtrLaptopMeta(
+  laptop: {
+    title: string;
+    price: number;
+    flashSalePrice?: number | null;
+    flashSaleEndsAt?: Date | null;
+    status: string;
+    condition: string;
+    warranty: string;
+    cpu: string;
+    ram: string;
+    ssd: string;
+    gpu: string;
+    shortSummary?: string | null;
+  },
+  setting: {
+    storeName: string;
+    shortArea?: string | null;
+    address: string;
+  }
+): { title: string; description: string } {
+  const { effectivePrice, isFlashSaleActive } = resolveEffectivePrice(
+    laptop.price,
+    laptop.flashSalePrice ?? null,
+    laptop.flashSaleEndsAt ?? null
+  );
+  const priceText = `${(effectivePrice / 1_000_000).toFixed(effectivePrice % 1_000_000 === 0 ? 0 : 1).replace(".", ",")}tr`;
+  const shortArea = deriveShortArea(setting.shortArea, setting.address, setting.storeName);
+  const prefix =
+    laptop.status === "SOLD"
+      ? "[Đã bán]"
+      : isFlashSaleActive
+      ? "[Flash Sale]"
+      : "[Sẵn kho]";
+
+  const rawTitle = `${prefix} ${laptop.title} • Chỉ ${priceText} | ${shortArea}`;
+  const title =
+    rawTitle.length <= 68
+      ? rawTitle
+      : `${prefix} ${laptop.title.slice(0, 42).trim()} • ${priceText} | ${shortArea}`;
+
+  const specs = [
+    laptop.cpu?.split("(")[0].trim(),
+    laptop.ram?.split("(")[0].trim(),
+    laptop.gpu && /(RTX|GTX|Radeon|Quadro)/i.test(laptop.gpu)
+      ? laptop.gpu.split("(")[0].trim()
+      : "",
+    laptop.ssd?.split("(")[0].trim(),
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
+  const rawDesc = [
+    `${laptop.title}`,
+    specs ? `(${specs})` : "",
+    `giá ${effectivePrice.toLocaleString("vi-VN")}đ.`,
+    `${laptop.condition || "Nguyên zin"}, bao test 7 ngày, ${laptop.warranty || "BH 12 tháng"} tại ${setting.storeName} (${setting.address}).`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const description =
+    rawDesc.length <= 160 ? rawDesc : `${rawDesc.slice(0, 157).trim()}...`;
+
+  return { title, description };
+}
+
+/**
+ * Trích xuất các cặp câu hỏi/trả lời dạng <h3>...?</h3><p>...</p> trong bài blog
+ * để xuất thêm Schema FAQPage JSON-LD tăng hiển thị SERP.
+ */
+export function extractFaqsFromHtml(html: string): SeoFaqItem[] {
+  if (!html) return [];
+  const results: SeoFaqItem[] = [];
+  const regex = /<h[23][^>]*>([\s\S]*?)<\/h[23]>\s*<p[^>]*>([\s\S]*?)<\/p>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(html)) !== null) {
+    const q = match[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const a = match[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    if (q.length >= 12 && (q.endsWith("?") || /^(có nên|tại sao|làm sao|giá|cách|nên mua|bao nhiêu)/i.test(q)) && a.length >= 25) {
+      results.push({ question: q, answer: a.slice(0, 400) });
+    }
+    if (results.length >= 5) break;
+  }
+  return results;
+}

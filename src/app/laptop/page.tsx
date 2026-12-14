@@ -20,6 +20,7 @@ import {
   WEIGHT_OPTIONS,
 } from "@/lib/laptop-filter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SEO_LANDING_PAGES } from "@/lib/seo-landing-pages";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LaptopCard } from "@/components/LaptopCard";
 import { CatalogMobileFilterWrapper } from "@/components/CatalogMobileFilterWrapper";
@@ -988,6 +989,23 @@ export default async function CatalogPage({
             </CyberReveal>
           </>
         )}
+
+        <section className="hud-frame rounded-2xl p-3.5 sm:p-4 mt-6 space-y-2">
+          <h2 className="font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+            Chuyên mục gợi ý theo nhu cầu &amp; tầm giá
+          </h2>
+          <div className="flex flex-wrap gap-1.5">
+            {SEO_LANDING_PAGES.map((p) => (
+              <Link
+                key={p.slug}
+                href={`/mua-laptop/${p.slug}`}
+                className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1 font-hud text-[11px] font-semibold text-[var(--text)] hover:border-[var(--cyan)] hover:text-[var(--cyan)] transition-colors"
+              >
+                {p.label}
+              </Link>
+            ))}
+          </div>
+        </section>
       </main>
 
       <SiteFooter setting={setting} categories={categories} recentLaptops={recentLaptops} />

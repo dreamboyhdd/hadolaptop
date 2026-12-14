@@ -24,6 +24,7 @@ import {
 } from "@/components/CyberMotion";
 import {
   buildBreadcrumbJsonLd,
+  buildCtrLaptopMeta,
   buildFaqJsonLd,
   buildProductJsonLd,
   resolveOgImageUrl,
@@ -55,8 +56,9 @@ export async function generateMetadata({
   if (!laptop) {
     return { title: "Không tìm thấy laptop" };
   }
-  const title = laptop.metaTitle || `${laptop.title} | ${setting.storeName}`;
-  const description = laptop.metaDescription || laptop.shortSummary;
+  const ctrFallback = buildCtrLaptopMeta(laptop, setting);
+  const title = laptop.metaTitle?.trim() || ctrFallback.title;
+  const description = laptop.metaDescription?.trim() || ctrFallback.description;
   const canonicalPath = `/laptop/${laptop.slug}`;
   const ogImage = resolveOgImageUrl(
     laptop.coverImageUrl,
