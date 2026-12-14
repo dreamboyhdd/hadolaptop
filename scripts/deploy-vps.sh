@@ -59,7 +59,8 @@ echo "==> [5/7] Cap nhat Prisma Client & schema..."
 npx prisma generate
 npx prisma db push
 
-echo "==> [6/7] Build Next.js production..."
+echo "==> [6/7] Xoa cache cu & Build Next.js production..."
+rm -rf .next
 NODE_OPTIONS="--max-old-space-size=1024" npm run build
 
 echo "==> [7/7] Reload PM2 va cau hinh Nginx phuc vu /uploads..."
