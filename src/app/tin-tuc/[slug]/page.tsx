@@ -19,7 +19,7 @@ import {
   resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
-import { SEO_LANDING_PAGES } from "@/lib/seo-landing-pages";
+import { getAllSeoLandingPagesFromDb } from "@/lib/seo-landing-pages";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -87,9 +87,10 @@ export default async function BlogDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [shell, post] = await Promise.all([
+  const [shell, post, seoLandingPages] = await Promise.all([
     getStoreShellData(),
     getBlogPostBySlug(slug),
+    getAllSeoLandingPagesFromDb(),
   ]);
 
   if (!post || !post.published) notFound();
@@ -217,7 +218,7 @@ export default async function BlogDetailPage({
               Chuyên mục gợi ý &amp; Dịch vụ tại {shell.setting.storeName}
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {SEO_LANDING_PAGES.slice(0, 5).map((lp) => (
+              {seoLandingPages.slice(0, 5).map((lp) => (
                 <Link
                   key={lp.slug}
                   href={`/mua-laptop/${lp.slug}`}

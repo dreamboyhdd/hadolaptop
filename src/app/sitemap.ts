@@ -1,12 +1,12 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { getSiteUrl } from "@/lib/seo";
-import { SEO_LANDING_PAGES } from "@/lib/seo-landing-pages";
+import { getAllSeoLandingPagesFromDb } from "@/lib/seo-landing-pages";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [setting, laptops, categories, blogPosts] = await Promise.all([
+  const [setting, laptops, categories, blogPosts, seoLandingPages] = await Promise.all([
     prisma.siteSetting.findUnique({
       where: { id: "default" },
       select: { siteUrl: true },
@@ -22,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       where: { published: true },
       select: { slug: true, updatedAt: true },
     }),
+    getAllSeoLandingPagesFromDb(),
   ]);
   const siteUrl = getSiteUrl(setting?.siteUrl);
 
@@ -91,7 +92,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.75,
   }));
 
-  const nicheLandingRoutes: MetadataRoute.Sitemap = SEO_LANDING_PAGES.map(
+  const nicheLandingRoutes: MetadataRoute.Sitemap = seoLandingPages.map(
     (page) => ({
       url: `${siteUrl}/mua-laptop/${page.slug}`,
       lastModified: new Date(),

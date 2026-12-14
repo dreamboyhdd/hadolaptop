@@ -172,6 +172,7 @@ model SiteSetting {
   operationsDocsJson        String   @default("")
   autoFlashSaleEnabled      Boolean  @default(true)
   ignoredVisitIps           String   @default("")
+  seoLandingPagesJson       String   @default("")
   updatedAt                 DateTime @updatedAt
 }
 
@@ -396,4 +397,18 @@ model SiteVisitLog {
   @@index([visitorId, createdAt])
   @@index([ipAddress, createdAt])
   @@index([path])
+}
+
+model RedirectRule {
+  id         String   @id @default(cuid())
+  fromPath   String   @unique
+  toPath     String
+  statusCode Int      @default(301)
+  isActive   Boolean  @default(true)
+  hits       Int      @default(0)
+  note       String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([isActive, fromPath])
 }

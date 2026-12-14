@@ -10,6 +10,8 @@ export interface UploadResult {
   key: string;
   filename: string;
   provider: CdnProviderType;
+  mimeType: string;
+  sizeBytes: number;
 }
 
 const ALLOWED_MIME_TYPES = new Set([
@@ -98,10 +100,45 @@ export async function uploadImageToCdn(
   }
 
   const provider = resolveCdnProvider(preferredProvider);
-  const buffer = Buffer.from(await file.arrayBuffer());
+  const rawBuffer = Buffer.from(await file.arrayBuffer());
+  let finalBuffer: Buffer = rawBuffer;
+  let finalMimeType = file.type;
+  let finalOriginalName = file.name;
+
+  // Tự động nén & chuyển đổi JPG / PNG / WebP sang WebP tối ưu (giữ nguyên GIF/AVIF)
+  if (
+    file.type === "image/jpeg" ||
+    file.type === "image/png" ||
+    file.type === "image/webp"
+  ) {
+    try {
+      const sharpMod = await import("sharp");
+      const sharpFn = sharpMod.default;
+      const webpBuffer = await sharpFn(rawBuffer)
+        .rotate()
+        .resize({
+          width: 1920,
+          height: 1920,
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .webp({ quality: 82 })
+        .toBuffer();
+
+      // Chỉ dùng bản WebP nếu thực sự nhẹ hơn hoặc input là PNG/JPG
+      if (webpBuffer.length > 0 && (file.type !== "image/webp" || webpBuffer.length < rawBuffer.length)) {
+        finalBuffer = webpBuffer;
+        finalMimeType = "image/webp";
+        finalOriginalName = `${path.basename(file.name, path.extname(file.name))}.webp`;
+      }
+    } catch {
+      // Fallback an toàn về ảnh gốc nếu sharp không xử lý được định dạng đặc biệt
+    }
+  }
+
   const { uniqueBase, uniqueName, folder } = buildUniqueMediaFilename(
-    file.name,
-    file.type
+    finalOriginalName,
+    finalMimeType
   );
   const objectKey = `laptops/${folder}/${uniqueName}`;
 
@@ -126,8 +163,8 @@ export async function uploadImageToCdn(
       new PutObjectCommand({
         Bucket: bucket,
         Key: objectKey,
-        Body: buffer,
-        ContentType: file.type,
+        Body: finalBuffer,
+        ContentType: finalMimeType,
         CacheControl: "public, max-age=31536000, immutable",
       })
     );
@@ -137,6 +174,8 @@ export async function uploadImageToCdn(
       key: objectKey,
       filename: uniqueName,
       provider: "r2",
+      mimeType: finalMimeType,
+      sizeBytes: finalBuffer.length,
     };
   }
 
@@ -150,7 +189,7 @@ export async function uploadImageToCdn(
     const signature = crypto.createHash("sha1").update(paramsToSign).digest("hex");
 
     const formData = new FormData();
-    formData.append("file", new Blob([buffer], { type: file.type }), uniqueName);
+    formData.append("file", new Blob([new Uint8Array(finalBuffer)], { type: finalMimeType }), uniqueName);
     formData.append("api_key", apiKey);
     formData.append("timestamp", String(timestamp));
     formData.append("folder", uploadFolder);
@@ -173,6 +212,8 @@ export async function uploadImageToCdn(
       key: data.public_id,
       filename: uniqueName,
       provider: "cloudinary",
+      mimeType: finalMimeType,
+      sizeBytes: finalBuffer.length,
     };
   }
 
@@ -180,13 +221,15 @@ export async function uploadImageToCdn(
   const uploadDir = path.join(process.cwd(), "public", "uploads", folder);
   await fs.mkdir(uploadDir, { recursive: true });
   const diskPath = path.join(uploadDir, uniqueName);
-  await fs.writeFile(diskPath, buffer);
+  await fs.writeFile(diskPath, finalBuffer);
 
   return {
     url: `/uploads/${folder}/${uniqueName}`,
     key: `${folder}/${uniqueName}`,
     filename: uniqueName,
     provider: "local",
+    mimeType: finalMimeType,
+    sizeBytes: finalBuffer.length,
   };
 }
 

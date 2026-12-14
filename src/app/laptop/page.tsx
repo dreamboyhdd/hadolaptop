@@ -20,7 +20,7 @@ import {
   WEIGHT_OPTIONS,
 } from "@/lib/laptop-filter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { SEO_LANDING_PAGES } from "@/lib/seo-landing-pages";
+import { getAllSeoLandingPagesFromDb } from "@/lib/seo-landing-pages";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LaptopCard } from "@/components/LaptopCard";
 import { CatalogMobileFilterWrapper } from "@/components/CatalogMobileFilterWrapper";
@@ -220,7 +220,7 @@ export default async function CatalogPage({
 
   await ensureAutoFlashSaleSynced();
 
-  const [{ setting, slotMap, categories, recentLaptops }, brandRows] =
+  const [{ setting, slotMap, categories, recentLaptops }, brandRows, seoLandingPages] =
     await Promise.all([
       getStoreShellData(),
       prisma.laptopPost.findMany({
@@ -228,6 +228,7 @@ export default async function CatalogPage({
         select: { brand: true },
         distinct: ["brand"],
       }),
+      getAllSeoLandingPagesFromDb(),
     ]);
 
   let totalCount = 0;
@@ -995,7 +996,7 @@ export default async function CatalogPage({
             Chuyên mục gợi ý theo nhu cầu &amp; tầm giá
           </h2>
           <div className="flex flex-wrap gap-1.5">
-            {SEO_LANDING_PAGES.map((p) => (
+            {seoLandingPages.map((p) => (
               <Link
                 key={p.slug}
                 href={`/mua-laptop/${p.slug}`}

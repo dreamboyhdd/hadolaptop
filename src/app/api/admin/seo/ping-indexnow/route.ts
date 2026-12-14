@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { pingIndexNow } from "@/lib/indexnow";
-import { SEO_LANDING_PAGES } from "@/lib/seo-landing-pages";
+import { getAllSeoLandingPagesFromDb } from "@/lib/seo-landing-pages";
 
 export async function POST() {
   const session = await getAdminSession();
@@ -10,7 +10,7 @@ export async function POST() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [setting, laptops, posts] = await Promise.all([
+  const [setting, laptops, posts, seoLandingPages] = await Promise.all([
     prisma.siteSetting.findUnique({
       where: { id: "default" },
       select: { siteUrl: true },
@@ -23,6 +23,7 @@ export async function POST() {
       where: { published: true },
       select: { slug: true },
     }),
+    getAllSeoLandingPagesFromDb(),
   ]);
 
   const paths = [
@@ -33,7 +34,7 @@ export async function POST() {
     "/tra-cuu-don-hang",
     "/quy-trinh-test",
     "/tin-tuc",
-    ...SEO_LANDING_PAGES.map((p) => `/mua-laptop/${p.slug}`),
+    ...seoLandingPages.map((p) => `/mua-laptop/${p.slug}`),
     ...laptops.map((l) => `/laptop/${l.slug}`),
     ...posts.map((p) => `/tin-tuc/${p.slug}`),
   ];

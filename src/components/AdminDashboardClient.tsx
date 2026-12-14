@@ -427,6 +427,13 @@ export function AdminDashboardClient({
   const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [deletingItem, setDeletingItem] = useState(false);
+  const [scanningOrphans, setScanningOrphans] = useState(false);
+  const [cleaningOrphans, setCleaningOrphans] = useState(false);
+  const [orphanScanResult, setOrphanScanResult] = useState<{
+    orphanCount: number;
+    orphanBytes: number;
+    orphanIds: string[];
+  } | null>(null);
   const [sidebarPrefs, setSidebarPrefs] = useState<SidebarPrefs>(DEFAULT_SIDEBAR_PREFS);
   const [sidebarSettingsOpen, setSidebarSettingsOpen] = useState(false);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
@@ -1145,6 +1152,60 @@ export function AdminDashboardClient({
       title: "Xác nhận xóa ảnh khỏi thư viện",
       description: `Bạn có chắc muốn xóa ảnh "${item?.filename || "này"}"? Nếu ảnh đang gắn vào bài viết hoặc vị trí giao diện, ảnh đó sẽ ngừng hiển thị.`,
     });
+  };
+
+  const handleScanOrphanMedia = async () => {
+    setScanningOrphans(true);
+    try {
+      const res = await fetch("/api/admin/media/orphans", { cache: "no-store" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        notify("err", data?.error || "Không thể quét ảnh rác CDN.");
+        return;
+      }
+      if (data.orphanCount === 0) {
+        notify("ok", "Tuyệt vời! Không có ảnh rác nào dư thừa trên CDN.");
+        return;
+      }
+      setOrphanScanResult({
+        orphanCount: data.orphanCount,
+        orphanBytes: data.orphanBytes || 0,
+        orphanIds: Array.isArray(data.orphans)
+          ? data.orphans.map((o: { id: string }) => o.id)
+          : [],
+      });
+    } catch {
+      notify("err", "Lỗi kết nối khi quét ảnh rác CDN.");
+    } finally {
+      setScanningOrphans(false);
+    }
+  };
+
+  const handleCleanOrphanMedia = async () => {
+    setCleaningOrphans(true);
+    try {
+      const res = await fetch("/api/admin/media/orphans", { method: "DELETE" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        notify("err", data?.error || "Dọn ảnh rác thất bại.");
+        return;
+      }
+      const deletedSet = new Set(orphanScanResult?.orphanIds || []);
+      if (deletedSet.size > 0) {
+        setAssets((prev) => prev.filter((a) => !deletedSet.has(a.id)));
+        setSelectedCdnIds((prev) => prev.filter((id) => !deletedSet.has(id)));
+      }
+      const mb = ((data.freedBytes || 0) / (1024 * 1024)).toFixed(2);
+      notify(
+        "ok",
+        `Đã xóa ${data.deletedCount ?? 0} ảnh rác, giải phóng ${mb} MB dung lượng!`
+      );
+      setOrphanScanResult(null);
+    } catch {
+      notify("err", "Lỗi kết nối khi dọn ảnh rác.");
+    } finally {
+      setCleaningOrphans(false);
+    }
   };
 
   const handleReloadLaptops = async () => {
@@ -2582,6 +2643,17 @@ export function AdminDashboardClient({
                       Lưới
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={handleScanOrphanMedia}
+                    disabled={scanningOrphans}
+                    title="Tìm và xóa các ảnh trên CDN không còn được gắn vào laptop, blog hay avatar nào"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/12 px-3 py-2 font-hud text-xs font-bold text-[var(--amber)] hover:bg-amber-500/20 disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {scanningOrphans ? "Đang quét..." : "Quét ảnh rác"}
+                  </button>
 
                   <label className="hud-btn-purple hud-chamfer-sm cursor-pointer inline-flex items-center gap-2 px-4 py-2 font-hud text-xs">
                     <Upload className="h-4 w-4" />
@@ -4179,6 +4251,15 @@ export function AdminDashboardClient({
         loading={deletingItem}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={executeDeleteTarget}
+      />
+
+      <DeleteConfirmModal
+        open={Boolean(orphanScanResult)}
+        title={`Dọn ${orphanScanResult?.orphanCount || 0} ảnh rác không sử dụng?`}
+        description={`Phát hiện ${orphanScanResult?.orphanCount || 0} ảnh trên CDN (${((orphanScanResult?.orphanBytes || 0) / (1024 * 1024)).toFixed(2)} MB) hiện không còn gắn vào bất kỳ laptop, bài blog, banner, đánh giá hay avatar nào. Xóa sạch để giải phóng dung lượng?`}
+        loading={cleaningOrphans}
+        onCancel={() => setOrphanScanResult(null)}
+        onConfirm={handleCleanOrphanMedia}
       />
 
       <FaqPresetModal

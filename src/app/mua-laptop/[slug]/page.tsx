@@ -8,8 +8,7 @@ import { getStoreShellData, LAPTOP_SUMMARY_SELECT } from "@/lib/store-data";
 import { buildLaptopQueryArgs, filterLaptopsBySpecs } from "@/lib/laptop-filter";
 import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
 import {
-  SEO_LANDING_PAGES,
-  getSeoLandingPageBySlug,
+  getSeoLandingPageBySlugFromDb,
   resolveLandingPageCopy,
 } from "@/lib/seo-landing-pages";
 import {
@@ -33,7 +32,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const rawConfig = getSeoLandingPageBySlug(slug);
+  const { page: rawConfig } = await getSeoLandingPageBySlugFromDb(slug);
   if (!rawConfig) {
     return { title: "Không tìm thấy chuyên mục" };
   }
@@ -74,7 +73,7 @@ export default async function SeoNicheLandingPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const rawConfig = getSeoLandingPageBySlug(slug);
+  const { page: rawConfig, allPages } = await getSeoLandingPageBySlugFromDb(slug);
   if (!rawConfig) notFound();
 
   await ensureAutoFlashSaleSynced().catch(() => null);
@@ -211,7 +210,7 @@ export default async function SeoNicheLandingPage({
             Gợi ý chuyên mục tìm kiếm phổ biến
           </div>
           <div className="flex flex-wrap gap-2">
-            {SEO_LANDING_PAGES.map((other) => {
+            {allPages.map((other) => {
               const isCurrent = other.slug === page.slug;
               return (
                 <Link

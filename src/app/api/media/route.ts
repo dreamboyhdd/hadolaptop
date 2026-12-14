@@ -42,8 +42,8 @@ export async function POST(req: NextRequest) {
         url: uploaded.url,
         key: uploaded.key,
         provider: uploaded.provider,
-        mimeType: file.type,
-        sizeBytes: file.size,
+        mimeType: uploaded.mimeType,
+        sizeBytes: uploaded.sizeBytes,
         altText: altText || file.name,
       },
     });

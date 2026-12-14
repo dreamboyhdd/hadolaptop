@@ -44,6 +44,7 @@ const settingsSchema = z.object({
   operationsDocsJson: z.string().max(100000).optional(),
   autoFlashSaleEnabled: z.boolean().optional(),
   ignoredVisitIps: z.string().max(10000).optional(),
+  seoLandingPagesJson: z.string().max(120000).optional(),
 });
 
 export async function GET() {

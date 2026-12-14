@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { BulkSelectionBar } from "./BulkSelectionBar";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
+import { AdminSeoGrowthPanel } from "./AdminSeoGrowthPanel";
 import { BlogRichEditor } from "./BlogRichEditor";
 import { CdnImagePickerModal } from "./CdnImagePickerModal";
 import { BlogArticleContent } from "../BlogArticleContent";
@@ -140,6 +141,7 @@ export function AdminMarketingAndReviewsPanel({
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [pingingIndexNow, setPingingIndexNow] = useState(false);
+  const [blogSubTab, setBlogSubTab] = useState<"posts" | "landing" | "redirects">("posts");
 
   // Flash Sale form state
   const [fsLaptopId, setFsLaptopId] = useState("");
@@ -1874,9 +1876,36 @@ export function AdminMarketingAndReviewsPanel({
         </div>
       )}
 
-      {/* SECTION: BLOG */}
+      {/* SECTION: BLOG & SEO */}
       {section === "blog" && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] pb-3">
+            {[
+              { key: "posts" as const, label: `Bài viết Blog & AI (${posts.length})` },
+              { key: "landing" as const, label: "Landing Page SEO (/mua-laptop/*)" },
+              { key: "redirects" as const, label: "Chuyển hướng 301" },
+            ].map((sub) => (
+              <button
+                key={sub.key}
+                type="button"
+                onClick={() => setBlogSubTab(sub.key)}
+                className={`rounded-lg px-3.5 py-2 font-hud text-xs font-bold transition-colors cursor-pointer ${
+                  blogSubTab === sub.key
+                    ? "border border-[var(--cyan)] bg-cyan-500/15 text-[var(--cyan)]"
+                    : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {sub.label}
+              </button>
+            ))}
+          </div>
+
+          {blogSubTab === "landing" ? (
+            <AdminSeoGrowthPanel mode="landing" notify={notify} />
+          ) : blogSubTab === "redirects" ? (
+            <AdminSeoGrowthPanel mode="redirects" notify={notify} />
+          ) : (
+            <>
           <div className="hud-frame rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <div className="sm:col-span-6">
               <Input
@@ -1998,6 +2027,8 @@ export function AdminMarketingAndReviewsPanel({
               }}
             />
           </div>
+            </>
+          )}
         </div>
       )}
 

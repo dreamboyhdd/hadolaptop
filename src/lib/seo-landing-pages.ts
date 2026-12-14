@@ -1,6 +1,7 @@
 import type { LaptopFilterInput } from "./laptop-filter";
 import type { SeoFaqItem } from "./seo";
 import { deriveShortArea } from "./brand-defaults";
+import { prisma } from "./prisma";
 
 export interface SeoLandingPageConfig {
   slug: string;
@@ -228,9 +229,55 @@ export const SEO_LANDING_PAGES: SeoLandingPageConfig[] = [
 ];
 
 export function getSeoLandingPageBySlug(
-  slug: string
+  slug: string,
+  list: SeoLandingPageConfig[] = SEO_LANDING_PAGES
 ): SeoLandingPageConfig | undefined {
-  return SEO_LANDING_PAGES.find((p) => p.slug === slug);
+  return list.find((p) => p.slug === slug);
+}
+
+export function parseSeoLandingPagesJson(
+  raw?: string | null
+): SeoLandingPageConfig[] {
+  if (!raw || !raw.trim()) return SEO_LANDING_PAGES;
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed.filter(
+        (item): item is SeoLandingPageConfig =>
+          Boolean(item && typeof item.slug === "string" && item.slug.trim())
+      );
+    }
+  } catch {
+    // fallback to defaults
+  }
+  return SEO_LANDING_PAGES;
+}
+
+export async function getAllSeoLandingPagesFromDb(): Promise<
+  SeoLandingPageConfig[]
+> {
+  try {
+    const setting = await prisma.siteSetting.findUnique({
+      where: { id: "default" },
+      select: { seoLandingPagesJson: true },
+    });
+    return parseSeoLandingPagesJson(setting?.seoLandingPagesJson);
+  } catch {
+    return SEO_LANDING_PAGES;
+  }
+}
+
+export async function getSeoLandingPageBySlugFromDb(
+  slug: string
+): Promise<{
+  page: SeoLandingPageConfig | undefined;
+  allPages: SeoLandingPageConfig[];
+}> {
+  const allPages = await getAllSeoLandingPagesFromDb();
+  return {
+    page: getSeoLandingPageBySlug(slug, allPages),
+    allPages,
+  };
 }
 
 export function resolveLandingPageCopy(
