@@ -88,25 +88,9 @@ import { formatDateTimeVi, formatVnd, parseJsonSafe } from "@/lib/format";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { getDeliveryMethodLabel, getPaymentStatusMeta } from "@/lib/payment";
 import { playNotificationChime } from "@/lib/sound";
+import { resolveAdminTab, type AdminTabKey } from "@/lib/admin-tabs";
 
-type TabKey =
-  | "overview"
-  | "analytics"
-  | "branding"
-  | "laptops"
-  | "categories"
-  | "media"
-  | "cdn"
-  | "orders"
-  | "customers"
-  | "tradein"
-  | "marketing"
-  | "blog"
-  | "reviews"
-  | "chat"
-  | "testprocess"
-  | "settings"
-  | "docs";
+type TabKey = AdminTabKey;
 
 interface CategoryRow {
   id: string;
@@ -252,6 +236,7 @@ interface SettingRow {
 
 interface AdminDashboardClientProps {
   adminUser: { username: string; displayName: string };
+  initialTab?: TabKey;
   initialLaptops: LaptopRow[];
   initialCategories: CategoryRow[];
   initialOrders: OrderRow[];
@@ -396,6 +381,7 @@ const SIDEBAR_PREFS_STORAGE_KEY = "tb_admin_sidebar_prefs_v3";
 
 export function AdminDashboardClient({
   adminUser,
+  initialTab = "overview",
   initialLaptops = EMPTY_LAPTOPS,
   initialCategories = EMPTY_CATEGORIES,
   initialOrders = EMPTY_ORDERS,
@@ -405,7 +391,26 @@ export function AdminDashboardClient({
 }: AdminDashboardClientProps) {
   const router = useRouter();
   const { theme, toggleTheme } = useStore();
-  const [tab, setTab] = useState<TabKey>("overview");
+  const [tab, setTabState] = useState<TabKey>(initialTab);
+
+  const setTab = useCallback((nextTab: TabKey) => {
+    setTabState(nextTab);
+    if (typeof window !== "undefined") {
+      const targetUrl = nextTab === "overview" ? "/admin" : `/admin?tab=${nextTab}`;
+      if (window.location.pathname + window.location.search !== targetUrl) {
+        window.history.pushState({ adminTab: nextTab }, "", targetUrl);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const sp = new URLSearchParams(window.location.search);
+      setTabState(resolveAdminTab(sp.get("tab")));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const [notifRefreshSignal, setNotifRefreshSignal] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -1929,10 +1934,18 @@ export function AdminDashboardClient({
                         </span>
                       ) : undefined
                     }
-                    onClick={() => {
-                      setTab(item.key);
-                      setMobileSidebarOpen(false);
-                    }}
+                    component={
+                      <Link
+                        href={item.key === "overview" ? "/admin" : `/admin?tab=${item.key}`}
+                        onClick={(e) => {
+                          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                            e.preventDefault();
+                            setTab(item.key);
+                            setMobileSidebarOpen(false);
+                          }
+                        }}
+                      />
+                    }
                   >
                     {item.label}
                   </MenuItem>
@@ -3067,14 +3080,16 @@ export function AdminDashboardClient({
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={savingSettings}
-              className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-6 py-3 font-hud text-sm uppercase disabled:opacity-60"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              {savingSettings ? "Đang lưu cấu hình..." : "Lưu Cấu Hình Tích Hợp & Thanh Toán"}
-            </button>
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="hud-btn-gold hud-chamfer-sm inline-flex h-10 items-center justify-center gap-2 px-5 font-hud text-xs font-bold uppercase tracking-wide disabled:opacity-60 cursor-pointer"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {savingSettings ? "Đang lưu cấu hình..." : "Lưu Cấu Hình Tích Hợp & Thanh Toán"}
+              </button>
+            </div>
           </form>
           </div>
         )}

@@ -3,16 +3,24 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { AdminDashboardClient } from "@/components/AdminDashboardClient";
+import { resolveAdminTab } from "@/lib/admin-tabs";
 import { DEFAULT_IMAGE_SLOTS } from "@/lib/default-media";
 import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const session = await getAdminSession();
   if (!session) {
     redirect("/admin/login");
   }
+
+  const resolvedSearch = await searchParams;
+  const initialTab = resolveAdminTab(resolvedSearch?.tab);
 
   await ensureAutoFlashSaleSynced();
 
@@ -67,6 +75,7 @@ export default async function AdminPage() {
   return (
     <AdminDashboardClient
       adminUser={session}
+      initialTab={initialTab}
       initialLaptops={laptops}
       initialCategories={categories}
       initialOrders={orders}

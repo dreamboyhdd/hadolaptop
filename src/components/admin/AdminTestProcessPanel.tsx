@@ -648,12 +648,12 @@ export function AdminTestProcessPanel({
         </div>
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex justify-end pt-2">
         <button
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-6 py-2.5 font-hud text-xs uppercase disabled:opacity-60"
+          className="hud-btn-gold hud-chamfer-sm inline-flex h-10 items-center justify-center gap-2 px-5 font-hud text-xs font-bold uppercase tracking-wide disabled:opacity-60 cursor-pointer"
         >
           <Save className="h-4 w-4" />
           {saving ? "Đang lưu..." : "Lưu Toàn Bộ Trang Test 15 Bước"}
