@@ -44,6 +44,7 @@ export default async function TradeInPage({
         gpu: true,
         price: true,
         originalPrice: true,
+        coverImageUrl: true,
         status: true,
         flashSalePrice: true,
         flashSaleEndsAt: true,
@@ -70,6 +71,7 @@ export default async function TradeInPage({
         ssd: normalized.ssd,
         gpu: normalized.gpu,
         price: effectivePrice,
+        coverImageUrl: item.coverImageUrl,
       };
     });
 

@@ -41,6 +41,7 @@ export interface TargetLaptopOption {
   ssd?: string;
   gpu?: string;
   price: number;
+  coverImageUrl?: string | null;
 }
 
 interface TradeInClientProps {
@@ -683,6 +684,7 @@ export function TradeInClient({
               <Select
                 showSearch
                 allowClear
+                listHeight={360}
                 value={targetLaptopId || undefined}
                 onChange={(val) => setTargetLaptopId(val || "")}
                 optionFilterProp="searchLabel"
@@ -697,9 +699,81 @@ export function TradeInClient({
                   return {
                     value: t.id,
                     searchLabel: `${t.title} ${t.brand || ""} ${specShort} ${t.price}`,
-                    label: `[Sẵn hàng] ${t.title}${specShort ? ` (${specShort})` : ""} — ${formatVnd(t.price)}`,
+                    label: `${t.title} — ${formatVnd(t.price)}`,
+                    laptop: t,
+                    specShort,
                   };
                 })}
+                labelRender={(item) => {
+                  const t = targetLaptops.find((x) => x.id === item.value);
+                  if (!t) return item.label;
+                  return (
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {t.coverImageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={t.coverImageUrl}
+                            alt={t.title}
+                            className="h-5 w-7 shrink-0 rounded object-cover border border-[var(--border)]"
+                          />
+                        ) : (
+                          <Laptop className="h-4 w-4 shrink-0 text-[var(--cyan)]" />
+                        )}
+                        <span className="truncate text-xs font-semibold text-[var(--text)]">
+                          {t.title}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-hud text-xs font-extrabold text-[var(--amber)] whitespace-nowrap">
+                        {formatVnd(t.price)}
+                      </span>
+                    </div>
+                  );
+                }}
+                optionRender={(option) => {
+                  const data = option.data as {
+                    laptop: TargetLaptopOption;
+                    specShort: string;
+                  };
+                  const t = data.laptop;
+                  return (
+                    <div className="flex items-center justify-between gap-3 py-1">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div className="h-10 w-14 shrink-0 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)] flex items-center justify-center">
+                          {t.coverImageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={t.coverImageUrl}
+                              alt={t.title}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Laptop className="h-5 w-5 text-[var(--muted)]" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-bold text-[var(--text)]">
+                            {t.title}
+                          </div>
+                          {data.specShort && (
+                            <div className="truncate text-[11px] text-[var(--muted)]">
+                              {data.specShort}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="font-hud text-xs font-extrabold text-[var(--amber)] whitespace-nowrap">
+                          {formatVnd(t.price)}
+                        </div>
+                        <div className="text-[10px] font-semibold text-[var(--teal)]">
+                          Sẵn hàng
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }}
               />
             </div>
 
@@ -878,10 +952,19 @@ export function TradeInClient({
 
               {selectedTarget && (
                 <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-4 space-y-2.5 text-xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-1.5 font-bold text-[var(--teal)]">
-                      <Laptop className="h-4 w-4 shrink-0" />
-                      <span>Đổi lên: {selectedTarget.title}</span>
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0 font-bold text-[var(--teal)]">
+                      {selectedTarget.coverImageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={selectedTarget.coverImageUrl}
+                          alt={selectedTarget.title}
+                          className="h-10 w-14 shrink-0 rounded-md object-cover border border-[var(--border)]"
+                        />
+                      ) : (
+                        <Laptop className="h-4 w-4 shrink-0" />
+                      )}
+                      <span className="line-clamp-2">Đổi lên: {selectedTarget.title}</span>
                     </div>
                     <Link
                       href={`/laptop/${selectedTarget.slug}`}
