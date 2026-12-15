@@ -3,7 +3,10 @@ export type DiagnosticToolId =
   | "man-hinh"
   | "camera"
   | "micro"
-  | "loa";
+  | "loa"
+  | "pin"
+  | "hieu-nang"
+  | "ket-noi";
 
 export type TestStatus = "untested" | "pass" | "fail";
 
@@ -77,6 +80,36 @@ export const DIAGNOSTIC_TOOLS: DiagnosticToolMeta[] = [
       "Test kênh loa Trái/Phải/Stereo, quét dải tần 20Hz–20kHz phát hiện rè màng loa và phát nhạc test sạch 100% không quảng cáo.",
     highlights: ["Loa Trái / Phải / Balance", "Quét tần số soi rè loa", "Nhạc test 0% quảng cáo"],
     accent: "teal",
+  },
+  {
+    id: "pin",
+    href: "/test/pin",
+    title: "Pin & Độ Chai Pin",
+    shortTitle: "Pin",
+    description:
+      "Theo dõi tốc độ tụt pin trực tiếp và phân tích file battery-report.html của Windows để đọc chính xác % chai pin & số lần sạc.",
+    highlights: ["Theo dõi tụt pin live", "Đọc battery-report.html", "Tính % Chai pin & Cycle"],
+    accent: "amber",
+  },
+  {
+    id: "hieu-nang",
+    href: "/test/hieu-nang",
+    title: "CPU, GPU, RAM & SSD",
+    shortTitle: "CPU/GPU/SSD",
+    description:
+      "Stress test CPU đa luồng (test quạt/nhiệt), GPU WebGL 3D FPS, đo băng thông RAM và tốc độ đọc/ghi ổ cứng OPFS.",
+    highlights: ["CPU Stress 100% tải", "GPU 3D FPS Benchmark", "RAM & SSD Speed Test"],
+    accent: "cyan",
+  },
+  {
+    id: "ket-noi",
+    href: "/test/ket-noi",
+    title: "Wi-Fi & Bluetooth",
+    shortTitle: "Wi-Fi / BT",
+    description:
+      "Đo độ ổn định card Wi-Fi (Ping, Jitter, Packet Loss 20–50 gói) và quét thiết bị Bluetooth xung quanh để kiểm tra card thu phát không dây.",
+    highlights: ["Ping & Jitter Wi-Fi", "Kiểm tra card Bluetooth", "Quét thiết bị quanh máy"],
+    accent: "cyan",
   },
 ];
 

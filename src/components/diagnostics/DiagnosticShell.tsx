@@ -4,14 +4,17 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  BatteryCharging,
   Camera,
   CheckCircle2,
   Circle,
+  Cpu,
   Keyboard,
   LayoutGrid,
   Mic,
   Monitor,
   Volume2,
+  Wifi,
   XCircle,
 } from "lucide-react";
 import {
@@ -29,6 +32,9 @@ const TOOL_ICONS: Record<DiagnosticToolId, React.ComponentType<{ className?: str
   camera: Camera,
   micro: Mic,
   loa: Volume2,
+  pin: BatteryCharging,
+  "hieu-nang": Cpu,
+  "ket-noi": Wifi,
 };
 
 interface DiagnosticShellProps {

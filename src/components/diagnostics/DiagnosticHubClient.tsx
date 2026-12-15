@@ -9,18 +9,18 @@ import {
   Camera,
   CheckCircle2,
   Cpu,
-  HardDrive,
   Keyboard,
   Laptop,
   Mic,
   Monitor,
-  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Sparkles,
   Volume2,
+  Wifi,
   XCircle,
 } from "lucide-react";
+import { QuickSystemScannerCard } from "./QuickSystemScannerCard";
 import {
   clearChecklist,
   detectQuickHardwareSync,
@@ -37,6 +37,9 @@ const TOOL_ICONS: Record<DiagnosticToolId, React.ComponentType<{ className?: str
   camera: Camera,
   micro: Mic,
   loa: Volume2,
+  pin: BatteryCharging,
+  "hieu-nang": Cpu,
+  "ket-noi": Wifi,
 };
 
 const ACCENT_STYLES: Record<string, string> = {
@@ -54,6 +57,7 @@ export function DiagnosticHubClient({ storeName }: DiagnosticHubClientProps) {
   const [hw, setHw] = useState<QuickHardwareSnapshot>(() => detectQuickHardwareSync());
   const [measuredHz, setMeasuredHz] = useState<number | null>(null);
   const [checklist, setChecklist] = useState<DiagnosticChecklistMap>({});
+  const [hasDeepReport, setHasDeepReport] = useState(false);
 
   useEffect(() => {
     setHw(detectQuickHardwareSync());
@@ -147,8 +151,9 @@ export function DiagnosticHubClient({ storeName }: DiagnosticHubClientProps) {
           </p>
         </div>
 
-        {/* Live Hardware Snapshot */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+        {/* Live Hardware Snapshot (hidden when deep PowerShell report is loaded) */}
+        {!hasDeepReport && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
           <div className="liquid-glass rounded-2xl p-3.5 space-y-1">
             <div className="flex items-center gap-1.5 text-[11px] font-hud uppercase text-[var(--muted)]">
               <Cpu className="h-3.5 w-3.5 text-[var(--cyan)]" />
@@ -202,8 +207,12 @@ export function DiagnosticHubClient({ storeName }: DiagnosticHubClientProps) {
                 : "Màn hình không cảm ứng"}
             </p>
           </div>
-        </div>
+          </div>
+        )}
       </section>
+
+      {/* 1-Click PowerShell Deep Hardware Scanner */}
+      <QuickSystemScannerCard onReportChange={setHasDeepReport} />
 
       {/* Checklist Progress Bar */}
       <section className="hud-frame hud-chamfer-sm p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -323,45 +332,6 @@ export function DiagnosticHubClient({ storeName }: DiagnosticHubClientProps) {
               </Link>
             );
           })}
-        </div>
-      </section>
-
-      {/* Upcoming Phase 2 Preview */}
-      <section className="hud-frame hud-chamfer p-5 space-y-3">
-        <div className="flex items-center gap-2">
-          <RefreshCw className="h-4 w-4 text-[var(--amber)]" />
-          <h2 className="font-hud text-sm sm:text-base font-bold text-[var(--text)]">
-            Đợt 2 sắp mở khóa: Kiểm tra Phần cứng Sâu &amp; Xuất Phiếu Kiểm Định
-          </h2>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="liquid-glass rounded-xl p-3.5 space-y-1">
-            <div className="flex items-center gap-1.5 font-bold text-[var(--teal)]">
-              <BatteryCharging className="h-4 w-4" />
-              Pin &amp; Phân tích độ chai pin
-            </div>
-            <p className="text-[var(--muted)]">
-              Biểu đồ tụt pin trực tiếp + kéo thả file battery-report.html đọc % chai pin &amp; số lần sạc.
-            </p>
-          </div>
-          <div className="liquid-glass rounded-xl p-3.5 space-y-1">
-            <div className="flex items-center gap-1.5 font-bold text-[var(--cyan)]">
-              <Cpu className="h-4 w-4" />
-              CPU / GPU Stress &amp; RAM / SSD
-            </div>
-            <p className="text-[var(--muted)]">
-              Ép tải CPU đa luồng, GPU 3D FPS, đo tốc độ đọc/ghi ổ đĩa OPFS &amp; PowerShell Quick Check.
-            </p>
-          </div>
-          <div className="liquid-glass rounded-xl p-3.5 space-y-1">
-            <div className="flex items-center gap-1.5 font-bold text-[var(--amber)]">
-              <HardDrive className="h-4 w-4" />
-              Phiếu Kiểm Định &amp; Test Wi-Fi
-            </div>
-            <p className="text-[var(--muted)]">
-              Đo Ping/Jitter Wi-Fi và xuất PDF phiếu kiểm định có logo &amp; thông tin bảo hành cửa hàng.
-            </p>
-          </div>
         </div>
       </section>
 
