@@ -212,10 +212,17 @@ export default async function TestProcessPage() {
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
-              href="/dat-lich"
+              href="/test"
               className="hud-btn-cyan hud-chamfer-sm inline-flex items-center gap-2 px-4 py-2.5 font-hud text-xs font-bold"
             >
-              <CalendarClock className="h-4 w-4" />
+              <Wrench className="h-4 w-4" />
+              Mở Công Cụ Test Laptop Online
+            </Link>
+            <Link
+              href="/dat-lich"
+              className="liquid-glass-pill hud-chamfer-sm inline-flex items-center gap-2 px-4 py-2.5 font-hud text-xs font-bold text-[var(--text)]"
+            >
+              <CalendarClock className="h-4 w-4 text-[var(--cyan)]" />
               Đặt Lịch Xem & Test Trực Tiếp
             </Link>
             <Link

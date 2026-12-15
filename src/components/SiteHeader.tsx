@@ -14,6 +14,7 @@ import {
   PackageSearch,
   Repeat,
   ShieldCheck,
+  Wrench,
   X,
   Phone,
   MapPin,
@@ -428,6 +429,11 @@ export function SiteHeader({
                   icon: ShieldCheck,
                 },
                 {
+                  href: "/test",
+                  label: "Test Laptop Online",
+                  icon: Wrench,
+                },
+                {
                   href: "/tin-tuc",
                   label: "Blog & Cẩm nang",
                   icon: Newspaper,
@@ -518,6 +524,12 @@ export function SiteHeader({
                         label: "Test 15 bước",
                         icon: ShieldCheck,
                         highlight: "default",
+                      },
+                      {
+                        href: "/test",
+                        label: "Test Laptop Online",
+                        icon: Wrench,
+                        highlight: "gold",
                       },
                       {
                         href: "/tin-tuc",
