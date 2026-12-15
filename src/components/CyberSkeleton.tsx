@@ -67,20 +67,27 @@ export function HomePageSkeleton() {
   return (
     <div className="min-h-screen flex flex-col">
       <StoreHeaderSkeleton />
-      <main className="mx-auto max-w-7xl w-full px-3 sm:px-6 py-6 space-y-8">
-        <div className="liquid-glass hud-chamfer p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 space-y-4">
-            <div className="cyber-skeleton h-6 w-48 rounded-full" />
-            <div className="cyber-skeleton h-10 w-5/6 rounded-xl" />
+      <main className="mx-auto max-w-7xl w-full px-2.5 sm:px-6 pt-5 sm:pt-8 pb-6 space-y-8">
+        <div className="hud-frame hud-chamfer hud-focal p-4 sm:p-7 lg:p-9 grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-5 space-y-4">
+            <div className="cyber-skeleton h-7 w-40 rounded-md" />
+            <div className="cyber-skeleton h-12 w-full rounded-xl" />
+            <div className="cyber-skeleton h-12 w-4/5 rounded-xl" />
             <div className="cyber-skeleton h-4 w-full rounded" />
-            <div className="cyber-skeleton h-4 w-2/3 rounded" />
-            <div className="flex gap-3 pt-2">
-              <div className="cyber-skeleton h-11 w-40 rounded-xl" />
-              <div className="cyber-skeleton h-11 w-32 rounded-xl" />
+            <div className="cyber-skeleton h-4 w-3/4 rounded" />
+            <div className="flex flex-col sm:flex-row gap-3 pt-2">
+              <div className="cyber-skeleton h-11 w-full sm:w-44 rounded-xl" />
+              <div className="cyber-skeleton h-11 w-full sm:w-36 rounded-xl" />
             </div>
           </div>
-          <div className="lg:col-span-5">
-            <div className="cyber-skeleton aspect-video w-full rounded-xl" />
+          <div className="lg:col-span-7 space-y-3">
+            <div className="cyber-skeleton aspect-[16/10] w-full rounded-2xl" />
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="cyber-skeleton h-14 rounded-xl" />
+              <div className="cyber-skeleton h-14 rounded-xl" />
+              <div className="cyber-skeleton h-14 rounded-xl" />
+              <div className="cyber-skeleton h-14 rounded-xl" />
+            </div>
           </div>
         </div>
 
@@ -192,6 +199,30 @@ export function GenericPageSkeleton() {
           <div className="cyber-skeleton h-12 w-full rounded-xl" />
         </div>
       </main>
+    </div>
+  );
+}
+
+export function TestSectionSkeleton() {
+  return (
+    <div className="space-y-5">
+      <div className="hud-frame hud-chamfer p-5 sm:p-7 space-y-4">
+        <div className="cyber-skeleton h-6 w-64 rounded-full" />
+        <div className="cyber-skeleton h-9 w-3/4 rounded-xl" />
+        <div className="cyber-skeleton h-4 w-2/3 rounded" />
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="hud-frame hud-chamfer p-5 space-y-3">
+            <div className="flex justify-between items-center">
+              <div className="cyber-skeleton h-11 w-11 rounded-2xl" />
+              <div className="cyber-skeleton h-6 w-20 rounded-full" />
+            </div>
+            <div className="cyber-skeleton h-5 w-2/3 rounded" />
+            <div className="cyber-skeleton h-12 w-full rounded" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

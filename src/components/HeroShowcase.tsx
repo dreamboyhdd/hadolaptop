@@ -125,7 +125,7 @@ export function HeroShowcase({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: EASE_CYBER }}
-        className="relative grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-10"
+        className="hud-frame hud-chamfer hud-focal relative p-4 sm:p-7 lg:p-9 grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-10"
       >
         {/* ───── LEFT: Clean, Bold Cyberpunk Minimalism ───── */}
         <motion.div
