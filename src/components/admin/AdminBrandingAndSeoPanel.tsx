@@ -166,7 +166,7 @@ export function AdminBrandingAndSeoPanel({
               required
               value={setting.storeName}
               onChange={(e) => onChangeSetting({ storeName: e.target.value })}
-              placeholder="vd: Laptop Tân Bình"
+              placeholder="vd: Hado Laptop Gaming"
               className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm font-semibold text-[var(--text)]"
             />
           </div>
@@ -179,7 +179,7 @@ export function AdminBrandingAndSeoPanel({
               type="text"
               value={setting.tagline}
               onChange={(e) => onChangeSetting({ tagline: e.target.value })}
-              placeholder="vd: Laptop Chất Lượng – Giá Tốt Tân Bình"
+              placeholder="vd: Máy Chất, Giá Mềm, Chiến Game Êm"
               className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text)]"
             />
           </div>

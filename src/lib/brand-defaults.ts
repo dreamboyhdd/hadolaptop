@@ -18,10 +18,10 @@ export interface BrandConfigFields {
 }
 
 export const DEFAULT_BRAND: BrandConfigFields = {
-  storeName: "Laptop Tân Bình",
+  storeName: "Hado Laptop Gaming",
   shortArea: "Tân Bình",
   regionName: "TP. Hồ Chí Minh",
-  tagline: "Laptop Chất Lượng – Giá Tốt Tân Bình",
+  tagline: "Máy Chất, Giá Mềm, Chiến Game Êm",
   phone: "0817762211",
   zaloUrl: "https://zalo.me/0817762211",
   supportEmail: "",
@@ -103,15 +103,17 @@ export function resolveEffectiveSeoMeta(setting: Partial<BrandConfigFields>) {
   const areaLower = area.toLowerCase();
   const brandLower = storeName.toLowerCase();
 
-  const defaultTitle = `${storeName} | ${tagline}`;
+  const defaultTitle = tagline.toLowerCase().startsWith(brandLower)
+    ? tagline
+    : `${storeName} | ${tagline}`;
   const title = setting.seoTitle?.trim() || defaultTitle;
 
-  const defaultDesc = `Cửa hàng kinh doanh laptop văn phòng, gaming, đồ họa, MacBook nguyên zin tại ${address}. Bảo hành từ 1 đến 12 tháng, bao test 7 ngày. Hotline ${phone}.`;
+  const defaultDesc = `${storeName} – Cửa hàng chuyên laptop gaming, đồ họa, văn phòng & MacBook nguyên zin tại ${address}. Bảo hành từ 1 đến 12 tháng, bao test 7 ngày. Hotline ${phone}.`;
   const description = setting.seoDescription?.trim() || defaultDesc;
 
   const ogDescription =
     setting.seoDescription?.trim() ||
-    `Laptop nguyên zin tuyển chọn, bảo hành 1 - 12 tháng tại ${address}. Gọi ${phone}.`;
+    `${storeName} – Laptop nguyên zin tuyển chọn, bảo hành 1 - 12 tháng tại ${address}. Gọi ${phone}.`;
 
   const customKeywords = (setting.seoKeywords || "")
     .split(",")
@@ -124,6 +126,8 @@ export function resolveEffectiveSeoMeta(setting: Partial<BrandConfigFields>) {
       : Array.from(
           new Set([
             brandLower,
+            "hado laptop",
+            "laptop gaming giá tốt",
             `mua laptop ${areaLower}`,
             `laptop uy tín ${areaLower}`,
             "laptop văn phòng giá tốt",

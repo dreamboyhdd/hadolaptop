@@ -2157,12 +2157,12 @@ export function AdminMarketingAndReviewsPanel({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
-                Mã code (VD: TANBINH300K)
+                Mã code (VD: HADO300K)
               </label>
               <Input
                 value={cCode}
                 onChange={(e) => setCCode(e.target.value.toUpperCase())}
-                placeholder="TANBINH300K"
+                placeholder="HADO300K"
                 className="uppercase"
               />
             </div>

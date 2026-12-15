@@ -138,10 +138,10 @@ model OrderItem {
 
 model SiteSetting {
   id                        String   @id @default("default")
-  storeName                 String   @default("Laptop Tân Bình")
+  storeName                 String   @default("Hado Laptop Gaming")
   shortArea                 String   @default("Tân Bình")
   regionName                String   @default("TP. Hồ Chí Minh")
-  tagline                   String   @default("Laptop Chất Lượng – Giá Tốt Tân Bình")
+  tagline                   String   @default("Máy Chất, Giá Mềm, Chiến Game Êm")
   phone                     String   @default("0817762211")
   zaloUrl                   String   @default("https://zalo.me/0817762211")
   supportEmail              String   @default("")

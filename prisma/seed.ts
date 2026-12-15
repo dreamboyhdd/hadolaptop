@@ -14,7 +14,7 @@ async function main() {
     create: {
       username: adminUsername,
       passwordHash,
-      displayName: "Chủ Shop Laptop Tân Bình",
+      displayName: "Chủ Shop Hado Laptop Gaming",
     },
   });
 
@@ -23,8 +23,8 @@ async function main() {
     update: {},
     create: {
       id: "default",
-      storeName: "Laptop Tân Bình",
-      tagline: "Laptop Chất Lượng – Giá Tốt Tân Bình",
+      storeName: "Hado Laptop Gaming",
+      tagline: "Máy Chất, Giá Mềm, Chiến Game Êm",
       phone: "0817762211",
       zaloUrl: "https://zalo.me/0817762211",
       address: "30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình",
@@ -887,7 +887,7 @@ ${item.shortSummary}
 • Nhân viên văn phòng, quản lý, lập trình viên, sinh viên cần một chiếc máy ổn định, ngoại hình đẹp và bền bỉ.
 • Người cần mang đi lại thường xuyên hoặc làm việc linh hoạt tại quán cà phê, văn phòng.
 
-🛡️ Cam kết chất lượng tại Laptop Tân Bình
+🛡️ Cam kết chất lượng tại Hado Laptop Gaming
 • Máy nguyên zin chưa qua sửa chữa mainboard, kiểm tra kỹ 15 bước trước khi giao khách.
 • Bao test 7 ngày đổi trả, bảo hành 12 tháng phần cứng, hỗ trợ phần mềm trọn đời.`;
 
@@ -922,7 +922,7 @@ ${item.shortSummary}
         placeholderColor: item.placeholderColor,
         views: item.views,
         ordersCount: item.ordersCount,
-        metaTitle: `${item.title} | Laptop Tân Bình`,
+        metaTitle: `${item.title} | Hado Laptop Gaming`,
         metaDescription: `${item.shortSummary} Giá ${item.price.toLocaleString("vi-VN")}đ. Xem máy tại 30/7 Nguyễn Hiến Lê, P.13, Tân Bình - SĐT 0817762211.`,
       },
     });
