@@ -3,6 +3,7 @@ export type TradeInChargerType = "ORIGINAL" | "REPLACEMENT" | "NONE";
 
 export interface TradeInEstimateInput {
   deviceBrand: string;
+  deviceModel?: string;
   cpu?: string;
   ram?: string;
   ssd?: string;
@@ -88,7 +89,14 @@ export function estimateTradeInRange(input: TradeInEstimateInput): {
   else if (/1tb/i.test(ssd)) base += 800_000;
   else if (/512gb/i.test(ssd)) base += 400_000;
 
-  // 3. Card màn hình rời (GPU)
+  // 3. Card màn hình rời (GPU) — Ưu tiên giá cao hơn cho dòng Laptop Gaming chuyên dụng
+  const modelAndBrand = `${brand} ${(input as { deviceModel?: string }).deviceModel || ""}`.toLowerCase();
+  const isGamingLine =
+    /(rog|tuf|strix|zephyrus|scar|legion|loq|ideapad gaming|nitro|predator|helios|triton|victus|omen|pavilion gaming|katana|sword|pulse|raider|stealth|vector|thin|gf\d+|gl\d+|gp\d+|alienware|g15|g16|razer|blade|aorus|aero|gaming)/i.test(
+      modelAndBrand
+    );
+  const isGamingGpu = /(rtx\s*[2345]\d{3}|gtx\s*16\d{2}|rx\s*[67]\d{3})/i.test(gpu);
+
   if (/5080|5090|4080|4090/i.test(gpu)) {
     base += 9_500_000;
   } else if (/5070|4070|3080/i.test(gpu)) {
@@ -99,8 +107,16 @@ export function estimateTradeInRange(input: TradeInEstimateInput): {
     base += 2_600_000;
   } else if (/3050|2060|2070|rtx\s*a1000|t1200|t2000/i.test(gpu)) {
     base += 1_600_000;
-  } else if (/2050|1650|1660|t500|t550|t600|quadro|mx[45]\d0|rx\s*6/i.test(gpu)) {
-    base += 900_000;
+  } else if (/2050|1650|1660|t500|t550|t600|quadro|mx[1-5]\d0|rx\s*6/i.test(gpu)) {
+    // Card văn phòng / đồ họa không chuyên gaming (MX, T500/T550...) giá thấp hơn card Gaming
+    base += /mx[1-5]\d0|radeon\s*[56]\d0/i.test(gpu) ? 450_000 : 900_000;
+  }
+
+  // Cộng thêm thưởng cho đúng dòng Laptop Gaming có VGA rời Gaming
+  if (isGamingLine && isGamingGpu) {
+    base += 1_200_000;
+  } else if (isGamingGpu) {
+    base += 500_000;
   }
 
   // 4. Cụm Màn hình (Độ phân giải, Tần số quét, Tình trạng màn)
@@ -129,13 +145,11 @@ export function estimateTradeInRange(input: TradeInEstimateInput): {
     base += 200_000;
   }
 
-  // 6. Cụm Sạc (Sạc chính hãng vs Sạc lô vs Không sạc)
-  if (input.chargerType === "ORIGINAL") {
-    base += 200_000;
-  } else if (input.chargerType === "REPLACEMENT") {
-    base -= 250_000;
+  // 6. Cụm Sạc (Sạc zin giữ nguyên giá, sạc lô hoặc không sạc trừ tiền)
+  if (input.chargerType === "REPLACEMENT") {
+    base -= 350_000;
   } else if (input.chargerType === "NONE") {
-    base -= 450_000;
+    base -= 600_000;
   }
 
   // 7. Máy Fullbox

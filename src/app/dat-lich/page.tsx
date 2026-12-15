@@ -27,8 +27,17 @@ export default async function AppointmentPage({
     prisma.laptopPost.findMany({
       where: { status: "AVAILABLE" },
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
-      select: { id: true, title: true, price: true },
-      take: 40,
+      select: {
+        id: true,
+        title: true,
+        price: true,
+        brand: true,
+        cpu: true,
+        ram: true,
+        ssd: true,
+        gpu: true,
+        coverImageUrl: true,
+      },
     }),
   ]);
 

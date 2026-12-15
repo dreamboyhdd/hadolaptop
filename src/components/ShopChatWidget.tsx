@@ -10,12 +10,12 @@ import {
   ImagePlus,
   Loader2,
   MessageCircle,
+  Minus,
   Phone,
   RotateCcw,
   Send,
   Sparkles,
   User,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "./StoreProvider";
@@ -543,9 +543,10 @@ export function ShopChatWidget() {
                   type="button"
                   onClick={() => setOpen(false)}
                   aria-label="Thu gọn khung chat"
+                  title="Thu gọn khung chat"
                   className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
                 >
-                  <X className="h-4 w-4" />
+                  <Minus className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -694,14 +695,35 @@ export function ShopChatWidget() {
               <div ref={listEndRef} />
             </div>
 
-            {/* Composer */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSend();
-              }}
-              className="flex items-center gap-1.5 border-t border-[var(--border)] bg-[var(--surface)] p-2.5"
-            >
+            {/* Quick Questions Strip + Composer */}
+            <div className="border-t border-[var(--border)] bg-[var(--surface)]">
+              <div className="flex items-center gap-1.5 overflow-x-auto px-2.5 pt-2 pb-1">
+                {[
+                  "Máy này còn hàng không ạ?",
+                  "Tư vấn laptop Gaming 10 - 15tr",
+                  "Chế độ bảo hành & bao test?",
+                  "Có hỗ trợ thu cũ đổi mới không?",
+                  `Địa chỉ shop ở ${brand.shortArea}?`,
+                ].map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    disabled={sending}
+                    onClick={() => handleSend(q)}
+                    className="shrink-0 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-[11px] text-[var(--muted)] hover:border-cyan-400 hover:text-[var(--cyan)] disabled:opacity-50 transition-colors"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSend();
+                }}
+                className="flex items-center gap-1.5 p-2.5 pt-1.5"
+              >
               <input
                 ref={fileInputRef}
                 type="file"
@@ -742,7 +764,8 @@ export function ShopChatWidget() {
                   <Send className="h-4 w-4" />
                 )}
               </button>
-            </form>
+              </form>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

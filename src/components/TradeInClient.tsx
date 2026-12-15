@@ -134,10 +134,26 @@ export function TradeInClient({
     targetTitle: string;
   } | null>(null);
 
+  const hasEnoughInfo = Boolean(
+    deviceBrand.trim() &&
+      deviceModel.trim() &&
+      cpu.trim() &&
+      ram.trim() &&
+      ssd.trim()
+  );
+
+  const missingFields = [
+    !deviceModel.trim() ? "Tên máy" : null,
+    !cpu.trim() ? "CPU" : null,
+    !ram.trim() ? "RAM" : null,
+    !ssd.trim() ? "SSD" : null,
+  ].filter(Boolean);
+
   const liveEstimate = useMemo(
     () =>
       estimateTradeInRange({
         deviceBrand,
+        deviceModel,
         cpu,
         ram,
         ssd,
@@ -167,6 +183,7 @@ export function TradeInClient({
       screenNote,
       isFullbox,
       conditionGrade,
+      deviceModel,
     ]
   );
 
@@ -576,17 +593,17 @@ export function TradeInClient({
                       {
                         value: "ORIGINAL" as const,
                         title: "Sạc chính hãng",
-                        sub: "Zin theo máy (+giá thu)",
+                        sub: "Zin theo máy (Giữ nguyên giá)",
                       },
                       {
                         value: "REPLACEMENT" as const,
                         title: "Sạc lô",
-                        sub: "Sạc thay thế / linh kiện",
+                        sub: "Sạc thay thế (Trừ chi phí)",
                       },
                       {
                         value: "NONE" as const,
                         title: "Không kèm sạc",
-                        sub: "Chỉ có thân máy",
+                        sub: "Chỉ có thân máy (Trừ tiền sạc)",
                       },
                     ]
                   ).map((opt) => {
@@ -896,9 +913,20 @@ export function TradeInClient({
                 <p className="text-[11px] font-hud uppercase text-[var(--muted)]">
                   Khoảng giá thu dự kiến
                 </p>
-                <p className="font-hud text-2xl font-extrabold text-[var(--amber)]">
-                  {formatVnd(liveEstimate.min)} – {formatVnd(liveEstimate.max)}
-                </p>
+                {hasEnoughInfo ? (
+                  <p className="font-hud text-2xl font-extrabold text-[var(--amber)]">
+                    {formatVnd(liveEstimate.min)} – {formatVnd(liveEstimate.max)}
+                  </p>
+                ) : (
+                  <div className="space-y-1 py-1">
+                    <p className="font-hud text-base font-bold text-[var(--muted)]">
+                      Chưa đủ thông tin để ước tính giá
+                    </p>
+                    <p className="text-[11px] text-[var(--cyan)]">
+                      Vui lòng nhập đầy đủ: {missingFields.join(", ")}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Tóm tắt nhanh cấu hình đang tính giá */}
@@ -999,7 +1027,8 @@ export function TradeInClient({
 
               <ul className="space-y-2 text-xs text-[var(--muted)] leading-relaxed">
                 <li>• Kiểm tra trực tiếp trong 15 phút, thanh toán tiền mặt/CK hoặc trừ thẳng vào giá máy lên đời.</li>
-                <li>• Ưu tiên cộng thêm giá cho máy còn Sạc chính hãng, Pin khỏe và Fullbox.</li>
+                <li>• Sạc zin giữ nguyên giá thu; máy dùng sạc lô hoặc không kèm sạc sẽ trừ chi phí sạc zin.</li>
+                <li>• Các dòng Laptop Gaming có card đồ họa rời (RTX/GTX) được thu giá tốt hơn máy văn phòng/card không chuyên gaming.</li>
                 <li>• Hỗ trợ sao chép toàn bộ dữ liệu sang máy mới hoàn toàn miễn phí.</li>
               </ul>
             </div>

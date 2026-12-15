@@ -337,9 +337,9 @@ export function AdminLiveChatPanel({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[640px]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[640px]">
         {/* Left: Conversations List */}
-        <div className="lg:col-span-4 hud-frame flex flex-col overflow-hidden">
+        <div className="lg:col-span-4 hud-frame flex flex-col overflow-hidden max-h-56 lg:max-h-none lg:h-full">
           <div className="border-b border-[var(--border)] bg-[var(--surface-2)]/70 px-4 py-3 font-hud text-xs font-bold uppercase tracking-wider text-[var(--text)]">
             Hội thoại khách hàng ({conversations.length})
           </div>
@@ -412,7 +412,7 @@ export function AdminLiveChatPanel({
         </div>
 
         {/* Right: Active Thread */}
-        <div className="lg:col-span-8 hud-frame flex flex-col overflow-hidden">
+        <div className="lg:col-span-8 hud-frame flex flex-col overflow-hidden h-[70dvh] min-h-[420px] lg:h-full">
           {!activeConv ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-xs text-[var(--muted)] space-y-2">
               <MessageCircle className="h-8 w-8 text-[var(--cyan)]/60" />
@@ -537,8 +537,8 @@ export function AdminLiveChatPanel({
               </div>
 
               {/* Quick replies + Composer */}
-              <div className="border-t border-[var(--border)] bg-[var(--surface-2)]/40 p-3 space-y-2.5">
-                <div className="flex flex-wrap gap-1.5">
+              <div className="border-t border-[var(--border)] bg-[var(--surface-2)]/40 p-2.5 sm:p-3 space-y-2">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:flex-wrap lg:overflow-visible">
                   {[
                     "Chào bạn, mẫu này hiện đang còn hàng sẵn tại shop ạ!",
                     `Bạn có thể ghé ${brand.address} để test máy trực tiếp nhé.`,
@@ -548,7 +548,7 @@ export function AdminLiveChatPanel({
                       key={tpl}
                       type="button"
                       onClick={() => handleSendReply(tpl)}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] text-[var(--muted)] hover:border-cyan-400 hover:text-[var(--cyan)] transition-colors"
+                      className="shrink-0 whitespace-nowrap lg:whitespace-normal lg:shrink rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] text-[var(--muted)] hover:border-cyan-400 hover:text-[var(--cyan)] transition-colors"
                     >
                       {tpl}
                     </button>

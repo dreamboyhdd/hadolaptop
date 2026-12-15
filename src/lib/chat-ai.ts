@@ -147,7 +147,7 @@ function buildSmartInventoryFallbackReply(
       return `Mẫu ${target.title} trang bị màn hình ${target.screen}. Máy đã được kiểm tra kỹ không điểm chết, không ám ố trước khi giao bạn nhé.`;
     }
     if (/(nâng cấp|ram|ssd|ổ cứng)/i.test(q)) {
-      return `Hiện ${target.title} đang có sẵn ${target.ram} và ${target.ssd}. Shop có hỗ trợ nâng cấp RAM/SSD giá ưu đãi theo nhu cầu và cài sẵn phần mềm miễn phí trọn đời máy ạ!`;
+      return `Hiện ${target.title} đang có sẵn ${target.ram} và ${target.ssd}. Shop có hỗ trợ nâng cấp RAM/SSD giá ưu đãi theo nhu cầu và cài sẵn phần mềm miễn phí trong 1 năm ạ!`;
     }
     if (/(chơi game|game|đồ họa|render|cad|premiere|lol|valorant|gta)/i.test(q)) {
       const hasDgpu = /(rtx|gtx|radeon|quadro)/i.test(target.gpu);

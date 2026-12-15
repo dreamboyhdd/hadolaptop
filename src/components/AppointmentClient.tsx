@@ -13,6 +13,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Select } from "antd";
 import { useStore } from "./StoreProvider";
 import {
   AppointmentDatePicker,
@@ -25,6 +26,12 @@ interface AppointmentLaptopOption {
   id: string;
   title: string;
   price: number;
+  brand?: string;
+  cpu?: string;
+  ram?: string;
+  ssd?: string;
+  gpu?: string;
+  coverImageUrl?: string | null;
 }
 
 interface AppointmentClientProps {
@@ -197,7 +204,7 @@ export function AppointmentClient({
               <Wrench className="h-5 w-5 shrink-0 text-[var(--amber)] mt-0.5" />
               <div>
                 <div className="font-hud text-xs font-bold">
-                  Vệ sinh / Tra keo / Nâng cấp RAM-SSD
+                  Vệ sinh / Tra keo / Cài Win / Nâng cấp RAM-SSD
                 </div>
                 <div className="mt-0.5 text-[11px] opacity-80">
                   Làm lấy liền trong 30 phút, theo dõi trực tiếp
@@ -207,22 +214,109 @@ export function AppointmentClient({
           </div>
 
           {type === "VIEW_LAPTOP" && (
-            <div>
-              <label className="mb-1.5 block font-hud text-xs text-[var(--muted)]">
-                Chọn mẫu laptop bạn muốn xem trước
-              </label>
-              <select
-                value={laptopId}
-                onChange={(e) => setLaptopId(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-xs text-[var(--text)] outline-none focus:border-cyan-400"
-              >
-                <option value="">-- Tư vấn chọn trực tiếp tại cửa hàng --</option>
-                {laptops.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.title} ({formatVnd(l.price)})
-                  </option>
-                ))}
-              </select>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block font-hud text-xs text-[var(--muted)]">
+                  Chọn mẫu laptop tại shop muốn xem trước (Chỉ hiện máy còn hàng)
+                </label>
+                <span className="rounded-full border border-emerald-400/40 bg-emerald-500/12 px-2 py-0.5 font-hud text-[10px] font-bold text-emerald-300">
+                  {laptops.length} máy sẵn kho
+                </span>
+              </div>
+              <Select
+                showSearch
+                allowClear
+                listHeight={360}
+                value={laptopId || undefined}
+                onChange={(val) => setLaptopId(val || "")}
+                optionFilterProp="searchLabel"
+                placeholder="-- Tư vấn chọn trực tiếp tại cửa hàng / Gõ tìm mẫu máy --"
+                className="!w-full"
+                options={laptops.map((t) => {
+                  const specShort = [t.cpu, t.ram, t.ssd, t.gpu]
+                    .filter(Boolean)
+                    .map((s) => (s || "").split("(")[0].trim())
+                    .filter(Boolean)
+                    .join(" • ");
+                  return {
+                    value: t.id,
+                    searchLabel: `${t.title} ${t.brand || ""} ${specShort} ${t.price}`,
+                    label: `${t.title} — ${formatVnd(t.price)}`,
+                    laptop: t,
+                    specShort,
+                  };
+                })}
+                labelRender={(item) => {
+                  const t = laptops.find((x) => x.id === item.value);
+                  if (!t) return item.label;
+                  return (
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {t.coverImageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={t.coverImageUrl}
+                            alt={t.title}
+                            className="h-5 w-7 shrink-0 rounded object-cover border border-[var(--border)]"
+                          />
+                        ) : (
+                          <Laptop className="h-4 w-4 shrink-0 text-[var(--cyan)]" />
+                        )}
+                        <span className="truncate text-xs font-semibold text-[var(--text)]">
+                          {t.title}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-hud text-xs font-extrabold text-[var(--amber)] whitespace-nowrap">
+                        {formatVnd(t.price)}
+                      </span>
+                    </div>
+                  );
+                }}
+                optionRender={(option) => {
+                  const data = option.data as {
+                    laptop: AppointmentLaptopOption;
+                    specShort: string;
+                  };
+                  const t = data.laptop;
+                  return (
+                    <div className="flex items-center justify-between gap-3 py-1">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div className="h-10 w-14 shrink-0 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)] flex items-center justify-center">
+                          {t.coverImageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={t.coverImageUrl}
+                              alt={t.title}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Laptop className="h-5 w-5 text-[var(--muted)]" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-bold text-[var(--text)]">
+                            {t.title}
+                          </div>
+                          {data.specShort && (
+                            <div className="truncate text-[11px] text-[var(--muted)]">
+                              {data.specShort}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="font-hud text-xs font-extrabold text-[var(--amber)] whitespace-nowrap">
+                          {formatVnd(t.price)}
+                        </div>
+                        <div className="text-[10px] font-semibold text-[var(--teal)]">
+                          Sẵn hàng
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }}
+              />
             </div>
           )}
 

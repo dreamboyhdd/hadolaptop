@@ -72,8 +72,8 @@ export const DEFAULT_TEST_PROCESS_CONFIG: TestProcessConfig = {
       accentKey: "amber",
     },
     {
-      title: "Vệ sinh & cài đặt trọn đời",
-      subtitle: "Tra keo tản nhiệt & cân chỉnh miễn phí",
+      title: "Vệ sinh & cài đặt miễn phí 1 năm",
+      subtitle: "Tra keo tản nhiệt & cân chỉnh miễn phí trong 1 năm",
       iconKey: "wrench",
       accentKey: "teal",
     },

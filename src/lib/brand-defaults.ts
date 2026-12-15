@@ -84,7 +84,7 @@ export function buildDefaultLaptopFaqs(brand: {
     {
       question: "Cửa hàng có hỗ trợ nâng cấp RAM/SSD và cài phần mềm không?",
       answer:
-        "Có. Shop hỗ trợ nâng cấp RAM/SSD giá ưu đãi theo nhu cầu và cài đặt miễn phí Windows, Office cùng các phần mềm văn phòng/đồ họa trọn đời máy.",
+        "Có. Shop hỗ trợ nâng cấp RAM/SSD giá ưu đãi theo nhu cầu và cài đặt miễn phí Windows, Office cùng các phần mềm văn phòng/đồ họa trong 1 năm.",
     },
     {
       question:

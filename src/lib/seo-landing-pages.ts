@@ -126,7 +126,7 @@ export const SEO_LANDING_PAGES: SeoLandingPageConfig[] = [
       {
         question: "Có hỗ trợ cài đặt sẵn hệ điều hành và phần mềm văn phòng/dev cơ bản không?",
         answer:
-          "Shop hỗ trợ cài đặt sạch sẽ Windows/driver và phần mềm cần thiết trọn đời máy hoàn toàn miễn phí.",
+          "Shop hỗ trợ cài đặt sạch sẽ Windows/driver và phần mềm cần thiết miễn phí trong 1 năm.",
       },
     ],
   },
