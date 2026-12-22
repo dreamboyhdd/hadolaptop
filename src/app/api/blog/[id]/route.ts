@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep, slugifyVi, truncateSafe } from "@/lib/format";
 import { stripHtmlAndBase64ToText } from "@/lib/html-content";
+import { pingIndexNow } from "@/lib/indexnow";
 
 const patchSchema = z.object({
   title: z.string().trim().min(5).max(200).optional(),
@@ -33,6 +34,10 @@ export async function PATCH(
     return NextResponse.json({ error: "Dữ liệu không hợp lệ" }, { status: 400 });
   }
 
+  const existing = await prisma.blogPost.findUnique({
+    where: { id },
+    select: { slug: true },
+  });
   const data = sanitizeStringsDeep(parsed.data);
   const updateData: Record<string, unknown> = { ...data };
   if (data.relatedLaptopIds !== undefined) {
@@ -50,6 +55,30 @@ export async function PATCH(
     where: { id },
     data: updateData,
   });
+
+  if (existing?.slug && post.slug !== existing.slug) {
+    await prisma.redirectRule
+      .upsert({
+        where: { fromPath: `/tin-tuc/${existing.slug}` },
+        update: { toPath: `/tin-tuc/${post.slug}`, statusCode: 301, isActive: true },
+        create: {
+          fromPath: `/tin-tuc/${existing.slug}`,
+          toPath: `/tin-tuc/${post.slug}`,
+          statusCode: 301,
+          isActive: true,
+          note: "Tự động tạo khi đổi slug bài viết",
+        },
+      })
+      .catch(() => undefined);
+  }
+
+  if (post.published) {
+    prisma.siteSetting
+      .findUnique({ where: { id: "default" }, select: { siteUrl: true } })
+      .then((s) => pingIndexNow([`/tin-tuc/${post.slug}`, "/tin-tuc"], s?.siteUrl))
+      .catch(() => undefined);
+  }
+
   return NextResponse.json({ post });
 }
 

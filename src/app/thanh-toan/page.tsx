@@ -7,11 +7,17 @@ import { CheckoutPageClient } from "@/components/CheckoutPageClient";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Giỏ hàng & Thanh toán",
-  description:
-    "Kiểm tra giỏ hàng và đặt mua laptop nhanh chóng tại TB Computer.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { setting } = await getStoreShellData();
+  return {
+    title: "Giỏ hàng & Thanh toán",
+    description: `Kiểm tra giỏ hàng và đặt mua laptop nhanh chóng tại ${setting.storeName}.`,
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 export default async function CheckoutPage() {
   const shell = await getStoreShellData();

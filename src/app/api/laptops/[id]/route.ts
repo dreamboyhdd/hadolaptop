@@ -6,6 +6,7 @@ import { resolveUniqueSlug } from "@/lib/slug";
 import { sanitizeStringsDeep } from "@/lib/format";
 import { invalidateStoreShellCache } from "@/lib/store-data";
 import { invalidateAutoFlashSaleMemoryGuard } from "@/lib/auto-flash-sale";
+import { pingIndexNow } from "@/lib/indexnow";
 
 const updateSchema = z.object({
   title: z.string().min(3).max(200).optional(),
@@ -89,6 +90,7 @@ export async function PATCH(
     select: {
       id: true,
       title: true,
+      slug: true,
       flashSaleBackupPrice: true,
       flashSaleBackupOriginalPrice: true,
     },
@@ -149,7 +151,29 @@ export async function PATCH(
       include: { category: true },
     });
 
+    if (existing.slug && laptop.slug !== existing.slug) {
+      await prisma.redirectRule
+        .upsert({
+          where: { fromPath: `/laptop/${existing.slug}` },
+          update: { toPath: `/laptop/${laptop.slug}`, statusCode: 301, isActive: true },
+          create: {
+            fromPath: `/laptop/${existing.slug}`,
+            toPath: `/laptop/${laptop.slug}`,
+            statusCode: 301,
+            isActive: true,
+            note: "Tự động tạo khi đổi slug sản phẩm",
+          },
+        })
+        .catch(() => undefined);
+    }
+
     invalidateStoreShellCache();
+    if (laptop.status !== "HIDDEN") {
+      prisma.siteSetting
+        .findUnique({ where: { id: "default" }, select: { siteUrl: true } })
+        .then((s) => pingIndexNow([`/laptop/${laptop.slug}`, "/laptop"], s?.siteUrl))
+        .catch(() => undefined);
+    }
     return NextResponse.json({ laptop });
   } catch (err) {
     console.error("PATCH /api/laptops/[id] error:", err);
@@ -168,7 +192,15 @@ export async function DELETE(
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await context.params;
-  await prisma.laptopPost.delete({ where: { id } });
+  const deleted = await prisma.laptopPost
+    .delete({ where: { id }, select: { slug: true } })
+    .catch(() => null);
   invalidateStoreShellCache();
+  if (deleted?.slug) {
+    prisma.siteSetting
+      .findUnique({ where: { id: "default" }, select: { siteUrl: true } })
+      .then((s) => pingIndexNow([`/laptop/${deleted.slug}`, "/laptop"], s?.siteUrl))
+      .catch(() => undefined);
+  }
   return NextResponse.json({ ok: true });
 }

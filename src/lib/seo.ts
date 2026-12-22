@@ -260,13 +260,20 @@ export function buildProductJsonLd(input: {
     ? input.flashSaleEndsAt.toISOString().split("T")[0]
     : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
 
-  const images = Array.from(
+  const rawImages = Array.from(
     new Set(
       [input.coverImageUrl, ...input.galleryImages]
         .map((url) => toAbsoluteUrl(url, input.siteUrl))
         .filter((url): url is string => Boolean(url))
     )
   );
+  const fallbackProductImage = toAbsoluteUrl("/defaults/og-image.png", input.siteUrl);
+  const images =
+    rawImages.length > 0
+      ? rawImages
+      : fallbackProductImage
+      ? [fallbackProductImage]
+      : [];
 
   const additionalProperty = [
     { name: "CPU", value: input.cpu },
@@ -441,7 +448,9 @@ export function buildBlogPostingJsonLd(input: {
 }) {
   const siteUrl = getSiteUrl(input.siteUrl);
   const articleUrl = `${siteUrl}/tin-tuc/${input.slug}`;
-  const imageUrl = toAbsoluteUrl(input.coverImageUrl, input.siteUrl);
+  const imageUrl =
+    toAbsoluteUrl(input.coverImageUrl, input.siteUrl) ||
+    toAbsoluteUrl("/defaults/og-image.png", input.siteUrl);
   const publisherLogoUrl = toAbsoluteUrl(input.logoUrl, input.siteUrl);
 
   return {
@@ -567,4 +576,34 @@ export function extractFaqsFromHtml(html: string): SeoFaqItem[] {
     if (results.length >= 5) break;
   }
   return results;
+}
+
+export function buildWebApplicationJsonLd(input: {
+  name: string;
+  description: string;
+  path: string;
+  storeName: string;
+  siteUrl?: string | null;
+}) {
+  const siteUrl = getSiteUrl(input.siteUrl);
+  const url = toAbsoluteUrl(input.path, input.siteUrl) || siteUrl;
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: input.name,
+    description: input.description,
+    url,
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "VND",
+    },
+    provider: {
+      "@type": "Organization",
+      name: input.storeName,
+      url: siteUrl,
+    },
+  };
 }

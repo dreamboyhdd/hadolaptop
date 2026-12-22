@@ -105,7 +105,7 @@ export default async function LaptopDetailPage({
     notFound();
   }
 
-  const [relatedLaptops, reviews] = await Promise.all([
+  const [relatedLaptops, reviews, relatedBlogs] = await Promise.all([
     prisma.laptopPost.findMany({
       where: {
         status: { not: "HIDDEN" },
@@ -120,6 +120,26 @@ export default async function LaptopDetailPage({
       where: { laptopId: laptop.id, isApproved: true },
       orderBy: { createdAt: "desc" },
       take: 50,
+    }),
+    prisma.blogPost.findMany({
+      where: {
+        published: true,
+        OR: [
+          { relatedLaptopIds: { contains: laptop.id } },
+          { title: { contains: laptop.brand } },
+          { tags: { contains: laptop.brand } },
+        ],
+      },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        excerpt: true,
+        coverImageUrl: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 3,
     }),
   ]);
 
@@ -373,6 +393,43 @@ export default async function LaptopDetailPage({
                   </CyberStaggerItem>
                 ))}
               </CyberStaggerGrid>
+            </section>
+          </CyberReveal>
+        )}
+
+        {/* Related Blog Posts (Internal SEO Silo) */}
+        {relatedBlogs.length > 0 && (
+          <CyberReveal>
+            <section className="hud-frame hud-chamfer p-4 sm:p-5">
+              <div className="mb-4 flex items-center justify-between border-b border-[var(--border)] pb-3">
+                <h2 className="font-hud text-base sm:text-lg font-bold text-[var(--amber)]">
+                  CẨM NANG &amp; ĐÁNH GIÁ LIÊN QUAN
+                </h2>
+                <Link
+                  href="/tin-tuc"
+                  className="font-hud text-xs text-cyan-300 hover:underline"
+                >
+                  Xem tất cả bài viết →
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                {relatedBlogs.map((post) => (
+                  <Link
+                    key={post.id}
+                    href={`/tin-tuc/${post.slug}`}
+                    className="liquid-glass group rounded-xl p-3.5 hover:border-[var(--cyan)] transition-colors space-y-1.5"
+                  >
+                    <h3 className="font-hud text-xs sm:text-sm font-bold text-[var(--text)] line-clamp-2 group-hover:text-[var(--cyan)] transition-colors">
+                      {post.title}
+                    </h3>
+                    {post.excerpt && (
+                      <p className="text-xs text-[var(--muted)] line-clamp-2">
+                        {post.excerpt}
+                      </p>
+                    )}
+                  </Link>
+                ))}
+              </div>
             </section>
           </CyberReveal>
         )}

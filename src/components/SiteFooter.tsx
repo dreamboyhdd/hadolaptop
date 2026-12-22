@@ -118,7 +118,7 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
                     Tất cả laptop
                   </Link>
                 </li>
-                {categories.slice(0, 4).map((cat) => (
+                {categories.slice(0, 8).map((cat) => (
                   <li key={cat.id}>
                     <Link
                       href={`/laptop?category=${cat.slug}`}
@@ -162,6 +162,11 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
                     Quy trình test 15 bước
                   </Link>
                 </li>
+                <li>
+                  <Link href="/test" className="hover:text-[var(--cyan)] transition-colors">
+                    Test Laptop Online
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
@@ -188,6 +193,31 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* SEO Niche Internal Links Strip */}
+        <div className="flex flex-wrap items-center gap-1.5 border-t hairline-border pt-3 text-[11px]">
+          <span className="font-hud font-bold uppercase tracking-wider text-[var(--muted)] mr-1">
+            Tìm kiếm phổ biến:
+          </span>
+          {[
+            { slug: "laptop-gaming-duoi-15-trieu", label: "Laptop Gaming < 15tr" },
+            { slug: "laptop-gaming-tan-binh", label: "Laptop Gaming Tân Bình" },
+            { slug: "laptop-do-hoa-rtx", label: "Laptop Đồ Họa RTX" },
+            { slug: "laptop-cho-dan-it-lap-trinh", label: "Laptop Dân IT" },
+            { slug: "laptop-van-phong-sinh-vien", label: "Laptop Văn Phòng" },
+            { slug: "laptop-mong-nhe-duoi-1-4kg", label: "Ultrabook < 1.4kg" },
+            { slug: "laptop-duoi-10-trieu", label: "Laptop < 10tr" },
+            { slug: "laptop-cu-nguyen-zin-hcm", label: "Laptop Cũ TP.HCM" },
+          ].map((item) => (
+            <Link
+              key={item.slug}
+              href={`/mua-laptop/${item.slug}`}
+              className="rounded-full border border-[var(--border)] bg-[var(--surface-2)]/70 px-2.5 py-0.5 text-[var(--muted)] hover:border-[var(--cyan)] hover:text-[var(--cyan)] transition-colors"
+            >
+              {item.label}
+            </Link>
+          ))}
         </div>
 
         {/* Bottom Legal Line & Live Visit Counter */}

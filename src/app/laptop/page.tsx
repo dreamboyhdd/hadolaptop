@@ -432,12 +432,27 @@ export default async function CatalogPage({
   const activeCategoryObj = categories.find((c) => c.slug === activeCat);
   const catalogPath = activeCategoryObj
     ? `/laptop?category=${activeCategoryObj.slug}`
+    : activeUseCaseObj
+    ? `/laptop?useCase=${activeUseCaseObj.key}`
     : "/laptop";
   const catalogTitle = activeCategoryObj
     ? `${activeCategoryObj.name} - ${setting.storeName}`
+    : activeUseCaseObj
+    ? `Laptop ${activeUseCaseObj.label} - ${setting.storeName}`
     : "Kho Laptop Đang Bán";
+  const catalogH1 = activeCategoryObj
+    ? `${activeCategoryObj.name} Tuyển Chọn (${totalCount} máy)`
+    : activeUseCaseObj
+    ? `Laptop ${activeUseCaseObj.label} (${totalCount} máy)`
+    : activeBrand
+    ? `Laptop ${activeBrand} Tuyển Chọn (${totalCount} máy)`
+    : query
+    ? `Kết quả tìm kiếm "${query}" (${totalCount} máy)`
+    : `Kho Laptop Đang Bán (${totalCount} máy)`;
   const catalogDescription = activeCategoryObj
     ? `Danh sách ${activeCategoryObj.name} kiểm tra kỹ 15 bước, bảo hành đến 12 tháng tại ${setting.storeName}.`
+    : activeUseCaseObj
+    ? `${activeUseCaseObj.hint} Kiểm tra kỹ 15 bước, bao test 7 ngày tại ${setting.storeName}.`
     : `Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại ${setting.address}.`;
 
   const breadcrumbJsonLd = buildBreadcrumbJsonLd(
@@ -476,10 +491,10 @@ export default async function CatalogPage({
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--border)] pb-3">
             <div>
               <h1 className="text-lg sm:text-2xl font-extrabold hud-gradient-text">
-                Kho Laptop Đang Bán ({totalCount} máy)
+                {catalogH1}
               </h1>
               <p className="mt-0.5 text-xs text-[var(--muted)]">
-                Tìm kiếm &amp; lọc nhanh máy tuyển chọn sẵn kho.
+                {catalogDescription}
               </p>
             </div>
 

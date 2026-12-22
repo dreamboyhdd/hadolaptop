@@ -16,7 +16,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       select: { slug: true, updatedAt: true },
     }),
     prisma.category.findMany({
-      select: { slug: true },
+      select: {
+        slug: true,
+        _count: {
+          select: {
+            laptops: { where: { status: { not: "HIDDEN" } } },
+          },
+        },
+      },
     }),
     prisma.blogPost.findMany({
       where: { published: true },
@@ -125,12 +132,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  const categoryRoutes: MetadataRoute.Sitemap = categories.map((cat) => ({
-    url: `${siteUrl}/laptop?category=${cat.slug}`,
-    lastModified: new Date(),
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
+  const categoryRoutes: MetadataRoute.Sitemap = categories
+    .filter((cat) => cat._count.laptops > 0)
+    .map((cat) => ({
+      url: `${siteUrl}/laptop?category=${cat.slug}`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    }));
 
   const laptopRoutes: MetadataRoute.Sitemap = laptops.map((l) => ({
     url: `${siteUrl}/laptop/${l.slug}`,

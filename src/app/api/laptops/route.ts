@@ -13,6 +13,7 @@ import { invalidateStoreShellCache } from "@/lib/store-data";
 import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 import { pingIndexNow } from "@/lib/indexnow";
+import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
 const laptopInputSchema = z.object({
   title: z.string().min(3).max(200),
@@ -231,7 +232,10 @@ export async function POST(req: NextRequest) {
         faqs: JSON.stringify(data.faqs ?? []),
         gifts: data.gifts,
         upgradeOptions: JSON.stringify(data.upgradeOptions ?? []),
-        coverImageUrl: data.coverImageUrl || null,
+        coverImageUrl:
+          data.coverImageUrl?.trim() ||
+          data.galleryImages?.[0]?.trim() ||
+          DEFAULT_SLOT_IMAGE_MAP.hero_banner,
         galleryImages: JSON.stringify(data.galleryImages ?? []),
         placeholderColor: data.placeholderColor,
         metaTitle: data.metaTitle || `${data.title} | ${storeName}`,

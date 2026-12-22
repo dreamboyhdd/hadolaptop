@@ -6,6 +6,7 @@ import { sanitizeStringsDeep, slugifyVi, truncateSafe } from "@/lib/format";
 import { stripHtmlAndBase64ToText } from "@/lib/html-content";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 import { pingIndexNow } from "@/lib/indexnow";
+import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
 const blogSchema = z.object({
   title: z.string().trim().min(5, "Tiêu đề bài viết tối thiểu 5 ký tự").max(200),
@@ -106,7 +107,8 @@ export async function POST(req: NextRequest) {
       slug,
       excerpt: data.excerpt || truncateSafe(stripHtmlAndBase64ToText(data.content), 180),
       content: data.content,
-      coverImageUrl: data.coverImageUrl || null,
+      coverImageUrl:
+        data.coverImageUrl?.trim() || DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
       tags: data.tags,
       relatedLaptopIds: JSON.stringify(data.relatedLaptopIds),
       metaTitle: data.metaTitle || `${data.title} | ${storeName}`,
