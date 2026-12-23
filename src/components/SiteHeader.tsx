@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Clock,
   CreditCard,
+  Heart,
   Search,
   ShoppingCart,
   Menu,
@@ -77,7 +78,7 @@ export function SiteHeader({
   recentLaptops = [],
 }: SiteHeaderProps) {
   const pathname = usePathname() || "/";
-  const { totalItems, theme, toggleTheme, user, openAuthModal } = useStore();
+  const { totalItems, wishlistIds, theme, toggleTheme, user, openAuthModal } = useStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [desktopDropdownOpen, setDesktopDropdownOpen] = useState(false);
@@ -327,6 +328,25 @@ export function SiteHeader({
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
+
+            {/* Wishlist Button */}
+            <Link
+              href="/yeu-thich"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setDesktopDropdownOpen(false);
+              }}
+              className="relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center hud-chamfer-sm border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-rose-400/60 hover:text-rose-400 transition-colors"
+              aria-label="Danh sách sản phẩm yêu thích"
+              title="Sản phẩm yêu thích"
+            >
+              <Heart className={`h-4 w-4 ${wishlistIds.length > 0 ? "text-rose-400 fill-rose-400" : ""}`} />
+              {wishlistIds.length > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9.5px] font-extrabold text-white shadow">
+                  {wishlistIds.length}
+                </span>
+              )}
+            </Link>
 
             {/* Cart Button */}
             <Link

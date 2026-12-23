@@ -5,14 +5,44 @@ import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep } from "@/lib/format";
 import { sendShopAlertNotification } from "@/lib/integrations";
 
-const createAlertSchema = z.object({
-  laptopId: z.string().optional(),
-  laptopTitle: z.string().trim().max(200).optional().default(""),
-  customerName: z.string().trim().max(100).optional().default(""),
-  customerPhone: z.string().trim().min(8, "Vui lòng nhập số điện thoại hợp lệ").max(20),
-  alertType: z.enum(["BACK_IN_STOCK", "PRICE_DROP"]).default("BACK_IN_STOCK"),
-  note: z.string().trim().max(300).optional().default(""),
-});
+const ALERT_TYPES = ["BACK_IN_STOCK", "PRICE_DROP", "NEW_LAPTOP", "FLASH_SALE"] as const;
+
+const createAlertSchema = z
+  .object({
+    laptopId: z.string().optional(),
+    laptopTitle: z.string().trim().max(200).optional().default(""),
+    customerName: z.string().trim().max(100).optional().default(""),
+    notifyChannel: z.enum(["EMAIL", "PHONE", "BOTH"]).default("EMAIL"),
+    customerPhone: z.string().trim().max(20).optional().default(""),
+    customerEmail: z
+      .string()
+      .trim()
+      .max(150)
+      .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "Email không hợp lệ")
+      .optional()
+      .default(""),
+    alertType: z.enum(ALERT_TYPES).default("PRICE_DROP"),
+    alertTypes: z.array(z.enum(ALERT_TYPES)).optional(),
+    note: z.string().trim().max(300).optional().default(""),
+  })
+  .superRefine((val, ctx) => {
+    const needEmail = val.notifyChannel === "EMAIL" || val.notifyChannel === "BOTH";
+    const needPhone = val.notifyChannel === "PHONE" || val.notifyChannel === "BOTH";
+    if (needEmail && !val.customerEmail) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vui lòng nhập Email nhận thông báo",
+        path: ["customerEmail"],
+      });
+    }
+    if (needPhone && val.customerPhone.length < 8) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vui lòng nhập số điện thoại / Zalo hợp lệ",
+        path: ["customerPhone"],
+      });
+    }
+  });
 
 export async function GET() {
   const session = await getAdminSession();
@@ -36,33 +66,57 @@ export async function POST(req: NextRequest) {
   }
 
   const data = sanitizeStringsDeep(parsed.data);
-  const alert = await prisma.stockAlert.create({
-    data: {
-      laptopId: data.laptopId || null,
-      laptopTitle: data.laptopTitle,
-      customerName: data.customerName,
-      customerPhone: data.customerPhone,
-      alertType: data.alertType,
-      note: data.note,
-    },
-  });
+  const targetTypes =
+    data.alertTypes && data.alertTypes.length > 0
+      ? Array.from(new Set(data.alertTypes))
+      : [data.alertType];
+
+  const createdAlerts = await Promise.all(
+    targetTypes.map((type) =>
+      prisma.stockAlert.create({
+        data: {
+          laptopId: data.laptopId || null,
+          laptopTitle: data.laptopTitle,
+          customerName: data.customerName,
+          customerPhone: data.customerPhone,
+          customerEmail: data.customerEmail,
+          notifyChannel: data.notifyChannel,
+          alertType: type,
+          note: data.note,
+        },
+      })
+    )
+  );
 
   const setting = await prisma.siteSetting.findUnique({ where: { id: "default" } });
-  const alertTitle =
-    data.alertType === "BACK_IN_STOCK"
-      ? "🔔 Khách đăng ký BÁO HÀNG VỀ"
-      : "🏷️ Khách đăng ký BÁO GIẢM GIÁ";
+  const typeLabels: Record<string, string> = {
+    BACK_IN_STOCK: "Báo hàng về",
+    PRICE_DROP: "Báo giảm giá",
+    NEW_LAPTOP: "Thông tin máy mới",
+    FLASH_SALE: "Flash Sale",
+  };
+  const channelLabels: Record<string, string> = {
+    EMAIL: "Qua Email",
+    PHONE: "Qua SĐT/Zalo",
+    BOTH: "Cả Email & SĐT",
+  };
+  const alertTitle = `🔔 Khách đăng ký: ${targetTypes.map((t) => typeLabels[t] || t).join(", ")}`;
   sendShopAlertNotification(
     alertTitle,
     [
-      `Sản phẩm: ${data.laptopTitle || "(Chưa rõ)"}`,
-      `Khách hàng: ${data.customerName || "Khách"} — SĐT/Zalo: ${data.customerPhone}`,
+      data.laptopTitle ? `Sản phẩm: ${data.laptopTitle}` : "Đăng ký nhận tin toàn web",
+      `Khách hàng: ${data.customerName || "Khách"} (${channelLabels[data.notifyChannel] || data.notifyChannel})`,
+      data.customerEmail ? `Email: ${data.customerEmail}` : "",
+      data.customerPhone ? `SĐT/Zalo: ${data.customerPhone}` : "",
       data.note ? `Ghi chú: ${data.note}` : "",
     ],
     setting
   ).catch(() => undefined);
 
-  return NextResponse.json({ alert }, { status: 201 });
+  return NextResponse.json(
+    { alert: createdAlerts[0], alerts: createdAlerts },
+    { status: 201 }
+  );
 }
 
 export async function PATCH(req: NextRequest) {

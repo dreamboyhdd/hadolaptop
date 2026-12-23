@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   CreditCard,
   Edit3,
+  Heart,
   KeyRound,
   Laptop,
   Loader2,
@@ -44,6 +45,7 @@ import {
 import { formatDateTimeVi, formatVnd } from "@/lib/format";
 import { useStore } from "./StoreProvider";
 import { RhfInput, RhfPassword, RhfTextArea } from "./FormFields";
+import { WishlistGridClient } from "./WishlistGridClient";
 
 interface CustomerOrderRow {
   id: string;
@@ -94,7 +96,7 @@ interface CustomerAccountClientProps {
   storePhone: string;
 }
 
-type AccountTab = "orders" | "appointments" | "profile" | "security";
+type AccountTab = "orders" | "appointments" | "wishlist" | "profile" | "security";
 
 const TIME_SLOTS = [
   "09:00 - 10:30",
@@ -206,7 +208,7 @@ export function CustomerAccountClient({
   storePhone,
 }: CustomerAccountClientProps) {
   const router = useRouter();
-  const { refreshUser, totalItems } = useStore();
+  const { refreshUser, totalItems, wishlistIds } = useStore();
 
   const [activeTab, setActiveTab] = useState<AccountTab>(initialTab);
   const [appointments, setAppointments] =
@@ -496,6 +498,12 @@ export function CustomerAccountClient({
       label: "Lịch hẹn của tôi",
       icon: CalendarClock,
       badge: appointments.length,
+    },
+    {
+      id: "wishlist",
+      label: "Yêu thích",
+      icon: Heart,
+      badge: wishlistIds.length,
     },
     { id: "profile", label: "Thông tin nhận hàng", icon: MapPin },
     { id: "security", label: "Bảo mật & Mật khẩu", icon: ShieldCheck },
@@ -1079,6 +1087,12 @@ export function CustomerAccountClient({
               })}
             </div>
           )}
+        </section>
+      )}
+
+      {activeTab === "wishlist" && (
+        <section className="space-y-4">
+          <WishlistGridClient compact />
         </section>
       )}
 

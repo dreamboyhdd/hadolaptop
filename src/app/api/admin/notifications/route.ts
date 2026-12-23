@@ -9,7 +9,7 @@ export interface AdminNotificationItem {
   type: "order" | "visit" | "tradein" | "appointment" | "chat" | "review";
   title: string;
   description: string;
-  targetTab: "orders" | "analytics" | "tradein" | "chat" | "reviews";
+  targetTab: "orders" | "analytics" | "tradein" | "appointments" | "chat" | "reviews";
   badgeText: string;
   createdAt: string;
 }
@@ -180,7 +180,7 @@ export async function GET() {
       type: "appointment",
       title: `Lịch hẹn: ${a.customerName}`,
       description: `${a.scheduledDate} (${a.timeSlot})${a.laptopTitle ? ` • ${a.laptopTitle}` : ""}`,
-      targetTab: "tradein",
+      targetTab: "appointments",
       badgeText: a.status === "PENDING" ? "Chờ xác nhận" : a.status,
       createdAt: a.createdAt.toISOString(),
     });

@@ -9,6 +9,8 @@ export type AdminTabKey =
   | "orders"
   | "customers"
   | "tradein"
+  | "appointments"
+  | "stockalerts"
   | "marketing"
   | "blog"
   | "reviews"
@@ -29,6 +31,8 @@ export const VALID_ADMIN_TABS: readonly AdminTabKey[] = [
   "orders",
   "customers",
   "tradein",
+  "appointments",
+  "stockalerts",
   "marketing",
   "blog",
   "reviews",
@@ -61,7 +65,7 @@ export const ADMIN_TAB_GROUPS: readonly AdminTabGroup[] = [
   {
     id: "sales",
     label: "2. Bán hàng & Thu cũ",
-    keys: ["orders", "customers", "tradein"],
+    keys: ["orders", "customers", "tradein", "appointments"],
   },
   {
     id: "inventory",
@@ -71,7 +75,7 @@ export const ADMIN_TAB_GROUPS: readonly AdminTabGroup[] = [
   {
     id: "care",
     label: "4. Chăm sóc khách",
-    keys: ["chat", "reviews"],
+    keys: ["chat", "stockalerts", "reviews"],
   },
   {
     id: "growth",

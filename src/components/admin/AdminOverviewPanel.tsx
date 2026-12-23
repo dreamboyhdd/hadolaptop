@@ -72,6 +72,8 @@ export type OverviewTargetTab =
   | "orders"
   | "analytics"
   | "tradein"
+  | "appointments"
+  | "stockalerts"
   | "chat"
   | "reviews"
   | "branding"

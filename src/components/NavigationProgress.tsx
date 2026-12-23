@@ -77,6 +77,10 @@ export function NavigationProgress() {
       const target = e.target as HTMLElement | null;
       const anchor = target?.closest("a[href]") as HTMLAnchorElement | null;
       if (!anchor) return;
+      const innerInteractive = target?.closest(
+        "button, [role='button'], input, select, textarea"
+      );
+      if (innerInteractive && anchor.contains(innerInteractive)) return;
       if (anchor.target && anchor.target !== "_self") return;
       if (anchor.hasAttribute("download")) return;
 

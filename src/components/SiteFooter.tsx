@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
+  ChevronDown,
   Clock,
   MapPin,
   MessageCircle,
@@ -13,6 +14,7 @@ import {
 import type { HeaderCategory, HeaderSetting } from "./SiteHeader";
 import { CyberReveal } from "./CyberMotion";
 import { FooterVisitCounter } from "./FooterVisitCounter";
+import { StoreSubscribeBox } from "./StoreSubscribeBox";
 import { deriveShortArea } from "@/lib/brand-defaults";
 
 interface SiteFooterProps {
@@ -43,9 +45,9 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
 
   return (
     <footer className="mt-8 border-t border-[var(--border)] bg-[var(--surface)] backdrop-blur-2xl backdrop-saturate-150 shadow-[inset_0_1px_0_var(--glass-specular)] pb-20 md:pb-4">
-      <CyberReveal className="mx-auto max-w-7xl px-4 sm:px-6 pt-4 pb-3 space-y-4">
+      <CyberReveal className="mx-auto max-w-7xl px-4 sm:px-6 pt-3 pb-3 space-y-3">
         {/* Compact Liquid Glass Trust Assurance Bar */}
-        <div className="liquid-glass grid grid-cols-2 md:grid-cols-4 gap-1.5 rounded-xl px-3 py-2">
+        <div className="liquid-glass grid grid-cols-2 md:grid-cols-4 gap-1.5 rounded-xl px-3 py-1.5">
           {assurances.map((item) => {
             const Icon = item.icon;
             return (
@@ -62,9 +64,9 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
           })}
         </div>
 
-        {/* Main Footer Grid: 3 Compact Balanced Columns from md+ */}
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-12 items-start">
-          {/* Col 1: Brand & Quick Actions */}
+        {/* Main Footer Grid: 3 Compact Balanced Columns */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-12 items-start">
+          {/* Col 1: Brand, Store Address & Quick Actions */}
           <div className="md:col-span-4 space-y-2">
             <div className="flex items-center gap-2">
               <h3 className="font-hud text-sm sm:text-base font-extrabold text-[var(--amber)]">
@@ -77,6 +79,16 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
             <p className="text-xs text-[var(--muted)] leading-relaxed line-clamp-2">
               {setting.tagline}. {footerDesc}
             </p>
+            <div className="space-y-1 text-[11px] text-[var(--muted)]">
+              <div className="flex items-start gap-1.5">
+                <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[var(--cyan)]" />
+                <span className="text-[var(--text)]">{setting.address}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--teal)]" />
+                <span>{setting.workingHours}</span>
+              </div>
+            </div>
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               <a
                 href={`tel:${setting.phone}`}
@@ -106,19 +118,19 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
             </div>
           </div>
 
-          {/* Col 2: Categories + Services */}
-          <div className="md:col-span-4 grid grid-cols-2 gap-4">
+          {/* Col 2: Categories + Services (Compact 2-column) */}
+          <div className="md:col-span-4 grid grid-cols-2 gap-3">
             <div>
-              <h4 className="font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--text)] mb-2">
+              <h4 className="font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--text)] mb-1.5">
                 Danh mục máy
               </h4>
-              <ul className="space-y-1 text-xs text-[var(--muted)]">
+              <ul className="space-y-1 text-[11.5px] text-[var(--muted)]">
                 <li>
                   <Link href="/laptop" className="hover:text-[var(--cyan)] transition-colors">
                     Tất cả laptop
                   </Link>
                 </li>
-                {categories.slice(0, 8).map((cat) => (
+                {categories.slice(0, 6).map((cat) => (
                   <li key={cat.id}>
                     <Link
                       href={`/laptop?category=${cat.slug}`}
@@ -133,10 +145,10 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
             </div>
 
             <div>
-              <h4 className="font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--text)] mb-2">
+              <h4 className="font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--text)] mb-1.5">
                 Dịch vụ &amp; Hỗ trợ
               </h4>
-              <ul className="space-y-1 text-xs text-[var(--muted)]">
+              <ul className="space-y-1 text-[11.5px] text-[var(--muted)]">
                 <li>
                   <Link href="/thu-cu-doi-moi" className="hover:text-[var(--cyan)] transition-colors">
                     Thu cũ đổi mới
@@ -153,13 +165,8 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/tin-tuc" className="hover:text-[var(--cyan)] transition-colors">
-                    Blog &amp; Cẩm nang
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/quy-trinh-test" className="hover:text-[var(--cyan)] transition-colors">
-                    Quy trình test 15 bước
+                  <Link href="/so-sanh" className="hover:text-[var(--cyan)] transition-colors">
+                    So sánh Laptop
                   </Link>
                 </li>
                 <li>
@@ -168,18 +175,8 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/so-sanh" className="hover:text-[var(--cyan)] transition-colors">
-                    So sánh Laptop
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/tu-van-cau-hinh" className="hover:text-[var(--cyan)] transition-colors">
-                    Tư vấn theo Game/App
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/bang-gia-nang-cap" className="hover:text-[var(--cyan)] transition-colors">
-                    Bảng giá nâng cấp RAM/SSD
+                  <Link href="/tin-tuc" className="hover:text-[var(--cyan)] transition-colors">
+                    Blog &amp; Cẩm nang
                   </Link>
                 </li>
                 <li>
@@ -191,79 +188,67 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
             </div>
           </div>
 
-          {/* Col 3: Store Info */}
-          <div className="md:col-span-4 space-y-2 text-xs text-[var(--muted)]">
-            <h4 className="font-hud text-[11px] font-bold uppercase tracking-wider text-[var(--text)]">
-              Cửa hàng {shortArea}
-            </h4>
-            <div className="liquid-glass rounded-xl p-3 space-y-1.5">
-              <div className="flex items-start gap-2">
-                <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[var(--cyan)]" />
-                <span className="leading-snug text-[var(--text)]">{setting.address}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--teal)]" />
-                <span>{setting.workingHours}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--amber)]" />
-                <a href={`tel:${setting.phone}`} className="font-semibold text-[var(--text)] hover:text-[var(--amber)]">
-                  {setting.phone}
-                </a>
-              </div>
-            </div>
+          {/* Col 3: Subscribe New Laptop / Price Drop / Flash Sale */}
+          <div className="md:col-span-4 space-y-2">
+            <StoreSubscribeBox />
           </div>
         </div>
 
-        {/* SEO Brand & Niche Internal Links Strip */}
-        <div className="space-y-2 border-t hairline-border pt-3 text-[11px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-hud font-bold uppercase tracking-wider text-[var(--muted)] mr-1">
-              Thương hiệu:
-            </span>
-            {[
-              { slug: "dell", label: "Laptop Dell" },
-              { slug: "lenovo", label: "Lenovo ThinkPad / Legion" },
-              { slug: "asus", label: "ASUS ROG / TUF" },
-              { slug: "hp", label: "Laptop HP" },
-              { slug: "acer", label: "Acer Nitro" },
-              { slug: "apple", label: "MacBook" },
-              { slug: "msi", label: "MSI Gaming" },
-              { slug: "lg", label: "LG Gram" },
-            ].map((b) => (
-              <Link
-                key={b.slug}
-                href={`/thuong-hieu/${b.slug}`}
-                className="rounded-full border border-[var(--border)] bg-[var(--surface-2)]/70 px-2.5 py-0.5 text-[var(--muted)] hover:border-[var(--amber)] hover:text-[var(--amber)] transition-colors"
-              >
-                {b.label}
-              </Link>
-            ))}
+        {/* Collapsible SEO Brand & Niche Internal Links */}
+        <details className="group border-t hairline-border pt-2 text-[10.5px]">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-0.5 text-[11px] font-hud font-semibold text-[var(--muted)] hover:text-[var(--text)] select-none">
+            <span>Khám phá nhanh theo thương hiệu &amp; nhu cầu (16 danh mục)</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-open:rotate-180" />
+          </summary>
+          <div className="mt-2 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-hud font-bold uppercase tracking-wider text-[var(--muted)] mr-1">
+                Thương hiệu:
+              </span>
+              {[
+                { slug: "dell", label: "Laptop Dell" },
+                { slug: "lenovo", label: "Lenovo ThinkPad / Legion" },
+                { slug: "asus", label: "ASUS ROG / TUF" },
+                { slug: "hp", label: "Laptop HP" },
+                { slug: "acer", label: "Acer Nitro" },
+                { slug: "apple", label: "MacBook" },
+                { slug: "msi", label: "MSI Gaming" },
+                { slug: "lg", label: "LG Gram" },
+              ].map((b) => (
+                <Link
+                  key={b.slug}
+                  href={`/thuong-hieu/${b.slug}`}
+                  className="rounded-full border border-[var(--border)] bg-[var(--surface-2)]/70 px-2.5 py-0.5 text-[var(--muted)] hover:border-[var(--amber)] hover:text-[var(--amber)] transition-colors"
+                >
+                  {b.label}
+                </Link>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-hud font-bold uppercase tracking-wider text-[var(--muted)] mr-1">
+                Tìm kiếm phổ biến:
+              </span>
+              {[
+                { slug: "laptop-gaming-duoi-15-trieu", label: "Laptop Gaming < 15tr" },
+                { slug: "laptop-gaming-tan-binh", label: "Laptop Gaming Tân Bình" },
+                { slug: "laptop-do-hoa-rtx", label: "Laptop Đồ Họa RTX" },
+                { slug: "laptop-cho-dan-it-lap-trinh", label: "Laptop Dân IT" },
+                { slug: "laptop-van-phong-sinh-vien", label: "Laptop Văn Phòng" },
+                { slug: "laptop-mong-nhe-duoi-1-4kg", label: "Ultrabook < 1.4kg" },
+                { slug: "laptop-duoi-10-trieu", label: "Laptop < 10tr" },
+                { slug: "laptop-cu-nguyen-zin-hcm", label: "Laptop Cũ TP.HCM" },
+              ].map((item) => (
+                <Link
+                  key={item.slug}
+                  href={`/mua-laptop/${item.slug}`}
+                  className="rounded-full border border-[var(--border)] bg-[var(--surface-2)]/70 px-2.5 py-0.5 text-[var(--muted)] hover:border-[var(--cyan)] hover:text-[var(--cyan)] transition-colors"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-hud font-bold uppercase tracking-wider text-[var(--muted)] mr-1">
-              Tìm kiếm phổ biến:
-            </span>
-            {[
-              { slug: "laptop-gaming-duoi-15-trieu", label: "Laptop Gaming < 15tr" },
-              { slug: "laptop-gaming-tan-binh", label: "Laptop Gaming Tân Bình" },
-              { slug: "laptop-do-hoa-rtx", label: "Laptop Đồ Họa RTX" },
-              { slug: "laptop-cho-dan-it-lap-trinh", label: "Laptop Dân IT" },
-              { slug: "laptop-van-phong-sinh-vien", label: "Laptop Văn Phòng" },
-              { slug: "laptop-mong-nhe-duoi-1-4kg", label: "Ultrabook < 1.4kg" },
-              { slug: "laptop-duoi-10-trieu", label: "Laptop < 10tr" },
-              { slug: "laptop-cu-nguyen-zin-hcm", label: "Laptop Cũ TP.HCM" },
-            ].map((item) => (
-              <Link
-                key={item.slug}
-                href={`/mua-laptop/${item.slug}`}
-                className="rounded-full border border-[var(--border)] bg-[var(--surface-2)]/70 px-2.5 py-0.5 text-[var(--muted)] hover:border-[var(--cyan)] hover:text-[var(--cyan)] transition-colors"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </div>
-        </div>
+        </details>
 
         {/* Bottom Legal Line & Live Visit Counter */}
         <div className="flex flex-col md:flex-row items-center justify-between gap-2.5 border-t hairline-border pt-3 text-[11px] text-[var(--muted)] md:pr-36">

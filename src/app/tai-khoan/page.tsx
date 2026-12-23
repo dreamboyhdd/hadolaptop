@@ -49,7 +49,10 @@ export default async function CustomerAccountPage({
   });
 
   const requestedTab =
-    sp.tab === "appointments" || sp.tab === "profile" || sp.tab === "security"
+    sp.tab === "appointments" ||
+    sp.tab === "wishlist" ||
+    sp.tab === "profile" ||
+    sp.tab === "security"
       ? sp.tab
       : "orders";
 

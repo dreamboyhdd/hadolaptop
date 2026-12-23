@@ -220,6 +220,7 @@ model CustomerUser {
   googleId       String?              @unique
   avatarUrl      String?
   defaultAddress String               @default("")
+  wishlistIds    String               @default("[]")
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   orders         Order[]
@@ -445,12 +446,26 @@ model StockAlert {
   laptopId      String?
   laptopTitle   String   @default("")
   customerName  String   @default("")
-  customerPhone String
-  alertType     String   @default("BACK_IN_STOCK") // BACK_IN_STOCK | PRICE_DROP
+  customerPhone String   @default("")
+  customerEmail String   @default("")
+  notifyChannel String   @default("EMAIL") // EMAIL | PHONE | BOTH
+  alertType     String   @default("BACK_IN_STOCK") // BACK_IN_STOCK | PRICE_DROP | NEW_LAPTOP | FLASH_SALE
   note          String   @default("")
   status        String   @default("OPEN") // OPEN | NOTIFIED
   createdAt     DateTime @default(now())
 
   @@index([status, createdAt])
   @@index([customerPhone])
+  @@index([alertType])
+}
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  name      String
+  subject   String
+  body      String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

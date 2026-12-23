@@ -15,8 +15,10 @@ export function StockAlertButton({
   isSold: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [notifyChannel, setNotifyChannel] = useState<"EMAIL" | "PHONE" | "BOTH">("EMAIL");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -26,9 +28,13 @@ export function StockAlertButton({
     setMounted(true);
   }, []);
 
+  const needEmail = notifyChannel === "EMAIL" || notifyChannel === "BOTH";
+  const needPhone = notifyChannel === "PHONE" || notifyChannel === "BOTH";
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!phone.trim()) return;
+    if (needEmail && !email.trim()) return;
+    if (needPhone && !phone.trim()) return;
     setSubmitting(true);
     try {
       const res = await fetch("/api/stock-alerts", {
@@ -37,8 +43,10 @@ export function StockAlertButton({
         body: JSON.stringify({
           laptopId,
           laptopTitle,
+          notifyChannel,
           customerName: name.trim(),
           customerPhone: phone.trim(),
+          customerEmail: email.trim(),
           note: note.trim(),
           alertType: isSold ? "BACK_IN_STOCK" : "PRICE_DROP",
         }),
@@ -50,7 +58,11 @@ export function StockAlertButton({
         setDone(true);
         setOpen(false);
         toast.success(
-          "Đã gửi thông tin tới shop! Nhân viên sẽ nhắn Zalo hoặc gọi bạn ngay khi có máy phù hợp."
+          notifyChannel === "EMAIL"
+            ? "Đã đăng ký! Shop sẽ gửi báo giá qua Email cho bạn ngay khi có ưu đãi."
+            : notifyChannel === "PHONE"
+              ? "Đã đăng ký! Nhân viên sẽ nhắn Zalo hoặc gọi bạn ngay khi có ưu đãi."
+              : "Đã đăng ký! Shop sẽ thông báo qua cả Email và SĐT/Zalo cho bạn."
         );
       }
     } catch {
@@ -123,6 +135,34 @@ export function StockAlertButton({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+              <div className="space-y-1.5">
+                <label className="font-hud font-bold text-[var(--text)]">
+                  Hình thức nhận thông báo
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { key: "EMAIL", label: "Qua Email" },
+                      { key: "PHONE", label: "Qua SĐT / Zalo" },
+                      { key: "BOTH", label: "Cả 2 kênh" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setNotifyChannel(opt.key)}
+                      className={`rounded-xl border px-2 py-2 font-hud text-[11px] font-bold transition cursor-pointer ${
+                        notifyChannel === opt.key
+                          ? "border-[var(--cyan)] bg-cyan-500/15 text-[var(--cyan)]"
+                          : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="space-y-1">
                 <label className="font-hud font-bold text-[var(--text)]">
                   Tên của bạn
@@ -136,20 +176,39 @@ export function StockAlertButton({
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="font-hud font-bold text-[var(--text)]">
-                  Số điện thoại / Zalo nhận tin <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  type="tel"
-                  required
-                  autoFocus
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="090xxxxxxx"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--cyan)]"
-                />
-              </div>
+              {needEmail && (
+                <div className="space-y-1">
+                  <label className="font-hud font-bold text-[var(--text)]">
+                    Email nhận thông báo <span className="text-rose-400">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    autoFocus
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="khachhang@gmail.com"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--cyan)]"
+                  />
+                </div>
+              )}
+
+              {needPhone && (
+                <div className="space-y-1">
+                  <label className="font-hud font-bold text-[var(--text)]">
+                    Số điện thoại / Zalo nhận tin <span className="text-rose-400">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    autoFocus={!needEmail}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="090xxxxxxx"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--cyan)]"
+                  />
+                </div>
+              )}
 
               <div className="space-y-1">
                 <label className="font-hud font-bold text-[var(--text)]">

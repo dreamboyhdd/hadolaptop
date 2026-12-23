@@ -63,6 +63,8 @@ import {
   ZoomIn,
   Activity,
   Users,
+  BellRing,
+  CalendarClock,
 } from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { SmartMedia } from "./SmartMedia";
@@ -365,6 +367,8 @@ const DEFAULT_MENU_CONFIG: SidebarMenuItemConfig[] = [
   { key: "customers", visible: true, customLabel: "" },
   { key: "chat", visible: true, customLabel: "" },
   { key: "tradein", visible: true, customLabel: "" },
+  { key: "appointments", visible: true, customLabel: "" },
+  { key: "stockalerts", visible: true, customLabel: "" },
   // 3. Kho hàng, Khuyến mãi & Nội dung
   { key: "laptops", visible: true, customLabel: "" },
   { key: "categories", visible: true, customLabel: "" },
@@ -2007,7 +2011,9 @@ export function AdminDashboardClient({
     cdn: { defaultLabel: "Thư viện CDN", icon: Images, badge: assets.length },
     orders: { defaultLabel: "Đơn hàng", icon: ShoppingBag, badge: orders.length },
     customers: { defaultLabel: "Khách hàng", icon: Users },
-    tradein: { defaultLabel: "Thu cũ & Lịch hẹn", icon: Repeat },
+    tradein: { defaultLabel: "Thu cũ đổi mới", icon: Repeat },
+    appointments: { defaultLabel: "Lịch hẹn test máy", icon: CalendarClock },
+    stockalerts: { defaultLabel: "Báo giảm giá & Email", icon: BellRing },
     marketing: { defaultLabel: "Flash Sale & Voucher", icon: Flame },
     blog: { defaultLabel: "Blog & SEO", icon: Newspaper },
     reviews: { defaultLabel: "Đánh giá khách", icon: Star },
@@ -3167,8 +3173,14 @@ export function AdminDashboardClient({
           />
         )}
 
-        {/* TAB 4.1: THU CŨ ĐỔI MỚI & LỊCH HẸN */}
-        {tab === "tradein" && <AdminTradeInAndApptsPanel notify={notify} />}
+        {/* TAB 4.1: THU CŨ ĐỔI MỚI */}
+        {tab === "tradein" && <AdminTradeInAndApptsPanel section="tradein" notify={notify} />}
+
+        {/* TAB 4.1B: LỊCH HẸN TEST MÁY */}
+        {tab === "appointments" && <AdminTradeInAndApptsPanel section="appointments" notify={notify} />}
+
+        {/* TAB 4.1C: BÁO GIẢM GIÁ & EMAIL */}
+        {tab === "stockalerts" && <AdminTradeInAndApptsPanel section="stockalerts" notify={notify} />}
 
         {/* TAB 4.2: FLASH SALE & MÃ GIẢM GIÁ */}
         {tab === "marketing" && (

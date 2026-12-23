@@ -19,7 +19,7 @@ export interface AdminNotificationItem {
   type: "order" | "visit" | "tradein" | "appointment" | "chat" | "review";
   title: string;
   description: string;
-  targetTab: "orders" | "analytics" | "tradein" | "chat" | "reviews";
+  targetTab: "orders" | "analytics" | "tradein" | "appointments" | "chat" | "reviews";
   badgeText: string;
   createdAt: string;
 }
@@ -43,7 +43,7 @@ export function AdminNotificationsBell({
   refreshSignal = 0,
 }: {
   onNavigateTab: (
-    tab: "orders" | "analytics" | "tradein" | "chat" | "reviews"
+    tab: "orders" | "analytics" | "tradein" | "appointments" | "chat" | "reviews"
   ) => void;
   refreshSignal?: number;
 }) {
@@ -174,7 +174,7 @@ export function AdminNotificationsBell({
   };
 
   const jumpTo = (
-    tab: "orders" | "analytics" | "tradein" | "chat" | "reviews"
+    tab: "orders" | "analytics" | "tradein" | "appointments" | "chat" | "reviews"
   ) => {
     setOpen(false);
     onNavigateTab(tab);

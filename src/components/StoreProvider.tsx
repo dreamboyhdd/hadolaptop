@@ -75,6 +75,7 @@ interface StoreContextValue {
   clearCart: () => void;
   wishlistIds: string[];
   toggleWishlist: (laptopId: string, title?: string) => void;
+  clearWishlist: () => void;
   compareItems: CompareDockItem[];
   toggleCompare: (item: CompareDockItem) => void;
   removeCompare: (slug: string) => void;
@@ -152,6 +153,8 @@ export function StoreProvider({
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>("login");
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const wishlistIdsRef = useRef<string[]>([]);
+  wishlistIdsRef.current = wishlistIds;
   const [compareItems, setCompareItems] = useState<CompareDockItem[]>([]);
   const prevUserIdRef = useRef<string | null>(null);
 
@@ -173,21 +176,47 @@ export function StoreProvider({
   }, []);
 
   const toggleWishlist = useCallback((laptopId: string, title?: string) => {
-    setWishlistIds((prev) => {
-      const exists = prev.includes(laptopId);
-      const next = exists ? prev.filter((id) => id !== laptopId) : [...prev, laptopId];
-      try {
-        localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      toast.success(
-        exists
-          ? `Đã bỏ khỏi danh sách yêu thích${title ? `: ${title}` : ""}`
-          : `Đã lưu vào yêu thích${title ? `: ${title}` : ""}`
-      );
-      return next;
-    });
+    const prev = wishlistIdsRef.current;
+    const exists = prev.includes(laptopId);
+    const next = exists ? prev.filter((id) => id !== laptopId) : [...prev, laptopId];
+    wishlistIdsRef.current = next;
+    setWishlistIds(next);
+
+    try {
+      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    if (prevUserIdRef.current) {
+      fetch("/api/wishlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: next }),
+      }).catch(() => undefined);
+    }
+    toast.success(
+      exists
+        ? `Đã bỏ khỏi danh sách yêu thích${title ? `: ${title}` : ""}`
+        : `Đã lưu vào yêu thích${title ? `: ${title}` : ""}`
+    );
+  }, []);
+
+  const clearWishlist = useCallback(() => {
+    wishlistIdsRef.current = [];
+    setWishlistIds([]);
+    try {
+      localStorage.setItem(WISHLIST_STORAGE_KEY, "[]");
+    } catch {
+      // ignore
+    }
+    if (prevUserIdRef.current) {
+      fetch("/api/wishlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: [] }),
+      }).catch(() => undefined);
+    }
+    toast.success("Đã xóa toàn bộ danh sách yêu thích");
   }, []);
 
   const toggleCompare = useCallback((item: CompareDockItem) => {
@@ -290,6 +319,23 @@ export function StoreProvider({
       if (nextUser) {
         prevUserIdRef.current = nextUser.id;
         await syncCartFromServer();
+        try {
+          const localRaw = localStorage.getItem(WISHLIST_STORAGE_KEY);
+          const localIds: string[] = localRaw ? JSON.parse(localRaw) : [];
+          const wRes = await fetch(
+            `/api/wishlist?ids=${encodeURIComponent(Array.isArray(localIds) ? localIds.join(",") : "")}`,
+            { cache: "no-store" }
+          );
+          if (wRes.ok) {
+            const wData = await wRes.json();
+            if (Array.isArray(wData.ids)) {
+              setWishlistIds(wData.ids);
+              localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wData.ids));
+            }
+          }
+        } catch {
+          // ignore
+        }
       } else {
         if (prevUserIdRef.current !== null) {
           // User just logged out: wipe in-memory cart so it never leaks to guest or next account
@@ -484,6 +530,7 @@ export function StoreProvider({
             clearCart,
             wishlistIds,
             toggleWishlist,
+            clearWishlist,
             compareItems,
             toggleCompare,
             removeCompare,
