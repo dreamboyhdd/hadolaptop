@@ -81,7 +81,7 @@ export async function generateMetadata({
               height: 630,
               alt: title,
               type:
-                ogImage.includes("/api/og-image") || /\.jpe?g$/i.test(ogImage)
+                ogImage.includes("/og-image") || /\.jpe?g$/i.test(ogImage)
                   ? "image/jpeg"
                   : "image/png",
             },

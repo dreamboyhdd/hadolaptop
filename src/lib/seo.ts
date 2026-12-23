@@ -77,7 +77,7 @@ export function resolveOgImageUrl(
   const cleanNoQuery = chosen.split("?")[0].split("#")[0];
   if (/\.webp$/i.test(cleanNoQuery)) {
     const base = getSiteUrl(overrideSiteUrl);
-    return `${base}/api/og-image?src=${encodeURIComponent(chosen)}`;
+    return `${base}/og-image.jpg?src=${encodeURIComponent(chosen)}`;
   }
 
   return toAbsoluteUrl(chosen, overrideSiteUrl);

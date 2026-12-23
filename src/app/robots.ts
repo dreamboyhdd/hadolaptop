@@ -32,6 +32,8 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
           "/test",
           "/test/*",
           "/feed/*",
+          "/og-image.jpg",
+          "/api/og-image",
         ],
         disallow: [
           "/admin",
