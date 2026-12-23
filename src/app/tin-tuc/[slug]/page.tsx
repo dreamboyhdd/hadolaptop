@@ -19,6 +19,7 @@ import {
   resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { getAllSeoLandingPagesFromDb } from "@/lib/seo-landing-pages";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -47,26 +48,29 @@ export async function generateMetadata({
     getStoreShellData(),
   ]);
   if (!post || !post.published) return { title: "Không tìm thấy bài viết" };
-  const title = post.metaTitle || post.title;
-  const description = post.metaDescription || post.excerpt;
+  const title = post.metaTitle?.trim() || post.title;
+  const description = post.metaDescription?.trim() || post.excerpt?.trim() || post.title;
   const canonicalPath = `/tin-tuc/${post.slug}`;
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
   const ogImage = resolveOgImageUrl(
     post.coverImageUrl,
     slotMap.get("seo_og_default")?.imageUrl || DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
-    setting.siteUrl
+    activeSiteUrl
   );
 
   return {
     title,
     description,
     alternates: {
-      canonical: canonicalPath,
+      canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl),
     },
     openGraph: {
       title,
       description,
       type: "article",
-      url: toAbsoluteUrl(canonicalPath, setting.siteUrl),
+      locale: "vi_VN",
+      siteName: setting.storeName,
+      url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
       publishedTime: post.createdAt.toISOString(),
       modifiedTime: post.updatedAt.toISOString(),
       images: ogImage

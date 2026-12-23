@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { WarrantyLookupClient } from "@/components/WarrantyLookupClient";
 import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, resolveOgImageUrl, toAbsoluteUrl } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
 export const dynamic = "force-dynamic";
@@ -15,21 +16,24 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = "Tra Cứu Bảo Hành Điện Tử Theo Serial & SĐT";
   const description = `Kiểm tra thời hạn bảo hành phần cứng, số Serial / Service Tag và lịch sử bảo dưỡng laptop đã mua tại ${setting.storeName}.`;
   const canonicalPath = "/tra-cuu-bao-hanh";
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
   const ogImage = resolveOgImageUrl(
     slotMap.get("seo_og_default")?.imageUrl,
     DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
-    setting.siteUrl
+    activeSiteUrl
   );
 
   return {
     title,
     description,
-    alternates: { canonical: canonicalPath },
+    alternates: { canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl) },
     openGraph: {
       title,
       description,
       type: "website",
-      url: toAbsoluteUrl(canonicalPath, setting.siteUrl),
+      locale: "vi_VN",
+      siteName: setting.storeName,
+      url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
       images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: title }] : undefined,
     },
     twitter: {

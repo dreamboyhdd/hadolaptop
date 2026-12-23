@@ -18,6 +18,7 @@ import {
   resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -40,21 +41,24 @@ export async function generateMetadata({
   const { setting, slotMap } = await getStoreShellData();
   const page = resolveLandingPageCopy(rawConfig, setting);
   const canonicalPath = `/mua-laptop/${page.slug}`;
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
   const ogImage = resolveOgImageUrl(
     slotMap.get("seo_og_default")?.imageUrl,
     DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
-    setting.siteUrl
+    activeSiteUrl
   );
 
   return {
     title: page.metaTitle,
     description: page.metaDescription,
-    alternates: { canonical: canonicalPath },
+    alternates: { canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl) },
     openGraph: {
       title: page.metaTitle,
       description: page.metaDescription,
       type: "website",
-      url: toAbsoluteUrl(canonicalPath, setting.siteUrl),
+      locale: "vi_VN",
+      siteName: setting.storeName,
+      url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
       images: ogImage
         ? [{ url: ogImage, width: 1200, height: 630, alt: page.h1 }]
         : undefined,

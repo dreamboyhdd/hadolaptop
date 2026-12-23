@@ -32,6 +32,7 @@ import {
   resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
 
@@ -62,23 +63,26 @@ export async function generateMetadata({
   const title = laptop.metaTitle?.trim() || ctrFallback.title;
   const description = laptop.metaDescription?.trim() || ctrFallback.description;
   const canonicalPath = `/laptop/${laptop.slug}`;
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
   const ogImage = resolveOgImageUrl(
     laptop.coverImageUrl,
     slotMap.get("seo_og_default")?.imageUrl || DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
-    setting.siteUrl
+    activeSiteUrl
   );
 
   return {
     title,
     description,
     alternates: {
-      canonical: canonicalPath,
+      canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl),
     },
     openGraph: {
       title,
       description,
       type: "website",
-      url: toAbsoluteUrl(canonicalPath, setting.siteUrl),
+      locale: "vi_VN",
+      siteName: setting.storeName,
+      url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
       images: ogImage
         ? [{ url: ogImage, width: 1200, height: 630, alt: title }]
         : undefined,

@@ -21,6 +21,7 @@ import {
   resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { deriveShortArea } from "@/lib/brand-defaults";
 import { parseUpgradeGroupsJson } from "@/lib/upgrade-warranty-config";
@@ -34,21 +35,24 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = `Bảng Giá Nâng Cấp RAM, SSD & Vệ Sinh Laptop Lấy Ngay ${shortArea}`;
   const description = `Dịch vụ nâng cấp RAM DDR4/DDR5, ổ cứng SSD NVMe, vệ sinh tra keo tản nhiệt PTM7950/MX-4 lấy ngay trong 15–30 phút tại ${setting.storeName} (${setting.address}).`;
   const canonicalPath = "/bang-gia-nang-cap";
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
   const ogImage = resolveOgImageUrl(
     slotMap.get("seo_og_default")?.imageUrl,
     DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
-    setting.siteUrl
+    activeSiteUrl
   );
 
   return {
     title,
     description,
-    alternates: { canonical: canonicalPath },
+    alternates: { canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl) },
     openGraph: {
       title,
       description,
       type: "website",
-      url: toAbsoluteUrl(canonicalPath, setting.siteUrl),
+      locale: "vi_VN",
+      siteName: setting.storeName,
+      url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
       images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: title }] : undefined,
     },
     twitter: {

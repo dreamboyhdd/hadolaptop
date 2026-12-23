@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { OrderLookupClient } from "@/components/OrderLookupClient";
 import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, resolveOgImageUrl, toAbsoluteUrl } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
 export const dynamic = "force-dynamic";
@@ -15,20 +16,23 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = "Tra cứu đơn hàng công khai";
   const description = `Kiểm tra tình trạng đơn hàng laptop bằng mã đơn hàng và số điện thoại tại ${setting.storeName}.`;
   const canonicalPath = "/tra-cuu-don-hang";
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
   const ogImage = resolveOgImageUrl(
     slotMap.get("seo_og_default")?.imageUrl,
     DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
-    setting.siteUrl
+    activeSiteUrl
   );
   return {
     title,
     description,
-    alternates: { canonical: canonicalPath },
+    alternates: { canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl) },
     openGraph: {
       title,
       description,
       type: "website",
-      url: toAbsoluteUrl(canonicalPath, setting.siteUrl),
+      locale: "vi_VN",
+      siteName: setting.storeName,
+      url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
       images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: title }] : undefined,
     },
     twitter: {

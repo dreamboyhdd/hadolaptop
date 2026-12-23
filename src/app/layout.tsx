@@ -6,6 +6,7 @@ import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { getStoreShellData } from "@/lib/store-data";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { getSiteUrl, resolveOgImageUrl } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import {
   DEFAULT_BRAND,
   deriveShortArea,
@@ -42,13 +43,13 @@ export async function generateMetadata(): Promise<Metadata> {
     // fallback gracefully during static pre-render if DB is unavailable
   }
 
-  const activeSiteUrl = getSiteUrl(settingData.siteUrl);
+  const activeSiteUrl = await resolvePublicSiteUrl(settingData.siteUrl);
   const storeName = settingData.storeName || DEFAULT_BRAND.storeName;
   const seoMeta = resolveEffectiveSeoMeta(settingData);
   const ogImage = resolveOgImageUrl(
     ogImageRaw,
     DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
-    settingData.siteUrl
+    activeSiteUrl
   );
 
   return {

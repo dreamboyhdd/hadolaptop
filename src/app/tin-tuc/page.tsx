@@ -17,7 +17,8 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { BlogFeedClient } from "@/components/BlogFeedClient";
 import { JsonLd } from "@/components/JsonLd";
-import { buildBreadcrumbJsonLd, getSiteUrl, resolveOgImageUrl } from "@/lib/seo";
+import { buildBreadcrumbJsonLd, getSiteUrl, resolveOgImageUrl, toAbsoluteUrl } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
 export const dynamic = "force-dynamic";
@@ -26,10 +27,11 @@ const PAGE_SIZE = 12;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { setting, slotMap } = await getStoreShellData();
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
   const ogImage = resolveOgImageUrl(
     slotMap.get("seo_og_default")?.imageUrl,
     DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
-    setting.siteUrl
+    activeSiteUrl
   );
   const title = "Tin tức & Cẩm nang chọn Laptop";
   const description = `Kinh nghiệm chọn mua laptop, đánh giá chi tiết, hướng dẫn tối ưu pin và hiệu năng từ đội ngũ kỹ thuật ${setting.storeName}.`;
@@ -37,11 +39,15 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     alternates: {
-      canonical: "/tin-tuc",
+      canonical: toAbsoluteUrl("/tin-tuc", activeSiteUrl),
     },
     openGraph: {
       title,
       description,
+      type: "website",
+      locale: "vi_VN",
+      siteName: setting.storeName,
+      url: toAbsoluteUrl("/tin-tuc", activeSiteUrl),
       images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: title }] : undefined,
     },
     twitter: {

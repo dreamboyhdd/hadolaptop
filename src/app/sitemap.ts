@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
-import { getSiteUrl } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { getAllSeoLandingPagesFromDb } from "@/lib/seo-landing-pages";
 import { getActiveBrandsFromDb } from "@/lib/brand-seo";
 
@@ -33,7 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     getAllSeoLandingPagesFromDb(),
     getActiveBrandsFromDb(),
   ]);
-  const siteUrl = getSiteUrl(setting?.siteUrl);
+  const siteUrl = await resolvePublicSiteUrl(setting?.siteUrl);
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {

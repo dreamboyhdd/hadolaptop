@@ -19,6 +19,7 @@ import {
   resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { parseWarrantyPolicyJson } from "@/lib/upgrade-warranty-config";
 import { prisma } from "@/lib/prisma";
@@ -30,21 +31,24 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = "Chính Sách Bảo Hành & Bao Test Đổi Trả 7 Ngày";
   const description = `Minh bạch chính sách bao test 7 ngày đổi trả miễn phí, bảo hành phần cứng 1–12 tháng và hỗ trợ cài đặt trọn đời tại ${setting.storeName} (${setting.address}).`;
   const canonicalPath = "/chinh-sach-bao-hanh";
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
   const ogImage = resolveOgImageUrl(
     slotMap.get("seo_og_default")?.imageUrl,
     DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
-    setting.siteUrl
+    activeSiteUrl
   );
 
   return {
     title,
     description,
-    alternates: { canonical: canonicalPath },
+    alternates: { canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl) },
     openGraph: {
       title,
       description,
       type: "website",
-      url: toAbsoluteUrl(canonicalPath, setting.siteUrl),
+      locale: "vi_VN",
+      siteName: setting.storeName,
+      url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
       images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: title }] : undefined,
     },
     twitter: {

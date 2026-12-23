@@ -7,6 +7,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { AppointmentClient } from "@/components/AppointmentClient";
 import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, resolveOgImageUrl, toAbsoluteUrl } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
 export const dynamic = "force-dynamic";
@@ -16,20 +17,23 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = "Đặt lịch hẹn xem máy & Nâng cấp phần cứng";
   const description = `Đặt lịch ghé cửa hàng ${setting.storeName} (${setting.address}) để test máy trực tiếp hoặc vệ sinh, nâng cấp RAM/SSD.`;
   const canonicalPath = "/dat-lich";
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
   const ogImage = resolveOgImageUrl(
     slotMap.get("seo_og_default")?.imageUrl,
     DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
-    setting.siteUrl
+    activeSiteUrl
   );
   return {
     title,
     description,
-    alternates: { canonical: canonicalPath },
+    alternates: { canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl) },
     openGraph: {
       title,
       description,
       type: "website",
-      url: toAbsoluteUrl(canonicalPath, setting.siteUrl),
+      locale: "vi_VN",
+      siteName: setting.storeName,
+      url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
       images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: title }] : undefined,
     },
     twitter: {

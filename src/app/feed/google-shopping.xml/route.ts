@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSiteUrl, toAbsoluteUrl } from "@/lib/seo";
+import { toAbsoluteUrl } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { parseJsonSafe } from "@/lib/format";
 import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
@@ -28,7 +29,7 @@ export async function GET() {
     }),
   ]);
 
-  const siteUrl = getSiteUrl(setting?.siteUrl);
+  const siteUrl = await resolvePublicSiteUrl(setting?.siteUrl);
   const storeName = setting?.storeName || DEFAULT_BRAND.storeName;
   const storeDesc = setting?.tagline || DEFAULT_BRAND.tagline;
   const now = new Date();
