@@ -19,6 +19,7 @@ import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LaptopCard } from "@/components/LaptopCard";
+import { SocialShareBar } from "@/components/SocialShareBar";
 import { JsonLd } from "@/components/JsonLd";
 
 export const dynamic = "force-dynamic";
@@ -179,6 +180,11 @@ export default async function BrandLandingPage({
               Tư vấn chọn máy theo game/phần mềm
             </Link>
           </div>
+          <SocialShareBar
+            title={profile.h1}
+            description={profile.metaDescription}
+            path={`/thuong-hieu/${profile.slug}`}
+          />
         </section>
 
         <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">

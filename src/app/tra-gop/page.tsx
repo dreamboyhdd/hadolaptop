@@ -6,6 +6,7 @@ import { ensureAutoFlashSaleSynced, normalizeLaptopDisplayPricing } from "@/lib/
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { InstallmentCalculatorClient } from "@/components/InstallmentCalculatorClient";
+import { SocialShareBar } from "@/components/SocialShareBar";
 import { JsonLd } from "@/components/JsonLd";
 import {
   buildBreadcrumbJsonLd,
@@ -130,11 +131,15 @@ export default async function InstallmentPage({
         recentLaptops={shell.recentLaptops}
       />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-3 sm:px-6 py-6 sm:py-8">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-3 sm:px-6 py-6 sm:py-8 space-y-4">
         <InstallmentCalculatorClient
           laptops={laptops}
           initialPrice={initialPrice}
           storePhone={shell.setting.phone}
+        />
+        <SocialShareBar
+          title="Công cụ ước tính trả góp mua laptop"
+          path="/tra-gop"
         />
       </main>
 

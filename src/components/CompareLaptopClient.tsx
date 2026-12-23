@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { formatVnd } from "@/lib/format";
 import { SmartMedia } from "./SmartMedia";
+import { SocialShareBar } from "./SocialShareBar";
 
 export interface CompareLaptopItem {
   id: string;
@@ -202,6 +203,14 @@ export function CompareLaptopClient({
             </button>
           </div>
         </div>
+
+        <SocialShareBar
+          title={
+            selectedLaptops.length === 2
+              ? `So sánh ${selectedLaptops[0].title} vs ${selectedLaptops[1].title}`
+              : "So sánh cấu hình & giá laptop trực tuyến"
+          }
+        />
 
         {pickerOpen && selectedLaptops.length < 3 && (
           <div className="mt-3 rounded-xl border border-cyan-400/40 bg-[var(--surface-2)] p-3.5 space-y-3">

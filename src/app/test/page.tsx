@@ -4,6 +4,7 @@ import { getStoreShellData } from "@/lib/store-data";
 import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, buildWebApplicationJsonLd } from "@/lib/seo";
 import { DiagnosticHubClient } from "@/components/diagnostics/DiagnosticHubClient";
+import { SocialShareBar } from "@/components/SocialShareBar";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,12 @@ export default async function TestLaptopHubPage() {
       <JsonLd data={breadcrumbJsonLd} />
       <JsonLd data={webAppJsonLd} />
       <DiagnosticHubClient storeName={setting.storeName} />
+      <div className="mt-4">
+        <SocialShareBar
+          title="Bộ công cụ kiểm tra laptop online miễn phí (Bàn phím, Màn hình, Camera, Mic, Loa, Pin)"
+          path="/test"
+        />
+      </div>
     </>
   );
 }

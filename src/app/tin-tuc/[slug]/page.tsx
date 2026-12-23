@@ -27,6 +27,7 @@ import { SmartMedia } from "@/components/SmartMedia";
 import { LaptopCard } from "@/components/LaptopCard";
 import { BlogArticleContent } from "@/components/BlogArticleContent";
 import { BlogReadingProgress } from "@/components/BlogReadingProgress";
+import { SocialShareBar } from "@/components/SocialShareBar";
 import { JsonLd } from "@/components/JsonLd";
 
 export const dynamic = "force-dynamic";
@@ -192,6 +193,11 @@ export default async function BlogDetailPage({
                 </div>
               )}
             </div>
+            <SocialShareBar
+              title={post.title}
+              description={post.excerpt || undefined}
+              path={`/tin-tuc/${post.slug}`}
+            />
           </div>
 
           {post.coverImageUrl && (
@@ -211,6 +217,12 @@ export default async function BlogDetailPage({
           )}
 
           <BlogArticleContent content={post.content} />
+
+          <SocialShareBar
+            title={post.title}
+            description={post.excerpt || undefined}
+            path={`/tin-tuc/${post.slug}`}
+          />
 
           {/* Internal SEO Silo Links */}
           <div className="mt-6 pt-5 border-t border-[var(--border)] space-y-2.5">

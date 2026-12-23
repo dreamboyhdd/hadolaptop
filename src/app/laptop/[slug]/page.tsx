@@ -5,10 +5,6 @@ import { notFound } from "next/navigation";
 import { Eye, Calendar, ChevronRight, Scale, AlertTriangle } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getStoreShellData, LAPTOP_SUMMARY_SELECT } from "@/lib/store-data";
-import { formatDateTimeVi, parseJsonSafe, slugifyVi } from "@/lib/format";
-import { SiteHeader } from "@/components/SiteHeader";
-import { SiteFooter } from "@/components/SiteFooter";
-import { LaptopCard } from "@/components/LaptopCard";
 import {
   LaptopActionBox,
   LaptopDetailMedia,
@@ -17,6 +13,11 @@ import {
 import { LaptopReviewsSection } from "@/components/LaptopReviewsSection";
 import { BlogArticleContent } from "@/components/BlogArticleContent";
 import { StockAlertButton } from "@/components/StockAlertButton";
+import { SocialShareBar } from "@/components/SocialShareBar";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
+import { LaptopCard } from "@/components/LaptopCard";
+import { formatDateTimeVi, formatVnd, parseJsonSafe, slugifyVi } from "@/lib/format";
 import { JsonLd } from "@/components/JsonLd";
 import {
   CyberReveal,
@@ -335,11 +336,16 @@ export default async function LaptopDetailPage({
               Góp từ ~{Math.round((laptop.price * 0.8) / 12 / 1000).toLocaleString("vi-VN")}k/tháng
             </Link>
           </div>
-          <div className="pt-1">
+          <div className="pt-1 space-y-2">
             <StockAlertButton
               laptopId={laptop.id}
               laptopTitle={laptop.title}
               isSold={laptop.status === "SOLD"}
+            />
+            <SocialShareBar
+              title={laptop.title}
+              path={`/laptop/${laptop.slug}`}
+              shareText={`🔥 ${laptop.title} (${laptop.cpu.split("(")[0].trim()} • ${laptop.ram.split("(")[0].trim()} • ${laptop.gpu.split("(")[0].trim()}) — Giá ${formatVnd(laptop.price)} tại ${setting.storeName}`}
             />
           </div>
         </header>

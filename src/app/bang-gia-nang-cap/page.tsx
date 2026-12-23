@@ -13,6 +13,7 @@ import {
 import { getStoreShellData } from "@/lib/store-data";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { SocialShareBar } from "@/components/SocialShareBar";
 import { JsonLd } from "@/components/JsonLd";
 import {
   buildBreadcrumbJsonLd,
@@ -170,6 +171,10 @@ export default async function UpgradePricingPage() {
               Tư vấn tương thích: {shell.setting.phone}
             </a>
           </div>
+          <SocialShareBar
+            title="Bảng giá nâng cấp RAM, SSD NVMe & Vệ sinh laptop lấy ngay"
+            path="/bang-gia-nang-cap"
+          />
         </section>
 
         <div className="space-y-5">

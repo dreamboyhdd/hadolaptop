@@ -22,6 +22,7 @@ import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LaptopCard } from "@/components/LaptopCard";
+import { SocialShareBar } from "@/components/SocialShareBar";
 import { JsonLd } from "@/components/JsonLd";
 
 export const dynamic = "force-dynamic";
@@ -156,6 +157,11 @@ export default async function SeoNicheLandingPage({
               Xem toàn bộ kho máy <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
+          <SocialShareBar
+            title={page.h1}
+            description={page.metaDescription}
+            path={`/mua-laptop/${page.slug}`}
+          />
         </section>
 
         {/* Product Grid */}

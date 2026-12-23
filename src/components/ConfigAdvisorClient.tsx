@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { formatVnd } from "@/lib/format";
 import { SmartMedia } from "./SmartMedia";
+import { SocialShareBar } from "./SocialShareBar";
 
 export interface AdvisorLaptopItem {
   id: string;
@@ -211,6 +212,10 @@ export function ConfigAdvisorClient({
           <p className="text-xs sm:text-sm text-[var(--muted)]">
             Tick chọn các tựa game hoặc phần mềm công việc bên dưới — hệ thống sẽ tự chấm điểm và gợi ý những mẫu laptop đang sẵn kho phù hợp nhất.
           </p>
+          <SocialShareBar
+            title="Công cụ tư vấn chọn laptop theo game & phần mềm"
+            path="/tu-van-cau-hinh"
+          />
         </div>
 
         {/* Step 1: Workloads */}
