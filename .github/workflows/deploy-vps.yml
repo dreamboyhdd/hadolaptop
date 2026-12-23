@@ -1,4 +1,4 @@
-name: Verify & Deploy to VPS
+name: Verify, Build & Deploy to VPS
 
 on:
   push:
@@ -13,14 +13,14 @@ on:
 
 jobs:
   verify:
-    name: TypeScript & Prisma Check
+    name: TypeScript, Prisma & Next.js Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Setup Node.js 20
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: "npm"
@@ -34,8 +34,28 @@ jobs:
       - name: TypeScript typecheck
         run: npx tsc --noEmit
 
+      - name: Build Next.js production bundle
+        env:
+          DATABASE_URL: "file:./dev.db"
+          NODE_OPTIONS: "--max-old-space-size=4096"
+        run: npm run build
+
+      - name: Package .next bundle for VPS
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          tar --exclude='.next/cache' -czf next-build.tar.gz .next
+          ls -lh next-build.tar.gz
+
+      - name: Upload .next artifact
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-build
+          path: next-build.tar.gz
+          retention-days: 1
+
   deploy:
-    name: Deploy to VPS
+    name: Zero-Build Deploy to VPS
     needs: verify
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -44,7 +64,13 @@ jobs:
       cancel-in-progress: false
 
     steps:
-      - name: Configure SSH & Deploy via scripts/deploy-vps.sh
+      - name: Download prebuilt .next artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: next-build
+          path: .
+
+      - name: Upload bundle & Deploy via scripts/deploy-vps.sh
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -64,11 +90,16 @@ jobs:
           ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
+          echo "==> Dang tai goi build .next len VPS (web van dang chay binh thuong)..."
+          scp -i ~/.ssh/deploy_key -P "$PORT" next-build.tar.gz "$VPS_USER@$VPS_HOST:$VPS_APP_DIR/.next-release.tar.gz"
+
           ssh -i ~/.ssh/deploy_key -p "$PORT" "$VPS_USER@$VPS_HOST" "
             set -euo pipefail
             export APP_DIR='$VPS_APP_DIR'
             export BRANCH='$BRANCH'
             export PM2_APP_NAME='${PM2_APP_NAME:-hadolaptop}'
+            export PREBUILT_ARCHIVE='$VPS_APP_DIR/.next-release.tar.gz'
+            export SKIP_GIT_SYNC=1
             cd \"\$APP_DIR\"
             git fetch origin \"\$BRANCH\"
             git reset --hard \"origin/\$BRANCH\"

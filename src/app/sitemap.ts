@@ -2,11 +2,12 @@ import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { getSiteUrl } from "@/lib/seo";
 import { getAllSeoLandingPagesFromDb } from "@/lib/seo-landing-pages";
+import { getActiveBrandsFromDb } from "@/lib/brand-seo";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [setting, laptops, categories, blogPosts, seoLandingPages] = await Promise.all([
+  const [setting, laptops, categories, blogPosts, seoLandingPages, activeBrands] = await Promise.all([
     prisma.siteSetting.findUnique({
       where: { id: "default" },
       select: { siteUrl: true },
@@ -30,6 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       select: { slug: true, updatedAt: true },
     }),
     getAllSeoLandingPagesFromDb(),
+    getActiveBrandsFromDb(),
   ]);
   const siteUrl = getSiteUrl(setting?.siteUrl);
 
@@ -75,6 +77,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.8,
+    },
+    {
+      url: `${siteUrl}/so-sanh`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    {
+      url: `${siteUrl}/tu-van-cau-hinh`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    {
+      url: `${siteUrl}/bang-gia-nang-cap`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: `${siteUrl}/chinh-sach-bao-hanh`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.75,
     },
     {
       url: `${siteUrl}/test`,
@@ -164,8 +190,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
   );
 
+  const brandRoutes: MetadataRoute.Sitemap = activeBrands.map((b) => ({
+    url: `${siteUrl}/thuong-hieu/${b.slug}`,
+    lastModified: new Date(),
+    changeFrequency: "daily",
+    priority: 0.85,
+  }));
+
   return [
     ...staticRoutes,
+    ...brandRoutes,
     ...nicheLandingRoutes,
     ...categoryRoutes,
     ...laptopRoutes,

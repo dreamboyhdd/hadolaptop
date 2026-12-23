@@ -1,5 +1,12 @@
 node_modules
 .next
+.next-new
+.next-old
+.next-stage
+.next-failed
+.next-release.tar.gz
+.deploy-lock.sha256
+.deploy-schema.sha256
 out
 build
 .env

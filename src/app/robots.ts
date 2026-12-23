@@ -15,7 +15,22 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/laptop", "/laptop/*", "/mua-laptop/*", "/tin-tuc", "/tin-tuc/*", "/test", "/test/*"],
+        allow: [
+          "/",
+          "/laptop",
+          "/laptop/*",
+          "/mua-laptop/*",
+          "/thuong-hieu/*",
+          "/so-sanh",
+          "/tu-van-cau-hinh",
+          "/bang-gia-nang-cap",
+          "/chinh-sach-bao-hanh",
+          "/tin-tuc",
+          "/tin-tuc/*",
+          "/test",
+          "/test/*",
+          "/feed/*",
+        ],
         disallow: [
           "/admin",
           "/admin/*",

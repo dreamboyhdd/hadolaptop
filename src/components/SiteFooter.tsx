@@ -167,6 +167,26 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
                     Test Laptop Online
                   </Link>
                 </li>
+                <li>
+                  <Link href="/so-sanh" className="hover:text-[var(--cyan)] transition-colors">
+                    So sánh Laptop
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/tu-van-cau-hinh" className="hover:text-[var(--cyan)] transition-colors">
+                    Tư vấn theo Game/App
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/bang-gia-nang-cap" className="hover:text-[var(--cyan)] transition-colors">
+                    Bảng giá nâng cấp RAM/SSD
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/chinh-sach-bao-hanh" className="hover:text-[var(--cyan)] transition-colors">
+                    Chính sách bảo hành
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
@@ -195,29 +215,54 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
           </div>
         </div>
 
-        {/* SEO Niche Internal Links Strip */}
-        <div className="flex flex-wrap items-center gap-1.5 border-t hairline-border pt-3 text-[11px]">
-          <span className="font-hud font-bold uppercase tracking-wider text-[var(--muted)] mr-1">
-            Tìm kiếm phổ biến:
-          </span>
-          {[
-            { slug: "laptop-gaming-duoi-15-trieu", label: "Laptop Gaming < 15tr" },
-            { slug: "laptop-gaming-tan-binh", label: "Laptop Gaming Tân Bình" },
-            { slug: "laptop-do-hoa-rtx", label: "Laptop Đồ Họa RTX" },
-            { slug: "laptop-cho-dan-it-lap-trinh", label: "Laptop Dân IT" },
-            { slug: "laptop-van-phong-sinh-vien", label: "Laptop Văn Phòng" },
-            { slug: "laptop-mong-nhe-duoi-1-4kg", label: "Ultrabook < 1.4kg" },
-            { slug: "laptop-duoi-10-trieu", label: "Laptop < 10tr" },
-            { slug: "laptop-cu-nguyen-zin-hcm", label: "Laptop Cũ TP.HCM" },
-          ].map((item) => (
-            <Link
-              key={item.slug}
-              href={`/mua-laptop/${item.slug}`}
-              className="rounded-full border border-[var(--border)] bg-[var(--surface-2)]/70 px-2.5 py-0.5 text-[var(--muted)] hover:border-[var(--cyan)] hover:text-[var(--cyan)] transition-colors"
-            >
-              {item.label}
-            </Link>
-          ))}
+        {/* SEO Brand & Niche Internal Links Strip */}
+        <div className="space-y-2 border-t hairline-border pt-3 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-hud font-bold uppercase tracking-wider text-[var(--muted)] mr-1">
+              Thương hiệu:
+            </span>
+            {[
+              { slug: "dell", label: "Laptop Dell" },
+              { slug: "lenovo", label: "Lenovo ThinkPad / Legion" },
+              { slug: "asus", label: "ASUS ROG / TUF" },
+              { slug: "hp", label: "Laptop HP" },
+              { slug: "acer", label: "Acer Nitro" },
+              { slug: "apple", label: "MacBook" },
+              { slug: "msi", label: "MSI Gaming" },
+              { slug: "lg", label: "LG Gram" },
+            ].map((b) => (
+              <Link
+                key={b.slug}
+                href={`/thuong-hieu/${b.slug}`}
+                className="rounded-full border border-[var(--border)] bg-[var(--surface-2)]/70 px-2.5 py-0.5 text-[var(--muted)] hover:border-[var(--amber)] hover:text-[var(--amber)] transition-colors"
+              >
+                {b.label}
+              </Link>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-hud font-bold uppercase tracking-wider text-[var(--muted)] mr-1">
+              Tìm kiếm phổ biến:
+            </span>
+            {[
+              { slug: "laptop-gaming-duoi-15-trieu", label: "Laptop Gaming < 15tr" },
+              { slug: "laptop-gaming-tan-binh", label: "Laptop Gaming Tân Bình" },
+              { slug: "laptop-do-hoa-rtx", label: "Laptop Đồ Họa RTX" },
+              { slug: "laptop-cho-dan-it-lap-trinh", label: "Laptop Dân IT" },
+              { slug: "laptop-van-phong-sinh-vien", label: "Laptop Văn Phòng" },
+              { slug: "laptop-mong-nhe-duoi-1-4kg", label: "Ultrabook < 1.4kg" },
+              { slug: "laptop-duoi-10-trieu", label: "Laptop < 10tr" },
+              { slug: "laptop-cu-nguyen-zin-hcm", label: "Laptop Cũ TP.HCM" },
+            ].map((item) => (
+              <Link
+                key={item.slug}
+                href={`/mua-laptop/${item.slug}`}
+                className="rounded-full border border-[var(--border)] bg-[var(--surface-2)]/70 px-2.5 py-0.5 text-[var(--muted)] hover:border-[var(--cyan)] hover:text-[var(--cyan)] transition-colors"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
         </div>
 
         {/* Bottom Legal Line & Live Visit Counter */}

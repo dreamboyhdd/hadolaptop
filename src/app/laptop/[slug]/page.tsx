@@ -2,10 +2,10 @@ import React, { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Eye, Calendar, ChevronRight } from "lucide-react";
+import { Eye, Calendar, ChevronRight, Scale, AlertTriangle } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getStoreShellData, LAPTOP_SUMMARY_SELECT } from "@/lib/store-data";
-import { formatDateTimeVi, parseJsonSafe } from "@/lib/format";
+import { formatDateTimeVi, parseJsonSafe, slugifyVi } from "@/lib/format";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LaptopCard } from "@/components/LaptopCard";
@@ -105,7 +105,7 @@ export default async function LaptopDetailPage({
     notFound();
   }
 
-  const [relatedLaptops, reviews, relatedBlogs] = await Promise.all([
+  const [relatedLaptops, availableAlternatives, reviews, relatedBlogs] = await Promise.all([
     prisma.laptopPost.findMany({
       where: {
         status: { not: "HIDDEN" },
@@ -116,6 +116,26 @@ export default async function LaptopDetailPage({
       orderBy: { createdAt: "desc" },
       take: 4,
     }),
+    laptop.status === "SOLD"
+      ? prisma.laptopPost.findMany({
+          where: {
+            status: "AVAILABLE",
+            id: { not: laptop.id },
+            OR: [
+              { categoryId: laptop.categoryId },
+              {
+                price: {
+                  gte: Math.max(0, Math.floor(laptop.price * 0.75)),
+                  lte: Math.ceil(laptop.price * 1.25),
+                },
+              },
+            ],
+          },
+          select: LAPTOP_SUMMARY_SELECT,
+          orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+          take: 4,
+        })
+      : Promise.resolve([]),
     prisma.laptopReview.findMany({
       where: { laptopId: laptop.id, isApproved: true },
       orderBy: { createdAt: "desc" },
@@ -274,7 +294,12 @@ export default async function LaptopDetailPage({
               {laptop.category.name}
             </Link>
             <ChevronRight className="h-3.5 w-3.5 opacity-60" />
-            <span className="font-medium text-[var(--text)]">{laptop.brand}</span>
+            <Link
+              href={`/thuong-hieu/${slugifyVi(laptop.brand)}`}
+              className="font-medium text-[var(--text)] hover:text-cyan-300 transition-colors"
+            >
+              {laptop.brand}
+            </Link>
           </nav>
 
           <h1 className="font-hud text-xl sm:text-2xl lg:text-[26px] font-bold leading-snug text-[var(--text)]">
@@ -295,8 +320,40 @@ export default async function LaptopDetailPage({
               <Calendar className="h-3.5 w-3.5 text-[var(--amber)]" />
               {formatDateTimeVi(laptop.createdAt)}
             </span>
+            <Link
+              href={`/so-sanh?ids=${laptop.slug}`}
+              className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-0.5 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
+            >
+              <Scale className="h-3 w-3" />
+              So sánh máy này
+            </Link>
           </div>
         </header>
+
+        {/* Above-the-fold Alternative Suggestions when SOLD (Zero-Waste SEO Retention) */}
+        {laptop.status === "SOLD" && availableAlternatives.length > 0 && (
+          <section className="hud-frame hud-chamfer border-amber-400/45 bg-amber-500/8 p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 pb-2.5">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-[var(--amber)] shrink-0" />
+                <h2 className="font-hud text-sm sm:text-base font-bold text-[var(--amber)]">
+                  MÁY NÀY ĐÃ BÁN — GỢI Ý {availableAlternatives.length} MẪU TƯƠNG ĐƯƠNG ĐANG SẴN KHO
+                </h2>
+              </div>
+              <Link
+                href={`/laptop?category=${laptop.category.slug}&inStock=1`}
+                className="font-hud text-xs font-bold text-[var(--cyan)] hover:underline"
+              >
+                Xem tất cả máy còn hàng →
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+              {availableAlternatives.map((alt) => (
+                <LaptopCard key={alt.id} laptop={alt} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Top 2-Column Hero: Media Gallery (7 cols) + Action Box (5 cols) */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
