@@ -61,6 +61,7 @@ export async function generateMetadata({
   }
   const ctrFallback = buildCtrLaptopMeta(laptop, setting);
   const title = laptop.metaTitle?.trim() || ctrFallback.title;
+  const shareTitle = laptop.title?.trim() || title;
   const description = laptop.metaDescription?.trim() || ctrFallback.description;
   const canonicalPath = `/laptop/${laptop.slug}`;
   const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
@@ -77,7 +78,7 @@ export async function generateMetadata({
       canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl),
     },
     openGraph: {
-      title,
+      title: shareTitle,
       description,
       type: "website",
       locale: "vi_VN",
@@ -89,7 +90,7 @@ export async function generateMetadata({
               url: ogImage,
               width: 1200,
               height: 630,
-              alt: title,
+              alt: shareTitle,
               type:
                 ogImage.includes("/og-image") || /\.jpe?g$/i.test(ogImage)
                   ? "image/jpeg"
@@ -100,7 +101,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: shareTitle,
       description,
       images: ogImage ? [ogImage] : undefined,
     },
