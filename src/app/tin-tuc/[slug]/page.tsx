@@ -74,7 +74,18 @@ export async function generateMetadata({
       publishedTime: post.createdAt.toISOString(),
       modifiedTime: post.updatedAt.toISOString(),
       images: ogImage
-        ? [{ url: ogImage, width: 1200, height: 630, alt: title }]
+        ? [
+            {
+              url: ogImage,
+              width: 1200,
+              height: 630,
+              alt: title,
+              type:
+                ogImage.includes("/api/og-image") || /\.jpe?g$/i.test(ogImage)
+                  ? "image/jpeg"
+                  : "image/png",
+            },
+          ]
         : undefined,
     },
     twitter: {

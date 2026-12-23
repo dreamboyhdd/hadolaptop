@@ -84,7 +84,18 @@ export async function generateMetadata({
       siteName: setting.storeName,
       url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
       images: ogImage
-        ? [{ url: ogImage, width: 1200, height: 630, alt: title }]
+        ? [
+            {
+              url: ogImage,
+              width: 1200,
+              height: 630,
+              alt: title,
+              type:
+                ogImage.includes("/api/og-image") || /\.jpe?g$/i.test(ogImage)
+                  ? "image/jpeg"
+                  : "image/png",
+            },
+          ]
         : undefined,
     },
     twitter: {
