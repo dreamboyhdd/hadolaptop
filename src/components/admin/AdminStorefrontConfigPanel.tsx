@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Input, Select, Switch } from "antd";
 import {
   ArrowDown,
@@ -28,6 +28,12 @@ import {
   PopularCategoriesConfig,
   QuickPickItem,
 } from "@/lib/storefront-config";
+import {
+  DEFAULT_UPGRADE_GROUPS,
+  DEFAULT_WARRANTY_POLICY,
+  parseUpgradeGroupsJson,
+  parseWarrantyPolicyJson,
+} from "@/lib/upgrade-warranty-config";
 
 interface CategoryMinimal {
   id: string;
@@ -88,6 +94,59 @@ export function AdminStorefrontConfigPanel({
   const [newPriceMax, setNewPriceMax] = useState("");
 
   // Add Custom Filter inputs
+  const [upgradeJsonText, setUpgradeJsonText] = useState(() =>
+    JSON.stringify(DEFAULT_UPGRADE_GROUPS, null, 2)
+  );
+  const [warrantyJsonText, setWarrantyJsonText] = useState(() =>
+    JSON.stringify(DEFAULT_WARRANTY_POLICY, null, 2)
+  );
+  const [savingPolicy, setSavingPolicy] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const s = d?.setting;
+        if (!s) return;
+        setUpgradeJsonText(
+          JSON.stringify(parseUpgradeGroupsJson(s.upgradePricingJson), null, 2)
+        );
+        setWarrantyJsonText(
+          JSON.stringify(parseWarrantyPolicyJson(s.warrantyPolicyJson), null, 2)
+        );
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleSaveUpgradeAndWarranty = async () => {
+    try {
+      JSON.parse(upgradeJsonText);
+      JSON.parse(warrantyJsonText);
+    } catch {
+      toast.error("JSON Bảng giá hoặc Chính sách bảo hành chưa đúng định dạng.");
+      return;
+    }
+    setSavingPolicy(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          upgradePricingJson: upgradeJsonText,
+          warrantyPolicyJson: warrantyJsonText,
+        }),
+      });
+      if (res.ok) {
+        toast.success("Đã lưu Bảng giá nâng cấp & Chính sách bảo hành!");
+      } else {
+        toast.error("Không thể lưu cấu hình.");
+      }
+    } catch {
+      toast.error("Lỗi kết nối máy chủ.");
+    } finally {
+      setSavingPolicy(false);
+    }
+  };
   const [newCfLabel, setNewCfLabel] = useState("");
   const [newCfType, setNewCfType] = useState<CatalogConditionType>("brand");
   const [newCfValue, setNewCfValue] = useState("");
@@ -778,6 +837,53 @@ export function AdminStorefrontConfigPanel({
           <CheckCircle2 className="h-4 w-4" />
           {saving ? "Đang lưu..." : "Lưu Cấu Hình Trang Chủ & Bộ Lọc"}
         </button>
+      </div>
+
+      {/* Upgrade Pricing & Warranty Policy Config */}
+      <div className="hud-frame hud-chamfer p-4 sm:p-5 space-y-4">
+        <div>
+          <h3 className="font-hud text-sm font-bold text-[var(--amber)]">
+            Cấu hình Bảng giá nâng cấp &amp; Chính sách bảo hành
+          </h3>
+          <p className="text-xs text-[var(--muted)] mt-0.5">
+            Chỉnh trực tiếp dữ liệu hiển thị trên trang <code>/bang-gia-nang-cap</code> và <code>/chinh-sach-bao-hanh</code> mà không cần sửa code.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="font-hud text-xs font-bold text-[var(--cyan)]">
+              Bảng giá nâng cấp RAM / SSD / Vệ sinh (JSON)
+            </label>
+            <Input.TextArea
+              rows={8}
+              value={upgradeJsonText}
+              onChange={(e) => setUpgradeJsonText(e.target.value)}
+              className="font-mono text-xs"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="font-hud text-xs font-bold text-[var(--cyan)]">
+              Chính sách bảo hành 7 ngày &amp; FAQ (JSON)
+            </label>
+            <Input.TextArea
+              rows={8}
+              value={warrantyJsonText}
+              onChange={(e) => setWarrantyJsonText(e.target.value)}
+              className="font-mono text-xs"
+            />
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleSaveUpgradeAndWarranty}
+            disabled={savingPolicy}
+            className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/50 bg-cyan-500/15 px-4 py-2 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/25 disabled:opacity-60 cursor-pointer"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            {savingPolicy ? "Đang lưu..." : "Lưu Bảng Giá & Chính Sách BH"}
+          </button>
+        </div>
       </div>
     </div>
   );

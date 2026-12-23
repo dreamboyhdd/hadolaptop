@@ -181,6 +181,8 @@ model SiteSetting {
   autoFlashSaleEnabled      Boolean  @default(true)
   ignoredVisitIps           String   @default("")
   seoLandingPagesJson       String   @default("")
+  upgradePricingJson        String   @default("")
+  warrantyPolicyJson        String   @default("")
   updatedAt                 DateTime @updatedAt
 }
 

@@ -1440,16 +1440,23 @@ export function AdminMarketingAndReviewsPanel({
           {section === "reviews" && (
             <button
               type="button"
-              disabled={seedingAiReviews}
-              onClick={handleAiFakeReviews}
-              className="hud-btn-purple hud-chamfer-sm inline-flex items-center gap-1.5 px-3.5 py-2 font-hud text-xs font-bold uppercase disabled:opacity-60"
+              onClick={() => {
+                const msg = `Cảm ơn bạn đã tin tưởng mua laptop tại ${storeName}! Nếu hài lòng, bạn có thể để lại đánh giá thực tế trên trang sản phẩm hoặc tra cứu đơn hàng tại ${
+                  typeof window !== "undefined" ? window.location.origin : ""
+                }/tai-khoan?tab=orders nhé!`;
+                navigator.clipboard
+                  ?.writeText(msg)
+                  .then(() =>
+                    notify("ok", "Đã sao chép mẫu tin nhắn mời khách thật đánh giá!")
+                  )
+                  .catch(() =>
+                    notify("err", "Không thể sao chép mẫu tin nhắn.")
+                  );
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/45 bg-emerald-500/12 px-3 py-1.5 font-hud text-xs font-bold text-emerald-300 hover:bg-emerald-500/20 transition-colors"
             >
-              {seedingAiReviews ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5" />
-              )}
-              {seedingAiReviews ? "Đang tạo đánh giá..." : "AI Fake Đánh Giá"}
+              <Sparkles className="h-3.5 w-3.5" />
+              Copy mẫu mời khách đánh giá
             </button>
           )}
           <button

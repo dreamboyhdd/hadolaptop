@@ -43,3 +43,42 @@ export function resolveAdminTab(raw?: string | null): AdminTabKey {
   }
   return "overview";
 }
+
+export interface AdminTabGroup {
+  id: string;
+  label: string;
+  keys: readonly AdminTabKey[];
+}
+
+export const ADMIN_TAB_GROUPS: readonly AdminTabGroup[] = [
+  {
+    id: "overview",
+    label: "1. Tổng quan",
+    keys: ["overview", "analytics"],
+  },
+  {
+    id: "sales",
+    label: "2. Bán hàng & Thu cũ",
+    keys: ["orders", "customers", "tradein"],
+  },
+  {
+    id: "inventory",
+    label: "3. Kho máy & Kỹ thuật",
+    keys: ["laptops", "categories", "media", "cdn", "testprocess"],
+  },
+  {
+    id: "care",
+    label: "4. Chăm sóc khách",
+    keys: ["chat", "reviews"],
+  },
+  {
+    id: "growth",
+    label: "5. Marketing & SEO",
+    keys: ["marketing", "blog", "branding"],
+  },
+  {
+    id: "system",
+    label: "6. Hệ thống",
+    keys: ["settings", "docs"],
+  },
+];

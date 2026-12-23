@@ -88,7 +88,11 @@ import { formatDateTimeVi, formatVnd, parseJsonSafe } from "@/lib/format";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { getDeliveryMethodLabel, getPaymentStatusMeta } from "@/lib/payment";
 import { playNotificationChime } from "@/lib/sound";
-import { resolveAdminTab, type AdminTabKey } from "@/lib/admin-tabs";
+import {
+  ADMIN_TAB_GROUPS,
+  resolveAdminTab,
+  type AdminTabKey,
+} from "@/lib/admin-tabs";
 
 type TabKey = AdminTabKey;
 
@@ -2114,37 +2118,63 @@ export function AdminDashboardClient({
                 }),
               }}
             >
-              {visibleNavItems.map((item) => {
-                const Icon = item.icon;
+              {ADMIN_TAB_GROUPS.map((group) => {
+                const groupItems = visibleNavItems.filter((item) =>
+                  group.keys.includes(item.key)
+                );
+                if (groupItems.length === 0) return null;
                 return (
-                  <MenuItem
-                    key={item.key}
-                    active={tab === item.key}
-                    icon={<Icon className="h-4 w-4" />}
-                    suffix={
-                      sidebarPrefs.showBadges &&
-                      !sidebarPrefs.collapsed &&
-                      item.badge !== undefined ? (
-                        <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 font-hud text-[10px] text-[var(--muted)] border border-[var(--border)]">
-                          {item.badge}
-                        </span>
-                      ) : undefined
-                    }
-                    component={
-                      <Link
-                        href={item.key === "overview" ? "/admin" : `/admin?tab=${item.key}`}
-                        onClick={(e) => {
-                          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                            e.preventDefault();
-                            setTab(item.key);
-                            setMobileSidebarOpen(false);
+                  <React.Fragment key={group.id}>
+                    {!sidebarPrefs.collapsed ? (
+                      <div className="px-3.5 pt-3 pb-1 font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                        {group.label}
+                      </div>
+                    ) : (
+                      <div className="my-1.5 mx-3 border-t border-[var(--border)]/60" />
+                    )}
+                    {groupItems.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <MenuItem
+                          key={item.key}
+                          active={tab === item.key}
+                          icon={<Icon className="h-4 w-4" />}
+                          suffix={
+                            sidebarPrefs.showBadges &&
+                            !sidebarPrefs.collapsed &&
+                            item.badge !== undefined ? (
+                              <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 font-hud text-[10px] text-[var(--muted)] border border-[var(--border)]">
+                                {item.badge}
+                              </span>
+                            ) : undefined
                           }
-                        }}
-                      />
-                    }
-                  >
-                    {item.label}
-                  </MenuItem>
+                          component={
+                            <Link
+                              href={
+                                item.key === "overview"
+                                  ? "/admin"
+                                  : `/admin?tab=${item.key}`
+                              }
+                              onClick={(e) => {
+                                if (
+                                  !e.metaKey &&
+                                  !e.ctrlKey &&
+                                  !e.shiftKey &&
+                                  !e.altKey
+                                ) {
+                                  e.preventDefault();
+                                  setTab(item.key);
+                                  setMobileSidebarOpen(false);
+                                }
+                              }}
+                            />
+                          }
+                        >
+                          {item.label}
+                        </MenuItem>
+                      );
+                    })}
+                  </React.Fragment>
                 );
               })}
             </Menu>

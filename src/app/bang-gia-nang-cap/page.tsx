@@ -22,6 +22,8 @@ import {
 } from "@/lib/seo";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { deriveShortArea } from "@/lib/brand-defaults";
+import { parseUpgradeGroupsJson } from "@/lib/upgrade-warranty-config";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -89,7 +91,14 @@ const UPGRADE_GROUPS = [
 ];
 
 export default async function UpgradePricingPage() {
-  const shell = await getStoreShellData();
+  const [shell, rawSetting] = await Promise.all([
+    getStoreShellData(),
+    prisma.siteSetting.findUnique({
+      where: { id: "default" },
+      select: { upgradePricingJson: true },
+    }),
+  ]);
+  const upgradeGroups = parseUpgradeGroupsJson(rawSetting?.upgradePricingJson);
   const logoSlot = shell.slotMap.get("store_logo");
   const shortArea = deriveShortArea(
     shell.setting.shortArea,
@@ -164,8 +173,13 @@ export default async function UpgradePricingPage() {
         </section>
 
         <div className="space-y-5">
-          {UPGRADE_GROUPS.map((group) => {
-            const Icon = group.icon;
+          {upgradeGroups.map((group) => {
+            const Icon =
+              group.iconKey === "cpu"
+                ? Cpu
+                : group.iconKey === "ssd"
+                ? HardDrive
+                : Wrench;
             return (
               <section key={group.title} className="hud-frame hud-chamfer p-4 sm:p-5 space-y-3">
                 <h2 className="font-hud text-sm sm:text-base font-bold text-[var(--amber)] flex items-center gap-2 border-b border-[var(--border)] pb-2.5">

@@ -20,6 +20,8 @@ import {
   toAbsoluteUrl,
 } from "@/lib/seo";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
+import { parseWarrantyPolicyJson } from "@/lib/upgrade-warranty-config";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -55,26 +57,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function WarrantyPolicyPage() {
-  const shell = await getStoreShellData();
+  const [shell, rawSetting] = await Promise.all([
+    getStoreShellData(),
+    prisma.siteSetting.findUnique({
+      where: { id: "default" },
+      select: { warrantyPolicyJson: true },
+    }),
+  ]);
+  const policy = parseWarrantyPolicyJson(rawSetting?.warrantyPolicyJson);
   const logoSlot = shell.slotMap.get("store_logo");
 
-  const faqs = [
-    {
-      question: "Trong 7 ngày bao test đầu tiên, nếu phát sinh lỗi thì xử lý thế nào?",
-      answer:
-        "Khách hàng được quyền chọn đổi sang máy khác tương đương/lên đời hoặc hoàn tiền 100% giá trị máy ngay lập tức nếu phát sinh lỗi phần cứng do nhà sản xuất.",
-    },
-    {
-      question: "Có hỗ trợ nâng cấp gói bảo hành lên 12 tháng không?",
-      answer:
-        `Có! Tất cả máy tại ${shell.setting.storeName} đều có gói bảo hành tiêu chuẩn và tùy chọn mở rộng bảo hành phần cứng lên đến 12 tháng.`,
-    },
-    {
-      question: "Hết thời gian bảo hành shop có hỗ trợ sửa chữa / vệ sinh không?",
-      answer:
-        "Shop hỗ trợ cài đặt phần mềm, vệ sinh định kỳ miễn phí và trợ giá linh kiện thay thế gốc cho khách hàng đã từng mua máy.",
-    },
-  ];
+  const faqs = policy.faqs;
 
   const breadcrumbJsonLd = buildBreadcrumbJsonLd(
     [
@@ -108,7 +101,7 @@ export default async function WarrantyPolicyPage() {
             Chính Sách Bảo Hành &amp; Bao Test Đổi Trả 7 Ngày
           </h1>
           <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed">
-            Mỗi chiếc laptop bán ra đều đi kèm phiếu bảo hành điện tử theo số serial &amp; số điện thoại khách hàng, đảm bảo quyền lợi rõ ràng, không vòng vo.
+            {policy.intro}
           </p>
         </section>
 
@@ -116,30 +109,30 @@ export default async function WarrantyPolicyPage() {
           <div className="hud-frame hud-chamfer p-5 space-y-2.5">
             <RefreshCw className="h-6 w-6 text-emerald-400" />
             <h2 className="font-hud text-sm sm:text-base font-bold text-[var(--text)]">
-              1. Bao Test 7 Ngày Miễn Phí
+              {policy.testDaysTitle}
             </h2>
             <p className="text-xs text-[var(--muted)] leading-relaxed">
-              Trải nghiệm thực tế thoải mái trong 7 ngày đầu. Lỗi phần cứng đổi ngay máy khác hoặc hoàn tiền 100% không mất phí.
+              {policy.testDaysDesc}
             </p>
           </div>
 
           <div className="hud-frame hud-chamfer p-5 space-y-2.5">
             <ShieldCheck className="h-6 w-6 text-[var(--amber)]" />
             <h2 className="font-hud text-sm sm:text-base font-bold text-[var(--text)]">
-              2. Bảo Hành Phần Cứng 1–12 Tháng
+              {policy.hardwareTitle}
             </h2>
             <p className="text-xs text-[var(--muted)] leading-relaxed">
-              Bảo hành toàn diện Mainboard, CPU, RAM, SSD, màn hình, bàn phím, sạc theo đúng gói bảo hành ghi trên đơn hàng.
+              {policy.hardwareDesc}
             </p>
           </div>
 
           <div className="hud-frame hud-chamfer p-5 space-y-2.5">
             <Wrench className="h-6 w-6 text-[var(--cyan)]" />
             <h2 className="font-hud text-sm sm:text-base font-bold text-[var(--text)]">
-              3. Hậu Mãi Phần Mềm &amp; Vệ Sinh
+              {policy.softwareTitle}
             </h2>
             <p className="text-xs text-[var(--muted)] leading-relaxed">
-              Hỗ trợ cài Windows, driver, phần mềm văn phòng/đồ họa cơ bản và vệ sinh tra keo tản nhiệt định kỳ cho khách mua máy.
+              {policy.softwareDesc}
             </p>
           </div>
         </div>
@@ -149,14 +142,12 @@ export default async function WarrantyPolicyPage() {
             Điều kiện tiếp nhận bảo hành
           </h2>
           <ul className="space-y-2 text-[var(--muted)]">
-            <li className="flex items-start gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>Máy còn tem bảo hành nguyên vẹn của {shell.setting.storeName} hoặc tra cứu được qua số điện thoại/mã đơn hàng.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>Không áp dụng bảo hành miễn phí cho trường hợp rơi vỡ, móp méo do va đập mạnh, vào chất lỏng hoặc tự ý tháo sửa bên ngoài (shop vẫn hỗ trợ sửa chữa chi phí gốc).</span>
-            </li>
+            {policy.conditions.map((cond) => (
+              <li key={cond} className="flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>{cond}</span>
+              </li>
+            ))}
             <li className="flex items-start gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
               <span>Địa chỉ tiếp nhận: <strong className="text-[var(--text)]">{shell.setting.address}</strong> ({shell.setting.workingHours}).</span>

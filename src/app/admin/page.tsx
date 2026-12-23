@@ -62,12 +62,14 @@ export default async function AdminPage({
         },
       },
       orderBy: { createdAt: "desc" },
+      take: 200,
     }),
     prisma.imageSlot.findMany({
       orderBy: { slotKey: "asc" },
     }),
     prisma.mediaAsset.findMany({
       orderBy: { createdAt: "desc" },
+      take: 200,
     }),
     prisma.siteSetting.findUnique({ where: { id: "default" } }),
   ]);
