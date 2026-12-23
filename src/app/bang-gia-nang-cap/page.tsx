@@ -159,26 +159,27 @@ export default async function UpgradePricingPage() {
             Nâng cấp lấy ngay trong 15–30 phút, khách ngồi xem trực tiếp kỹ thuật viên thao tác tại{" "}
             <strong className="text-[var(--text)]">{shell.setting.address}</strong>. Hỗ trợ thu cũ RAM/SSD zin theo máy bù chênh lệch tiết kiệm.
           </p>
-          <div className="flex flex-wrap gap-2.5 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <Link
               href="/dat-lich"
-              className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1.5 px-4 py-2 font-hud text-xs font-bold uppercase"
+              className="hud-btn-gold hud-chamfer-sm inline-flex h-8 items-center gap-1.5 px-3.5 font-hud text-[11.5px] font-bold uppercase"
             >
-              <CalendarCheck className="h-4 w-4" />
-              Đặt lịch nâng cấp ngay
+              <CalendarCheck className="h-3.5 w-3.5" />
+              Đặt lịch nâng cấp
             </Link>
             <a
               href={`tel:${shell.setting.phone}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-4 py-2 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20"
+              className="liquid-glass-pill-active hud-chamfer-sm inline-flex h-8 items-center gap-1.5 px-3 font-hud text-[11.5px] font-bold"
             >
-              <Phone className="h-4 w-4" />
-              Tư vấn tương thích: {shell.setting.phone}
+              <Phone className="h-3.5 w-3.5" />
+              {shell.setting.phone}
             </a>
+            <SocialShareBar
+              compact
+              title="Bảng giá nâng cấp RAM, SSD NVMe & Vệ sinh laptop lấy ngay"
+              path="/bang-gia-nang-cap"
+            />
           </div>
-          <SocialShareBar
-            title="Bảng giá nâng cấp RAM, SSD NVMe & Vệ sinh laptop lấy ngay"
-            path="/bang-gia-nang-cap"
-          />
         </section>
 
         <div className="space-y-5">

@@ -150,22 +150,23 @@ export default async function SeoNicheLandingPage({
           </p>
 
           <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-[var(--muted)]">
-            <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-[var(--amber)]" />
               Kiểm tra 15 bước nguyên zin
             </span>
             <Link
               href="/laptop"
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1 font-hud font-bold text-[var(--cyan)] hover:bg-cyan-500/20"
+              className="liquid-glass-pill-active hud-chamfer-sm inline-flex h-8 items-center gap-1 px-3 font-hud text-[11.5px] font-bold"
             >
               Xem toàn bộ kho máy <ArrowRight className="h-3 w-3" />
             </Link>
+            <SocialShareBar
+              compact
+              title={page.h1}
+              description={page.metaDescription}
+              path={`/mua-laptop/${page.slug}`}
+            />
           </div>
-          <SocialShareBar
-            title={page.h1}
-            description={page.metaDescription}
-            path={`/mua-laptop/${page.slug}`}
-          />
         </section>
 
         {/* Product Grid */}

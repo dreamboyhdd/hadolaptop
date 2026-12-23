@@ -141,10 +141,13 @@ export default async function InstallmentPage({
           initialPrice={initialPrice}
           storePhone={shell.setting.phone}
         />
-        <SocialShareBar
-          title="Công cụ ước tính trả góp mua laptop"
-          path="/tra-gop"
-        />
+        <div className="flex justify-end">
+          <SocialShareBar
+            compact
+            title="Công cụ ước tính trả góp mua laptop"
+            path="/tra-gop"
+          />
+        </div>
       </main>
 
       <SiteFooter

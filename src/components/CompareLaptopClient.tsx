@@ -187,30 +187,22 @@ export function CompareLaptopClient({
               <button
                 type="button"
                 onClick={() => setPickerOpen((v) => !v)}
-                className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1.5 px-4 py-2 font-hud text-xs font-bold uppercase"
+                className="hud-btn-gold hud-chamfer-sm inline-flex h-8 items-center gap-1.5 px-3.5 font-hud text-[11.5px] font-bold uppercase cursor-pointer"
               >
-                <Plus className="h-4 w-4" />
-                Thêm máy so sánh ({selectedLaptops.length}/3)
+                <Plus className="h-3.5 w-3.5" />
+                Thêm máy ({selectedLaptops.length}/3)
               </button>
             )}
-            <button
-              type="button"
-              onClick={copyShareLink}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 font-hud text-xs font-bold text-[var(--text)] hover:border-[var(--cyan)]"
-            >
-              <Copy className="h-3.5 w-3.5 text-[var(--cyan)]" />
-              Chia sẻ link
-            </button>
+            <SocialShareBar
+              compact
+              title={
+                selectedLaptops.length === 2
+                  ? `So sánh ${selectedLaptops[0].title} vs ${selectedLaptops[1].title}`
+                  : "So sánh cấu hình & giá laptop trực tuyến"
+              }
+            />
           </div>
         </div>
-
-        <SocialShareBar
-          title={
-            selectedLaptops.length === 2
-              ? `So sánh ${selectedLaptops[0].title} vs ${selectedLaptops[1].title}`
-              : "So sánh cấu hình & giá laptop trực tuyến"
-          }
-        />
 
         {pickerOpen && selectedLaptops.length < 3 && (
           <div className="mt-3 rounded-xl border border-cyan-400/40 bg-[var(--surface-2)] p-3.5 space-y-3">
@@ -255,116 +247,235 @@ export function CompareLaptopClient({
         )}
       </section>
 
-      {/* Comparison Table */}
+      {/* Comparison View */}
       {selectedLaptops.length === 0 ? (
         <div className="hud-frame rounded-2xl p-8 text-center space-y-3">
           <p className="text-sm font-semibold text-[var(--text)]">
-            Chưa có máy nào trong bảng so sánh. Hãy bấm &quot;Thêm máy so sánh&quot; ở trên.
+            Chưa có máy nào trong bảng so sánh. Hãy bấm &quot;Thêm máy (0/3)&quot; ở trên.
           </p>
         </div>
       ) : (
-        <div className="hud-frame hud-chamfer overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-left text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b border-[var(--border)] bg-[var(--surface-2)]/70">
-                <th className="w-40 sm:w-48 p-3.5 font-hud text-xs uppercase text-[var(--muted)] align-top">
-                  Thông số
-                </th>
-                {selectedLaptops.map((item) => (
-                  <th key={item.id} className="p-3.5 align-top border-l hairline-border">
-                    <div className="space-y-2.5">
-                      <div className="relative">
-                        <SmartMedia
-                          src={item.coverImageUrl}
-                          alt={item.title}
-                          placeholderColor={item.placeholderColor}
-                          className="aspect-[16/10] w-full rounded-lg"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeLaptop(item.slug)}
-                          aria-label={`Bỏ ${item.title}`}
-                          className="absolute top-1.5 right-1.5 rounded-full bg-slate-950/80 p-1 text-slate-200 hover:bg-rose-600 transition-colors"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
+        <>
+          {/* Mobile Layout (< md): Side-by-Side 2/3-Column Stacked Spec Rows (Zero Horizontal Scroll) */}
+          <div className="md:hidden space-y-3">
+            <div
+              className={`grid gap-2 ${
+                selectedLaptops.length === 1
+                  ? "grid-cols-1"
+                  : selectedLaptops.length === 2
+                  ? "grid-cols-2"
+                  : "grid-cols-3"
+              }`}
+            >
+              {selectedLaptops.map((item) => (
+                <div
+                  key={item.id}
+                  className="hud-frame hud-chamfer-sm p-2.5 flex flex-col justify-between gap-2"
+                >
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <SmartMedia
+                        src={item.coverImageUrl}
+                        alt={item.title}
+                        placeholderColor={item.placeholderColor}
+                        className="aspect-[16/10] w-full rounded-lg"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeLaptop(item.slug)}
+                        aria-label={`Bỏ ${item.title}`}
+                        className="absolute top-1 right-1 rounded-full bg-slate-950/85 p-1 text-slate-200 hover:bg-rose-600 transition-colors"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                    <Link
+                      href={`/laptop/${item.slug}`}
+                      className="block font-hud text-[11.5px] font-bold leading-snug text-[var(--text)] hover:text-[var(--cyan)] line-clamp-2 min-h-[32px]"
+                    >
+                      {item.title}
+                    </Link>
+                    <div className="space-y-0.5">
+                      <div className="font-hud text-sm font-black text-[var(--amber)]">
+                        {formatVnd(item.price)}
                       </div>
-                      <div>
-                        <Link
-                          href={`/laptop/${item.slug}`}
-                          className="font-hud text-xs sm:text-sm font-bold text-[var(--text)] hover:text-[var(--cyan)] line-clamp-2"
-                        >
-                          {item.title}
-                        </Link>
-                        <div className="mt-1 flex items-center gap-2">
-                          <span className="font-hud text-sm sm:text-base font-extrabold text-[var(--amber)]">
-                            {formatVnd(item.price)}
+                      <div className="text-[10px] font-bold">
+                        {item.status === "AVAILABLE" ? (
+                          <span className="inline-flex items-center gap-0.5 text-emerald-400">
+                            <CheckCircle2 className="h-3 w-3" /> Sẵn kho
                           </span>
-                          {item.status === "AVAILABLE" ? (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-400">
-                              <CheckCircle2 className="h-3 w-3" /> Sẵn kho
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-bold text-rose-400">
-                              Đã bán
+                        ) : (
+                          <span className="text-rose-400">Đã bán</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1 pt-1">
+                    <Link
+                      href={`/laptop/${item.slug}`}
+                      className="hud-btn-gold hud-chamfer-sm inline-flex items-center justify-center gap-1 px-2 py-1.5 font-hud text-[10.5px] font-bold uppercase"
+                    >
+                      Xem máy
+                    </Link>
+                    <Link
+                      href={`/dat-lich?laptopId=${item.id}`}
+                      className="liquid-glass-pill-active rounded-lg px-2 py-1 text-center font-hud text-[10.5px] font-bold"
+                    >
+                      Đặt lịch test
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hud-frame hud-chamfer-sm overflow-hidden divide-y hairline-border">
+              {specRows.map((row) => (
+                <div key={`m-${row.key}`}>
+                  <div className="bg-[var(--surface-2)]/75 px-3 py-1.5 font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--cyan)]">
+                    {row.label}
+                  </div>
+                  <div
+                    className={`grid divide-x hairline-border ${
+                      selectedLaptops.length === 1
+                        ? "grid-cols-1"
+                        : selectedLaptops.length === 2
+                        ? "grid-cols-2"
+                        : "grid-cols-3"
+                    }`}
+                  >
+                    {selectedLaptops.map((item) => {
+                      const badge = row.highlight?.(item) || null;
+                      const displayVal =
+                        row.key === "price"
+                          ? formatVnd(item.price)
+                          : String(item[row.key] || "—");
+                      return (
+                        <div
+                          key={`m-${item.id}-${row.key}`}
+                          className="p-2.5 text-[11.5px] text-[var(--text)] space-y-1 min-w-0"
+                        >
+                          <div className="font-medium break-words leading-snug">
+                            {displayVal}
+                          </div>
+                          {badge && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full border border-emerald-400/40 bg-emerald-500/12 px-1.5 py-0.5 font-hud text-[9.5px] font-bold text-emerald-300">
+                              <Sparkles className="h-2.5 w-2.5 shrink-0" />
+                              {badge}
                             </span>
                           )}
                         </div>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        <Link
-                          href={`/laptop/${item.slug}`}
-                          className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1 px-2.5 py-1 font-hud text-[11px] font-bold"
-                        >
-                          Xem chi tiết <ExternalLink className="h-3 w-3" />
-                        </Link>
-                        <Link
-                          href={`/dat-lich?laptopId=${item.id}`}
-                          className="rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-1 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20"
-                        >
-                          Đặt lịch test
-                        </Link>
-                      </div>
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {specRows.map((row) => (
-                <tr
-                  key={row.key}
-                  className="border-b hairline-border odd:bg-[var(--surface-2)]/30"
-                >
-                  <td className="p-3 font-hud text-xs font-semibold text-[var(--muted)]">
-                    {row.label}
-                  </td>
-                  {selectedLaptops.map((item) => {
-                    const badge = row.highlight?.(item) || null;
-                    const displayVal =
-                      row.key === "price"
-                        ? formatVnd(item.price)
-                        : String(item[row.key] || "—");
-                    return (
-                      <td
-                        key={`${item.id}-${row.key}`}
-                        className="p-3 border-l hairline-border text-[var(--text)]"
-                      >
-                        <div className="font-medium">{displayVal}</div>
-                        {badge && (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/12 px-2 py-0.5 font-hud text-[10px] font-bold text-emerald-300">
-                            <Sparkles className="h-2.5 w-2.5" />
-                            {badge}
-                          </span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
+                      );
+                    })}
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          </div>
+
+          {/* Desktop Layout (md+): Classic Side-by-Side Table */}
+          <div className="hidden md:block hud-frame hud-chamfer overflow-x-auto">
+            <table className="w-full min-w-[640px] border-collapse text-left text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border)] bg-[var(--surface-2)]/70">
+                  <th className="w-40 sm:w-48 p-3.5 font-hud text-xs uppercase text-[var(--muted)] align-top">
+                    Thông số
+                  </th>
+                  {selectedLaptops.map((item) => (
+                    <th key={item.id} className="p-3.5 align-top border-l hairline-border">
+                      <div className="space-y-2.5">
+                        <div className="relative">
+                          <SmartMedia
+                            src={item.coverImageUrl}
+                            alt={item.title}
+                            placeholderColor={item.placeholderColor}
+                            className="aspect-[16/10] w-full rounded-lg"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeLaptop(item.slug)}
+                            aria-label={`Bỏ ${item.title}`}
+                            className="absolute top-1.5 right-1.5 rounded-full bg-slate-950/80 p-1 text-slate-200 hover:bg-rose-600 transition-colors"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <div>
+                          <Link
+                            href={`/laptop/${item.slug}`}
+                            className="font-hud text-xs sm:text-sm font-bold text-[var(--text)] hover:text-[var(--cyan)] line-clamp-2"
+                          >
+                            {item.title}
+                          </Link>
+                          <div className="mt-1 flex items-center gap-2">
+                            <span className="font-hud text-sm sm:text-base font-extrabold text-[var(--amber)]">
+                              {formatVnd(item.price)}
+                            </span>
+                            {item.status === "AVAILABLE" ? (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-400">
+                                <CheckCircle2 className="h-3 w-3" /> Sẵn kho
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-bold text-rose-400">
+                                Đã bán
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <Link
+                            href={`/laptop/${item.slug}`}
+                            className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1 px-2.5 py-1 font-hud text-[11px] font-bold"
+                          >
+                            Xem chi tiết <ExternalLink className="h-3 w-3" />
+                          </Link>
+                          <Link
+                            href={`/dat-lich?laptopId=${item.id}`}
+                            className="rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-1 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20"
+                          >
+                            Đặt lịch test
+                          </Link>
+                        </div>
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {specRows.map((row) => (
+                  <tr
+                    key={row.key}
+                    className="border-b hairline-border odd:bg-[var(--surface-2)]/30"
+                  >
+                    <td className="p-3 font-hud text-xs font-semibold text-[var(--muted)]">
+                      {row.label}
+                    </td>
+                    {selectedLaptops.map((item) => {
+                      const badge = row.highlight?.(item) || null;
+                      const displayVal =
+                        row.key === "price"
+                          ? formatVnd(item.price)
+                          : String(item[row.key] || "—");
+                      return (
+                        <td
+                          key={`${item.id}-${row.key}`}
+                          className="p-3 border-l hairline-border text-[var(--text)]"
+                        >
+                          <div className="font-medium">{displayVal}</div>
+                          {badge && (
+                            <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/12 px-2 py-0.5 font-hud text-[10px] font-bold text-emerald-300">
+                              <Sparkles className="h-2.5 w-2.5" />
+                              {badge}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

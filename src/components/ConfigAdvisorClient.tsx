@@ -209,13 +209,16 @@ export function ConfigAdvisorClient({
           <h1 className="text-xl sm:text-3xl font-extrabold hud-gradient-text">
             Chọn Laptop Chuẩn Theo Game &amp; Phần Mềm Bạn Dùng
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--muted)]">
-            Tick chọn các tựa game hoặc phần mềm công việc bên dưới — hệ thống sẽ tự chấm điểm và gợi ý những mẫu laptop đang sẵn kho phù hợp nhất.
-          </p>
-          <SocialShareBar
-            title="Công cụ tư vấn chọn laptop theo game & phần mềm"
-            path="/tu-van-cau-hinh"
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs sm:text-sm text-[var(--muted)]">
+              Tick chọn các tựa game hoặc phần mềm công việc bên dưới — hệ thống sẽ tự chấm điểm và gợi ý những mẫu laptop đang sẵn kho phù hợp nhất.
+            </p>
+            <SocialShareBar
+              compact
+              title="Công cụ tư vấn chọn laptop theo game & phần mềm"
+              path="/tu-van-cau-hinh"
+            />
+          </div>
         </div>
 
         {/* Step 1: Workloads */}

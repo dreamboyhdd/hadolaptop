@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep } from "@/lib/format";
+import { sendShopAlertNotification } from "@/lib/integrations";
 
 const createAlertSchema = z.object({
   laptopId: z.string().optional(),
@@ -46,6 +47,21 @@ export async function POST(req: NextRequest) {
     },
   });
 
+  const setting = await prisma.siteSetting.findUnique({ where: { id: "default" } });
+  const alertTitle =
+    data.alertType === "BACK_IN_STOCK"
+      ? "🔔 Khách đăng ký BÁO HÀNG VỀ"
+      : "🏷️ Khách đăng ký BÁO GIẢM GIÁ";
+  sendShopAlertNotification(
+    alertTitle,
+    [
+      `Sản phẩm: ${data.laptopTitle || "(Chưa rõ)"}`,
+      `Khách hàng: ${data.customerName || "Khách"} — SĐT/Zalo: ${data.customerPhone}`,
+      data.note ? `Ghi chú: ${data.note}` : "",
+    ],
+    setting
+  ).catch(() => undefined);
+
   return NextResponse.json({ alert }, { status: 201 });
 }
 
@@ -64,4 +80,16 @@ export async function PATCH(req: NextRequest) {
     data: { status },
   });
   return NextResponse.json({ alert });
+}
+
+export async function DELETE(req: NextRequest) {
+  const session = await getAdminSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const id = req.nextUrl.searchParams.get("id") || "";
+  if (!id) {
+    return NextResponse.json({ error: "Thiếu id" }, { status: 400 });
+  }
+  await prisma.stockAlert.deleteMany({ where: { id } });
+  return NextResponse.json({ ok: true });
 }

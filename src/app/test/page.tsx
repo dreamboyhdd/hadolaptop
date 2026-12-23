@@ -41,8 +41,9 @@ export default async function TestLaptopHubPage() {
       <JsonLd data={breadcrumbJsonLd} />
       <JsonLd data={webAppJsonLd} />
       <DiagnosticHubClient storeName={setting.storeName} />
-      <div className="mt-4">
+      <div className="mt-4 flex justify-end">
         <SocialShareBar
+          compact
           title="Bộ công cụ kiểm tra laptop online miễn phí (Bàn phím, Màn hình, Camera, Mic, Loa, Pin)"
           path="/test"
         />

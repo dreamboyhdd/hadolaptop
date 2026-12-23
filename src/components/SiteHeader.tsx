@@ -404,12 +404,12 @@ export function SiteHeader({
 
         {/* Desktop Service Navigation Strip (Hidden on mobile so sticky mobile header stays ultra-clean) */}
         <nav aria-label="Điều hướng nhanh dịch vụ" className="hidden md:block">
-          <div className="mx-auto flex h-9 max-w-7xl items-center justify-between gap-4 px-6">
-            <div className="flex items-center gap-4 lg:gap-5">
+          <div className="mx-auto flex h-9 max-w-7xl items-center justify-between gap-3 px-4 lg:px-6">
+            <div className="flex items-center gap-3 lg:gap-4 min-w-0">
               {[
                 {
                   href: "/laptop",
-                  label: "Kho máy tuyển chọn",
+                  label: "Kho máy",
                   icon: Laptop,
                 },
                 {
@@ -452,7 +452,7 @@ export function SiteHeader({
                   <Link
                     key={nav.href}
                     href={nav.href}
-                    className={`relative inline-flex h-9 items-center gap-1.5 font-hud text-[11.5px] font-semibold tracking-tight transition-colors duration-150 ${
+                    className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 font-hud text-[11.5px] font-semibold tracking-tight whitespace-nowrap transition-colors duration-150 ${
                       isActive
                         ? "text-[var(--cyan)]"
                         : "text-[var(--text)]/80 hover:text-[var(--cyan)]"
@@ -471,13 +471,13 @@ export function SiteHeader({
               })}
 
               {/* Dropdown: Dịch vụ & Tra cứu */}
-              <div className="relative group">
+              <div className="relative group shrink-0">
                 <button
                   type="button"
-                  className="inline-flex h-9 items-center gap-1 font-hud text-[11.5px] font-semibold tracking-tight text-[var(--text)]/80 hover:text-[var(--cyan)] transition-colors"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap font-hud text-[11.5px] font-semibold tracking-tight text-[var(--text)]/80 hover:text-[var(--cyan)] transition-colors cursor-pointer"
                 >
-                  <span>Dịch vụ &amp; Tra cứu</span>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                  <span className="whitespace-nowrap">Dịch vụ &amp; Tra cứu</span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-80" />
                 </button>
                 <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 focus-within:visible focus-within:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1 z-50 w-60">
                   <div className="liquid-glass-elevated rounded-xl p-1.5 space-y-0.5 shadow-2xl border border-[var(--border)]">
@@ -507,7 +507,7 @@ export function SiteHeader({
             </div>
 
             {setting.workingHours && (
-              <div className="hidden lg:inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-[var(--muted)]">
+              <div className="hidden xl:inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-[var(--muted)]">
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--teal)] animate-pulse" />
                 <Clock className="h-3 w-3 text-[var(--cyan)]/85" />
                 <span>{setting.workingHours}</span>

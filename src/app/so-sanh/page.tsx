@@ -162,7 +162,7 @@ export default async function CompareLaptopPage({
         recentLaptops={shell.recentLaptops}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 py-6 sm:py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 pt-5 pb-24 md:py-8">
         <CompareLaptopClient allLaptops={allLaptops} initialSlugs={initialSlugs} />
       </main>
 

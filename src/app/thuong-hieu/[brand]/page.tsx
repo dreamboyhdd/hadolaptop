@@ -170,25 +170,26 @@ export default async function BrandLandingPage({
             </ul>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <Link
               href="/so-sanh"
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 font-hud font-bold text-[var(--cyan)] hover:bg-cyan-500/20"
+              className="liquid-glass-pill-active hud-chamfer-sm inline-flex h-8 items-center gap-1.5 px-3 font-hud text-[11.5px] font-bold"
             >
               So sánh cấu hình <ArrowRight className="h-3 w-3" />
             </Link>
             <Link
               href="/tu-van-cau-hinh"
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 font-hud font-bold text-[var(--amber)] hover:bg-amber-500/20"
+              className="liquid-glass-pill-gold hud-chamfer-sm inline-flex h-8 items-center gap-1.5 px-3 font-hud text-[11.5px] font-bold"
             >
-              Tư vấn chọn máy theo game/phần mềm
+              Tư vấn theo game/app
             </Link>
+            <SocialShareBar
+              compact
+              title={profile.h1}
+              description={profile.metaDescription}
+              path={`/thuong-hieu/${profile.slug}`}
+            />
           </div>
-          <SocialShareBar
-            title={profile.h1}
-            description={profile.metaDescription}
-            path={`/thuong-hieu/${profile.slug}`}
-          />
         </section>
 
         <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">

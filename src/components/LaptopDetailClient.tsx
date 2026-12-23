@@ -745,6 +745,22 @@ export function LaptopActionBox({
                 </span>
               </div>
             )}
+            {!isSold && (
+              <div className="pt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[var(--muted)]">
+                  Trả góp chỉ từ{" "}
+                  <strong className="text-emerald-300">
+                    {formatVnd(Math.round((finalUnitPrice * 0.8) / 12 / 1000) * 1000)}/tháng
+                  </strong>
+                </span>
+                <Link
+                  href={`/tra-gop?price=${finalUnitPrice}`}
+                  className="font-hud text-[11px] font-bold text-[var(--cyan)] hover:underline"
+                >
+                  Tính trả góp →
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* Hardware Upgrade Configurator (Compact collapsible Liquid Glass) */}

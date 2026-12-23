@@ -174,34 +174,37 @@ export default async function BlogDetailPage({
             <h1 className="text-2xl sm:text-3xl font-extrabold leading-tight text-[var(--text)]">
               {post.title}
             </h1>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--muted)]">
-              <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-[var(--cyan)]" />
-                {formatDateTimeVi(post.createdAt)}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Eye className="h-3.5 w-3.5 text-[var(--amber)]" />
-                {post.views + 1} lượt đọc
-              </span>
-              {tags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Tag className="h-3.5 w-3.5 text-[var(--teal)]" />
-                  {tags.map((t) => (
-                    <span
-                      key={t}
-                      className="liquid-glass-pill rounded-md px-2 py-0.5 text-[11px]"
-                    >
-                      {t}
-                    </span>
-                  ))}
-                </div>
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--muted)]">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-[var(--cyan)]" />
+                  {formatDateTimeVi(post.createdAt)}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Eye className="h-3.5 w-3.5 text-[var(--amber)]" />
+                  {post.views + 1} lượt đọc
+                </span>
+                {tags.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Tag className="h-3.5 w-3.5 text-[var(--teal)]" />
+                    {tags.map((t) => (
+                      <span
+                        key={t}
+                        className="liquid-glass-pill rounded-md px-2 py-0.5 text-[11px]"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <SocialShareBar
+                compact
+                title={post.title}
+                description={post.excerpt || undefined}
+                path={`/tin-tuc/${post.slug}`}
+              />
             </div>
-            <SocialShareBar
-              title={post.title}
-              description={post.excerpt || undefined}
-              path={`/tin-tuc/${post.slug}`}
-            />
           </div>
 
           {post.coverImageUrl && (
@@ -222,11 +225,14 @@ export default async function BlogDetailPage({
 
           <BlogArticleContent content={post.content} />
 
-          <SocialShareBar
-            title={post.title}
-            description={post.excerpt || undefined}
-            path={`/tin-tuc/${post.slug}`}
-          />
+          <div className="flex justify-end pt-2">
+            <SocialShareBar
+              compact
+              title={post.title}
+              description={post.excerpt || undefined}
+              path={`/tin-tuc/${post.slug}`}
+            />
+          </div>
 
           {/* Internal SEO Silo Links */}
           <div className="mt-6 pt-5 border-t border-[var(--border)] space-y-2.5">

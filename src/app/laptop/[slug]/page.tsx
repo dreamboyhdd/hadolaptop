@@ -283,77 +283,70 @@ export default async function LaptopDetailPage({
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-8 space-y-6">
-        {/* Compact Product Header (Breadcrumb + Share + Title + Unified Meta/Action Strip) */}
-        <header className="border-b border-[var(--border)] pb-4 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <nav
-              aria-label="Breadcrumb"
-              className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]"
+        {/* Compact Product Header (Breadcrumb + Full-Width Title + Unified Meta & Action/Share Bar) */}
+        <header className="border-b border-[var(--border)] pb-4 space-y-2">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]"
+          >
+            <Link href="/" className="hover:text-cyan-300 transition-colors">
+              Trang chủ
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+            <Link
+              href={`/laptop?category=${laptop.category.slug}`}
+              className="hover:text-cyan-300 transition-colors"
             >
-              <Link href="/" className="hover:text-cyan-300 transition-colors">
-                Trang chủ
-              </Link>
-              <ChevronRight className="h-3.5 w-3.5 opacity-60" />
-              <Link
-                href={`/laptop?category=${laptop.category.slug}`}
-                className="hover:text-cyan-300 transition-colors"
-              >
-                {laptop.category.name}
-              </Link>
-              <ChevronRight className="h-3.5 w-3.5 opacity-60" />
-              <Link
-                href={`/thuong-hieu/${slugifyVi(laptop.brand)}`}
-                className="font-medium text-[var(--text)] hover:text-cyan-300 transition-colors"
-              >
-                {laptop.brand}
-              </Link>
-            </nav>
-
-            <SocialShareBar
-              compact
-              title={laptop.title}
-              path={`/laptop/${laptop.slug}`}
-              shareText={`🔥 ${laptop.title} (${laptop.cpu.split("(")[0].trim()} • ${laptop.ram.split("(")[0].trim()} • ${laptop.gpu.split("(")[0].trim()}) — Giá ${formatVnd(laptop.price)} tại ${setting.storeName}`}
-            />
-          </div>
+              {laptop.category.name}
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+            <Link
+              href={`/thuong-hieu/${slugifyVi(laptop.brand)}`}
+              className="font-medium text-[var(--text)] hover:text-cyan-300 transition-colors"
+            >
+              {laptop.brand}
+            </Link>
+          </nav>
 
           <h1 className="font-hud text-xl sm:text-2xl lg:text-[26px] font-bold leading-snug text-[var(--text)]">
             {laptop.title}
           </h1>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--muted)]">
-            {laptop.modelCode && (
-              <span className="font-hud text-[11px] font-semibold text-cyan-300">
-                Mã: {laptop.modelCode}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-0.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
+              {laptop.modelCode && (
+                <span className="font-hud text-[11px] font-semibold text-cyan-300">
+                  Mã: {laptop.modelCode}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1">
+                <Eye className="h-3.5 w-3.5 text-cyan-400" />
+                {laptop.views} lượt xem
               </span>
-            )}
-            <span className="inline-flex items-center gap-1">
-              <Eye className="h-3.5 w-3.5 text-cyan-400" />
-              {laptop.views} lượt xem
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5 text-[var(--amber)]" />
-              {formatDateTimeVi(laptop.createdAt)}
-            </span>
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="h-3.5 w-3.5 text-[var(--amber)]" />
+                {formatDateTimeVi(laptop.createdAt)}
+              </span>
+            </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 lg:ml-auto">
+            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar sm:overflow-visible">
               <Link
                 href={`/so-sanh?ids=${laptop.slug}`}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/10 px-2.5 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
+                className="liquid-glass-pill-active hud-chamfer-sm inline-flex h-8 shrink-0 items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 font-hud text-[11px] sm:text-[11.5px] font-bold whitespace-nowrap"
               >
-                <Scale className="h-3 w-3" />
-                So sánh
-              </Link>
-              <Link
-                href={`/tra-gop?price=${laptop.price}`}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 font-hud text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/20 transition-colors"
-              >
-                Góp ~{Math.round((laptop.price * 0.8) / 12 / 1000).toLocaleString("vi-VN")}k/th
+                <Scale className="h-3.5 w-3.5 shrink-0" />
+                <span>So sánh</span>
               </Link>
               <StockAlertButton
                 laptopId={laptop.id}
                 laptopTitle={laptop.title}
                 isSold={laptop.status === "SOLD"}
+              />
+              <SocialShareBar
+                compact
+                title={laptop.title}
+                path={`/laptop/${laptop.slug}`}
+                shareText={`🔥 ${laptop.title} (${laptop.cpu.split("(")[0].trim()} • ${laptop.ram.split("(")[0].trim()} • ${laptop.gpu.split("(")[0].trim()}) — Giá ${formatVnd(laptop.price)} tại ${setting.storeName}`}
               />
             </div>
           </div>

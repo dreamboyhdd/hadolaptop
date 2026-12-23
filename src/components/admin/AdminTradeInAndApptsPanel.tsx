@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Input, Modal, Select, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
+  BellRing,
   CalendarClock,
   Edit3,
   ExternalLink,
@@ -65,6 +66,18 @@ interface AppointmentRow {
   createdAt: string;
 }
 
+interface StockAlertRow {
+  id: string;
+  laptopId: string | null;
+  laptopTitle: string;
+  customerName: string;
+  customerPhone: string;
+  alertType: string;
+  note: string;
+  status: string;
+  createdAt: string;
+}
+
 interface Props {
   notify: (type: "ok" | "err", text: string) => void;
 }
@@ -119,6 +132,7 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
     url: string;
     title: string;
   } | null>(null);
+  const [stockAlerts, setStockAlerts] = useState<StockAlertRow[]>([]);
 
   const notifyRef = useRef(notify);
   useEffect(() => {
@@ -128,9 +142,10 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
   const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [tRes, aRes] = await Promise.all([
+      const [tRes, aRes, sRes] = await Promise.all([
         fetch("/api/trade-in", { cache: "no-store", credentials: "include" }),
         fetch("/api/appointments", { cache: "no-store", credentials: "include" }),
+        fetch("/api/stock-alerts", { cache: "no-store", credentials: "include" }),
       ]);
       if (tRes.ok) {
         const d = await tRes.json();
@@ -139,6 +154,10 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
       if (aRes.ok) {
         const d = await aRes.json();
         setAppointments(Array.isArray(d.appointments) ? d.appointments : []);
+      }
+      if (sRes.ok) {
+        const d = await sRes.json();
+        setStockAlerts(Array.isArray(d.alerts) ? d.alerts : []);
       }
     } catch {
       notifyRef.current("err", "Không thể tải dữ liệu Thu cũ & Lịch hẹn");
@@ -973,6 +992,122 @@ export function AdminTradeInAndApptsPanel({ notify }: Props) {
           </div>
         </div>
       </Modal>
+
+      <section className="hud-frame hud-chamfer p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-hud text-sm sm:text-base font-bold text-[var(--amber)] flex items-center gap-2">
+            <BellRing className="h-4 w-4 text-[var(--cyan)]" />
+            Lịch sử đăng ký nhận thông báo giảm giá / hàng về ({stockAlerts.length})
+          </h3>
+        </div>
+        <Table<StockAlertRow>
+          rowKey="id"
+          loading={loading}
+          dataSource={stockAlerts}
+          pagination={{ pageSize: 10 }}
+          scroll={{ x: 720 }}
+          columns={[
+            {
+              title: "Khách hàng",
+              key: "customer",
+              render: (_, r) => (
+                <div className="text-xs">
+                  <div className="font-bold text-[var(--text)]">
+                    {r.customerName || "Khách"}
+                  </div>
+                  <a
+                    href={`tel:${r.customerPhone}`}
+                    className="text-[var(--cyan)] font-semibold hover:underline"
+                  >
+                    {r.customerPhone}
+                  </a>
+                </div>
+              ),
+            },
+            {
+              title: "Loại",
+              dataIndex: "alertType",
+              width: 150,
+              render: (val: string) => (
+                <Tag color={val === "PRICE_DROP" ? "gold" : "cyan"}>
+                  {val === "PRICE_DROP" ? "Báo giảm giá" : "Báo hàng về"}
+                </Tag>
+              ),
+            },
+            {
+              title: "Sản phẩm quan tâm",
+              key: "laptop",
+              render: (_, r) => (
+                <div className="text-xs">
+                  <div className="font-semibold text-[var(--text)]">{r.laptopTitle || "—"}</div>
+                  {r.note && <div className="text-[11px] text-[var(--muted)]">{r.note}</div>}
+                </div>
+              ),
+            },
+            {
+              title: "Thời gian",
+              dataIndex: "createdAt",
+              width: 150,
+              render: (v: string) => (
+                <span className="text-[11px] text-[var(--muted)]">{formatDateTimeVi(v)}</span>
+              ),
+            },
+            {
+              title: "Trạng thái",
+              key: "status",
+              width: 150,
+              render: (_, r) => (
+                <Select
+                  size="small"
+                  className="!w-full"
+                  value={r.status}
+                  onChange={async (val) => {
+                    const res = await fetch("/api/stock-alerts", {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ id: r.id, status: val }),
+                    });
+                    if (res.ok) {
+                      setStockAlerts((prev) =>
+                        prev.map((x) => (x.id === r.id ? { ...x, status: val } : x))
+                      );
+                      notify("ok", "Đã cập nhật trạng thái thông báo!");
+                    }
+                  }}
+                  options={[
+                    { value: "OPEN", label: "Chờ báo khách" },
+                    { value: "NOTIFIED", label: "Đã báo khách" },
+                  ]}
+                />
+              ),
+            },
+            {
+              title: "",
+              key: "del",
+              width: 60,
+              align: "right",
+              render: (_, r) => (
+                <button
+                  type="button"
+                  aria-label="Xóa đăng ký"
+                  onClick={async () => {
+                    const res = await fetch(`/api/stock-alerts?id=${encodeURIComponent(r.id)}`, {
+                      method: "DELETE",
+                    });
+                    if (res.ok) {
+                      setStockAlerts((prev) => prev.filter((x) => x.id !== r.id));
+                      notify("ok", "Đã xóa đăng ký");
+                    }
+                  }}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              ),
+            },
+          ]}
+        />
+      </section>
 
       <DeleteConfirmModal
         open={Boolean(deleteTarget)}
