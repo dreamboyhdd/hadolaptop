@@ -17,6 +17,7 @@ import { ShopChatWidget } from "./ShopChatWidget";
 import { NavigationProgress } from "./NavigationProgress";
 import { VisitTracker } from "./VisitTracker";
 import { AuthModal, type AuthModalMode } from "./AuthModal";
+import { CompareFloatingDock } from "./CompareFloatingDock";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 
 export interface StoreBrandContext {
@@ -53,6 +54,13 @@ export interface CustomerUserSummary {
   defaultAddress: string;
 }
 
+export interface CompareDockItem {
+  id: string;
+  slug: string;
+  title: string;
+  price: number;
+}
+
 interface StoreContextValue {
   cart: CartItem[];
   totalItems: number;
@@ -65,6 +73,12 @@ interface StoreContextValue {
   updateQuantity: (laptopId: string, delta: number) => void;
   removeFromCart: (laptopId: string) => void;
   clearCart: () => void;
+  wishlistIds: string[];
+  toggleWishlist: (laptopId: string, title?: string) => void;
+  compareItems: CompareDockItem[];
+  toggleCompare: (item: CompareDockItem) => void;
+  removeCompare: (slug: string) => void;
+  clearCompare: () => void;
   theme: "dark" | "light";
   toggleTheme: () => void;
   user: CustomerUserSummary | null;
@@ -80,6 +94,8 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 const GUEST_CART_STORAGE_KEY = "tb_laptop_guest_cart_v1";
 const LEGACY_CART_STORAGE_KEY = "tb_laptop_cart_v1";
 const THEME_STORAGE_KEY = "tb_laptop_theme_v1";
+const WISHLIST_STORAGE_KEY = "tb_laptop_wishlist_v1";
+const COMPARE_STORAGE_KEY = "tb_laptop_compare_v1";
 
 function readGuestCart(): CartItem[] {
   try {
@@ -135,7 +151,92 @@ export function StoreProvider({
   const [cartSyncing, setCartSyncing] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>("login");
+  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [compareItems, setCompareItems] = useState<CompareDockItem[]>([]);
   const prevUserIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const wRaw = localStorage.getItem(WISHLIST_STORAGE_KEY);
+      if (wRaw) {
+        const w = JSON.parse(wRaw);
+        if (Array.isArray(w)) setWishlistIds(w.filter((x) => typeof x === "string"));
+      }
+      const cRaw = localStorage.getItem(COMPARE_STORAGE_KEY);
+      if (cRaw) {
+        const c = JSON.parse(cRaw);
+        if (Array.isArray(c)) setCompareItems(c.slice(0, 3));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleWishlist = useCallback((laptopId: string, title?: string) => {
+    setWishlistIds((prev) => {
+      const exists = prev.includes(laptopId);
+      const next = exists ? prev.filter((id) => id !== laptopId) : [...prev, laptopId];
+      try {
+        localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      toast.success(
+        exists
+          ? `Đã bỏ khỏi danh sách yêu thích${title ? `: ${title}` : ""}`
+          : `Đã lưu vào yêu thích${title ? `: ${title}` : ""}`
+      );
+      return next;
+    });
+  }, []);
+
+  const toggleCompare = useCallback((item: CompareDockItem) => {
+    setCompareItems((prev) => {
+      const exists = prev.some((x) => x.slug === item.slug);
+      if (exists) {
+        const next = prev.filter((x) => x.slug !== item.slug);
+        try {
+          localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      }
+      if (prev.length >= 3) {
+        toast.info("Chỉ so sánh tối đa 3 máy cùng lúc.");
+        return prev;
+      }
+      const next = [...prev, item];
+      try {
+        localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      toast.success(`Đã thêm vào so sánh (${next.length}/3)`);
+      return next;
+    });
+  }, []);
+
+  const removeCompare = useCallback((slug: string) => {
+    setCompareItems((prev) => {
+      const next = prev.filter((x) => x.slug !== slug);
+      try {
+        localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const clearCompare = useCallback(() => {
+    setCompareItems([]);
+    try {
+      localStorage.removeItem(COMPARE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const openAuthModal = useCallback((mode: AuthModalMode = "login") => {
     setAuthModalMode(mode);
@@ -381,6 +482,12 @@ export function StoreProvider({
             updateQuantity,
             removeFromCart,
             clearCart,
+            wishlistIds,
+            toggleWishlist,
+            compareItems,
+            toggleCompare,
+            removeCompare,
+            clearCompare,
             theme,
             toggleTheme,
             user,
@@ -411,6 +518,7 @@ export function StoreProvider({
             initialMode={authModalMode}
             onClose={closeAuthModal}
           />
+          <CompareFloatingDock />
           <ShopChatWidget />
         </StoreContext.Provider>
       </ConfigProvider>

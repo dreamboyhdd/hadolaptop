@@ -16,6 +16,7 @@ import {
 } from "@/components/LaptopDetailClient";
 import { LaptopReviewsSection } from "@/components/LaptopReviewsSection";
 import { BlogArticleContent } from "@/components/BlogArticleContent";
+import { StockAlertButton } from "@/components/StockAlertButton";
 import { JsonLd } from "@/components/JsonLd";
 import {
   CyberReveal,
@@ -327,6 +328,19 @@ export default async function LaptopDetailPage({
               <Scale className="h-3 w-3" />
               So sánh máy này
             </Link>
+            <Link
+              href={`/tra-gop?price=${laptop.price}`}
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-0.5 font-hud text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+            >
+              Góp từ ~{Math.round((laptop.price * 0.8) / 12 / 1000).toLocaleString("vi-VN")}k/tháng
+            </Link>
+          </div>
+          <div className="pt-1">
+            <StockAlertButton
+              laptopId={laptop.id}
+              laptopTitle={laptop.title}
+              isSold={laptop.status === "SOLD"}
+            />
           </div>
         </header>
 

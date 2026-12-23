@@ -54,6 +54,10 @@ export async function POST(req: NextRequest) {
         upgradeSummary: "",
         unitExtraPrice: 0,
         quantity: 1,
+        serialNumber: "",
+        warrantyMonths: 12,
+        warrantyExpiresAt: null,
+        warrantyNotes: "",
       },
     ],
   };

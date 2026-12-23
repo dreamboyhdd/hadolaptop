@@ -6,13 +6,18 @@ import { Input, Modal, Select, Table, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   CheckCircle2,
+  Download,
   ExternalLink,
   Eye,
   Laptop,
   Phone,
+  Plus,
+  Printer,
   RefreshCw,
+  Save,
   Search,
   Send,
+  ShieldCheck,
   ShoppingBag,
   Trash2,
   TrendingUp,
@@ -45,11 +50,16 @@ export interface AdminOrderRow {
   createdAt: Date | string;
   items: Array<{
     id: string;
+    laptopId?: string | null;
     titleSnapshot: string;
     priceSnapshot: number;
     quantity: number;
     upgradeSummary?: string;
     unitExtraPrice?: number;
+    serialNumber?: string;
+    warrantyMonths?: number;
+    warrantyExpiresAt?: Date | string | null;
+    warrantyNotes?: string;
     laptop?: {
       slug: string;
       coverImageUrl: string | null;
@@ -58,8 +68,21 @@ export interface AdminOrderRow {
   }>;
 }
 
+export interface PosLaptopOption {
+  id: string;
+  title: string;
+  price: number;
+  costPrice?: number;
+  serialNumber?: string;
+  status: string;
+}
+
 export function AdminOrdersPanel({
   orders,
+  laptops = [],
+  storeName = "Hado Laptop Gaming",
+  storePhone = "0817762211",
+  storeAddress = "30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình",
   reloading,
   onReload,
   onOrderAction,
@@ -67,6 +90,10 @@ export function AdminOrdersPanel({
   notify,
 }: {
   orders: AdminOrderRow[];
+  laptops?: PosLaptopOption[];
+  storeName?: string;
+  storePhone?: string;
+  storeAddress?: string;
   reloading: boolean;
   onReload: () => Promise<void> | void;
   onOrderAction: (
@@ -75,6 +102,12 @@ export function AdminOrdersPanel({
       status?: string;
       paymentStatus?: string;
       action?: "retry_sheets" | "retry_notify";
+      itemWarranty?: {
+        itemId: string;
+        serialNumber?: string;
+        warrantyMonths?: number;
+        warrantyNotes?: string;
+      };
     }
   ) => Promise<void>;
   onOrdersDeleted: (deletedIds: string[]) => void;
@@ -88,6 +121,24 @@ export function AdminOrdersPanel({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [detailOrder, setDetailOrder] = useState<AdminOrderRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminOrderRow | null>(null);
+  const [posOpen, setPosOpen] = useState(false);
+  const [posSubmitting, setPosSubmitting] = useState(false);
+  const [posForm, setPosForm] = useState({
+    laptopId: "",
+    customerName: "",
+    customerPhone: "",
+    serialNumber: "",
+    warrantyMonths: 12,
+    upgradeSummary: "",
+    unitExtraPrice: 0,
+    discountAmount: 0,
+    paymentMethod: "CASH" as "CASH" | "BANK_TRANSFER" | "COD",
+    note: "",
+  });
+  const [warrantyEdits, setWarrantyEdits] = useState<
+    Record<string, { serialNumber: string; warrantyMonths: number; warrantyNotes: string }>
+  >({});
+  const [savingWarrantyId, setSavingWarrantyId] = useState<string | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -96,11 +147,198 @@ export function AdminOrdersPanel({
     const activeCount = orders.filter(
       (o) => o.status === "CONFIRMED" || o.status === "SHIPPING"
     ).length;
-    const revenue = orders
-      .filter((o) => o.status !== "CANCELLED")
-      .reduce((s, o) => s + o.totalAmount, 0);
-    return { total: orders.length, newCount, activeCount, revenue };
-  }, [orders]);
+    const validOrders = orders.filter((o) => o.status !== "CANCELLED");
+    const revenue = validOrders.reduce((s, o) => s + o.totalAmount, 0);
+    const costMap = new Map<string, number>();
+    for (const l of laptops) {
+      if (l.costPrice && l.costPrice > 0) costMap.set(l.id, l.costPrice);
+    }
+    let totalCost = 0;
+    let costedItems = 0;
+    for (const o of validOrders) {
+      for (const it of o.items) {
+        const c = it.laptopId ? costMap.get(it.laptopId) : undefined;
+        if (c && c > 0) {
+          totalCost += c * it.quantity;
+          costedItems += it.quantity;
+        }
+      }
+    }
+    const estimatedProfit = costedItems > 0 ? revenue - totalCost : null;
+    return { total: orders.length, newCount, activeCount, revenue, estimatedProfit };
+  }, [orders, laptops]);
+
+  const handleExportCsv = () => {
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? "").replace(/"/g, '""');
+      return `"${s}"`;
+    };
+    const header = [
+      "Mã đơn",
+      "Ngày tạo",
+      "Khách hàng",
+      "SĐT",
+      "Sản phẩm",
+      "Serial",
+      "Phương thức TT",
+      "Trạng thái TT",
+      "Tiến độ",
+      "Giảm giá",
+      "Tổng tiền",
+    ];
+    const rows = filteredOrders.map((o) => [
+      o.orderCode,
+      formatDateTimeVi(o.createdAt),
+      o.customerName,
+      o.customerPhone,
+      o.items.map((i) => `${i.titleSnapshot} (x${i.quantity})`).join(" | "),
+      o.items.map((i) => i.serialNumber || "").filter(Boolean).join(" | "),
+      o.paymentMethod,
+      o.paymentStatus || "UNPAID",
+      o.status,
+      o.discountAmount || 0,
+      o.totalAmount,
+    ]);
+    const csvContent =
+      "\uFEFF" +
+      [header, ...rows].map((row) => row.map(escapeCsv).join(",")).join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `don-hang-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify("ok", `Đã xuất ${filteredOrders.length} đơn hàng ra CSV!`);
+  };
+
+  const handleCreatePosOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!posForm.laptopId || !posForm.customerName.trim() || !posForm.customerPhone.trim()) {
+      notify("err", "Vui lòng chọn máy và nhập tên, SĐT khách hàng.");
+      return;
+    }
+    setPosSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/orders/pos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(posForm),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("err", data.error || "Không thể tạo đơn tại quầy");
+      } else {
+        notify("ok", `Đã tạo đơn tại quầy #${data.order.orderCode}!`);
+        setPosOpen(false);
+        setPosForm({
+          laptopId: "",
+          customerName: "",
+          customerPhone: "",
+          serialNumber: "",
+          warrantyMonths: 12,
+          upgradeSummary: "",
+          unitExtraPrice: 0,
+          discountAmount: 0,
+          paymentMethod: "CASH",
+          note: "",
+        });
+        await onReload();
+      }
+    } catch {
+      notify("err", "Lỗi kết nối máy chủ");
+    } finally {
+      setPosSubmitting(false);
+    }
+  };
+
+  const handlePrintInvoice = (order: AdminOrderRow) => {
+    const win = window.open("", "_blank", "width=820,height=900");
+    if (!win) {
+      notify("err", "Trình duyệt chặn popup in phiếu. Hãy cho phép popup.");
+      return;
+    }
+    const itemsHtml = order.items
+      .map(
+        (it, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>
+          <strong>${it.titleSnapshot}</strong>
+          ${it.upgradeSummary ? `<br/><small>+ Nâng cấp: ${it.upgradeSummary}</small>` : ""}
+          ${it.serialNumber ? `<br/><small>Serial: <b>${it.serialNumber}</b></small>` : ""}
+        </td>
+        <td style="text-align:center">${it.warrantyMonths || 12} tháng</td>
+        <td style="text-align:center">${it.quantity}</td>
+        <td style="text-align:right">${formatVnd(it.priceSnapshot + (it.unitExtraPrice || 0))}</td>
+      </tr>`
+      )
+      .join("");
+
+    win.document.write(`<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Phiếu Bán Hàng & Bảo Hành #${order.orderCode}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #111; max-width: 740px; margin: 24px auto; font-size: 13px; line-height: 1.5; }
+    .head { display: flex; justify-content: space-between; border-bottom: 2px solid #111; padding-bottom: 12px; margin-bottom: 16px; }
+    h1 { font-size: 18px; margin: 0 0 4px; text-transform: uppercase; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; vertical-align: top; }
+    th { background: #f3f4f6; }
+    .total { text-align: right; font-size: 16px; font-weight: bold; margin-top: 8px; }
+    .notes { margin-top: 16px; padding: 10px; background: #f9fafb; border: 1px solid #e5e7eb; font-size: 12px; }
+    .sign { display: flex; justify-content: space-between; margin-top: 36px; text-align: center; }
+    @media print { button { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <div>
+      <h1>${storeName}</h1>
+      <div>Địa chỉ: ${storeAddress}</div>
+      <div>Hotline: ${storePhone}</div>
+    </div>
+    <div style="text-align:right">
+      <strong>PHIẾU BÁN HÀNG &amp; BẢO HÀNH</strong><br/>
+      Mã đơn: <b>#${order.orderCode}</b><br/>
+      Ngày: ${formatDateTimeVi(order.createdAt)}
+    </div>
+  </div>
+  <div>
+    <strong>Khách hàng:</strong> ${order.customerName} — <strong>SĐT:</strong> ${order.customerPhone}<br/>
+    <strong>Hình thức:</strong> ${getDeliveryMethodLabel(order.deliveryMethod)} ${order.shippingAddress ? `(${order.shippingAddress})` : ""}
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:36px">#</th>
+        <th>Tên máy / Serial / Nâng cấp</th>
+        <th style="width:85px;text-align:center">Bảo hành</th>
+        <th style="width:45px;text-align:center">SL</th>
+        <th style="width:120px;text-align:right">Thành tiền</th>
+      </tr>
+    </thead>
+    <tbody>${itemsHtml}</tbody>
+  </table>
+  ${(order.discountAmount ?? 0) > 0 ? `<div style="text-align:right">Giảm giá: -${formatVnd(order.discountAmount || 0)}</div>` : ""}
+  <div class="total">TỔNG THANH TOÁN: ${formatVnd(order.totalAmount)}</div>
+  <div class="notes">
+    <strong>Quy định bảo hành điện tử:</strong><br/>
+    • Bao test đổi trả / hoàn tiền 100% trong 7 ngày đầu nếu có lỗi phần cứng nhà sản xuất.<br/>
+    • Tra cứu bảo hành online theo Số Serial hoặc SĐT tại website mục <b>Tra cứu bảo hành</b>.<br/>
+    • Bảo hành không áp dụng với máy rơi vỡ, vào nước, cháy nổ hoặc rách tem bảo hành.
+  </div>
+  <div class="sign">
+    <div><strong>Khách hàng</strong><br/><small>(Ký, ghi rõ họ tên)</small></div>
+    <div><strong>Đại diện ${storeName}</strong><br/><small>(Ký, xác nhận)</small></div>
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`);
+    win.document.close();
+  };
 
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -429,15 +667,33 @@ export function AdminOrdersPanel({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onReload}
-          disabled={reloading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/45 bg-cyan-500/12 px-3 py-1.5 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20 disabled:opacity-60 transition-colors cursor-pointer"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${reloading ? "animate-spin" : ""}`} />
-          {reloading ? "Đang tải..." : "Tải lại"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPosOpen(true)}
+            className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1.5 px-3 py-1.5 font-hud text-xs font-bold uppercase cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Tạo đơn tại quầy (POS)
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/45 bg-emerald-500/12 px-3 py-1.5 font-hud text-xs font-bold text-emerald-300 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Xuất CSV
+          </button>
+          <button
+            type="button"
+            onClick={onReload}
+            disabled={reloading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/45 bg-cyan-500/12 px-3 py-1.5 font-hud text-xs font-bold text-[var(--cyan)] hover:bg-cyan-500/20 disabled:opacity-60 transition-colors cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${reloading ? "animate-spin" : ""}`} />
+            {reloading ? "Đang tải..." : "Tải lại"}
+          </button>
+        </div>
       </div>
 
       {/* 4 KPI Cards */}
@@ -473,6 +729,11 @@ export function AdminOrdersPanel({
           <div className="mt-1 font-hud text-xl sm:text-2xl font-bold text-[var(--teal)] truncate">
             {formatVnd(summary.revenue)}
           </div>
+          {summary.estimatedProfit !== null && (
+            <div className="mt-0.5 text-[11px] font-semibold text-emerald-300">
+              Lãi ước tính: {formatVnd(summary.estimatedProfit)}
+            </div>
+          )}
         </div>
       </div>
 
@@ -680,34 +941,124 @@ export function AdminOrdersPanel({
               </div>
             </div>
 
-            {/* Items */}
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5 space-y-2">
-              <div className="font-hud text-[11px] font-bold uppercase text-[var(--cyan)]">
-                Sản phẩm trong đơn ({activeDetailOrder.items.length})
-              </div>
-              {activeDetailOrder.items.map((it) => (
-                <div
-                  key={it.id}
-                  className="border-b border-[var(--border)] last:border-0 pb-2 last:pb-0"
-                >
-                  <div className="flex items-center justify-between gap-2 font-semibold text-[var(--text)]">
-                    <span>
-                      • {it.titleSnapshot} (x{it.quantity})
-                    </span>
-                    <span className="text-[var(--amber)] shrink-0">
-                      {formatVnd(it.priceSnapshot)}
-                    </span>
-                  </div>
-                  {it.upgradeSummary && (
-                    <div className="pl-3 text-[11px] text-[var(--cyan)] mt-0.5">
-                      + Nâng cấp: {it.upgradeSummary}
-                      {it.unitExtraPrice
-                        ? ` (+${formatVnd(it.unitExtraPrice)}/máy)`
-                        : ""}
-                    </div>
-                  )}
+            {/* Items + Serial & Warranty Editor */}
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-hud text-[11px] font-bold uppercase text-[var(--cyan)]">
+                  Sản phẩm &amp; Bảo hành điện tử ({activeDetailOrder.items.length})
                 </div>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => handlePrintInvoice(activeDetailOrder)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 font-hud text-[11px] font-bold text-[var(--amber)] hover:bg-amber-500/25 cursor-pointer"
+                >
+                  <Printer className="h-3 w-3" /> In phiếu bán hàng &amp; BH
+                </button>
+              </div>
+              {activeDetailOrder.items.map((it) => {
+                const editState = warrantyEdits[it.id] || {
+                  serialNumber: it.serialNumber || "",
+                  warrantyMonths: it.warrantyMonths || 12,
+                  warrantyNotes: it.warrantyNotes || "",
+                };
+                return (
+                  <div
+                    key={it.id}
+                    className="border-b border-[var(--border)] last:border-0 pb-3 last:pb-0 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 font-semibold text-[var(--text)]">
+                      <span>
+                        • {it.titleSnapshot} (x{it.quantity})
+                      </span>
+                      <span className="text-[var(--amber)] shrink-0">
+                        {formatVnd(it.priceSnapshot)}
+                      </span>
+                    </div>
+                    {it.upgradeSummary && (
+                      <div className="pl-3 text-[11px] text-[var(--cyan)]">
+                        + Nâng cấp: {it.upgradeSummary}
+                        {it.unitExtraPrice
+                          ? ` (+${formatVnd(it.unitExtraPrice)}/máy)`
+                          : ""}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1 items-center">
+                      <div className="sm:col-span-4">
+                        <Input
+                          size="small"
+                          prefix={<ShieldCheck className="h-3 w-3 text-[var(--cyan)]" />}
+                          placeholder="Số Serial / Service Tag"
+                          value={editState.serialNumber}
+                          onChange={(e) =>
+                            setWarrantyEdits((prev) => ({
+                              ...prev,
+                              [it.id]: { ...editState, serialNumber: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <Select
+                          size="small"
+                          className="!w-full"
+                          value={editState.warrantyMonths}
+                          onChange={(val) =>
+                            setWarrantyEdits((prev) => ({
+                              ...prev,
+                              [it.id]: { ...editState, warrantyMonths: val },
+                            }))
+                          }
+                          options={[
+                            { value: 1, label: "BH 1 tháng" },
+                            { value: 3, label: "BH 3 tháng" },
+                            { value: 6, label: "BH 6 tháng" },
+                            { value: 12, label: "BH 12 tháng" },
+                            { value: 24, label: "BH 24 tháng" },
+                          ]}
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <Input
+                          size="small"
+                          placeholder="Ghi chú BH / vệ sinh"
+                          value={editState.warrantyNotes}
+                          onChange={(e) =>
+                            setWarrantyEdits((prev) => ({
+                              ...prev,
+                              [it.id]: { ...editState, warrantyNotes: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="sm:col-span-2 flex justify-end">
+                        <button
+                          type="button"
+                          disabled={savingWarrantyId === it.id}
+                          onClick={async () => {
+                            setSavingWarrantyId(it.id);
+                            try {
+                              await onOrderAction(activeDetailOrder.id, {
+                                itemWarranty: {
+                                  itemId: it.id,
+                                  serialNumber: editState.serialNumber,
+                                  warrantyMonths: editState.warrantyMonths,
+                                  warrantyNotes: editState.warrantyNotes,
+                                },
+                              });
+                            } finally {
+                              setSavingWarrantyId(null);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded bg-cyan-500/20 border border-cyan-400/50 px-2 py-1 text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/30 cursor-pointer"
+                        >
+                          <Save className="h-3 w-3" />
+                          {savingWarrantyId === it.id ? "..." : "Lưu"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Quick Payment Confirm Actions */}
@@ -833,6 +1184,162 @@ export function AdminOrdersPanel({
         onCancel={() => setBulkDeleteOpen(false)}
         onConfirm={handleConfirmBulkDelete}
       />
+
+      <Modal
+        open={posOpen}
+        onCancel={() => setPosOpen(false)}
+        footer={null}
+        width={620}
+        title={
+          <span className="font-hud text-sm font-bold text-[var(--amber)]">
+            Tạo đơn bán hàng tại quầy (POS)
+          </span>
+        }
+      >
+        <form onSubmit={handleCreatePosOrder} className="space-y-3 pt-2 text-xs">
+          <div className="space-y-1">
+            <label className="font-bold text-[var(--text)]">Chọn Laptop *</label>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              className="!w-full"
+              placeholder="Chọn mẫu máy bán tại quầy..."
+              value={posForm.laptopId || undefined}
+              onChange={(val) => {
+                const found = laptops.find((l) => l.id === val);
+                setPosForm((prev) => ({
+                  ...prev,
+                  laptopId: val,
+                  serialNumber: found?.serialNumber || prev.serialNumber,
+                }));
+              }}
+              options={laptops
+                .filter((l) => l.status !== "HIDDEN")
+                .map((l) => ({
+                  value: l.id,
+                  label: `[${l.status === "AVAILABLE" ? "Sẵn kho" : l.status}] ${l.title} — ${formatVnd(l.price)}`,
+                }))}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="font-bold text-[var(--text)]">Tên khách hàng *</label>
+              <Input
+                value={posForm.customerName}
+                onChange={(e) => setPosForm((p) => ({ ...p, customerName: e.target.value }))}
+                placeholder="Nguyễn Văn A"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="font-bold text-[var(--text)]">Số điện thoại *</label>
+              <Input
+                value={posForm.customerPhone}
+                onChange={(e) => setPosForm((p) => ({ ...p, customerPhone: e.target.value }))}
+                placeholder="090xxxxxxx"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <label className="font-bold text-[var(--text)]">Serial / Service Tag</label>
+              <Input
+                value={posForm.serialNumber}
+                onChange={(e) => setPosForm((p) => ({ ...p, serialNumber: e.target.value }))}
+                placeholder="VD: 5CG123456"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="font-bold text-[var(--text)]">Bảo hành</label>
+              <Select
+                className="!w-full"
+                value={posForm.warrantyMonths}
+                onChange={(val) => setPosForm((p) => ({ ...p, warrantyMonths: val }))}
+                options={[
+                  { value: 1, label: "1 tháng" },
+                  { value: 3, label: "3 tháng" },
+                  { value: 6, label: "6 tháng" },
+                  { value: 12, label: "12 tháng" },
+                  { value: 24, label: "24 tháng" },
+                ]}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="font-bold text-[var(--text)]">Thanh toán</label>
+              <Select
+                className="!w-full"
+                value={posForm.paymentMethod}
+                onChange={(val) => setPosForm((p) => ({ ...p, paymentMethod: val }))}
+                options={[
+                  { value: "CASH", label: "Tiền mặt" },
+                  { value: "BANK_TRANSFER", label: "Chuyển khoản" },
+                  { value: "COD", label: "COD / Thu hộ" },
+                ]}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1 sm:col-span-2">
+              <label className="font-bold text-[var(--text)]">Gói nâng cấp kèm (nếu có)</label>
+              <Input
+                value={posForm.upgradeSummary}
+                onChange={(e) => setPosForm((p) => ({ ...p, upgradeSummary: e.target.value }))}
+                placeholder="VD: Lên RAM 16GB + SSD 512GB"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="font-bold text-[var(--text)]">Tiền nâng cấp (đ)</label>
+              <Input
+                type="number"
+                value={posForm.unitExtraPrice}
+                onChange={(e) =>
+                  setPosForm((p) => ({ ...p, unitExtraPrice: Number(e.target.value) || 0 }))
+                }
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="font-bold text-[var(--text)]">Giảm giá trực tiếp (đ)</label>
+              <Input
+                type="number"
+                value={posForm.discountAmount}
+                onChange={(e) =>
+                  setPosForm((p) => ({ ...p, discountAmount: Number(e.target.value) || 0 }))
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="font-bold text-[var(--text)]">Ghi chú</label>
+              <Input
+                value={posForm.note}
+                onChange={(e) => setPosForm((p) => ({ ...p, note: e.target.value }))}
+                placeholder="Khách test tại shop..."
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setPosOpen(false)}
+              className="rounded-lg border border-[var(--border)] px-4 py-2 font-hud text-xs font-bold text-[var(--muted)]"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={posSubmitting}
+              className="hud-btn-gold hud-chamfer-sm px-5 py-2 font-hud text-xs font-bold uppercase disabled:opacity-60"
+            >
+              {posSubmitting ? "Đang tạo..." : "Xác nhận tạo đơn & Xuất bảo hành"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

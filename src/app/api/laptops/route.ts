@@ -22,6 +22,8 @@ const laptopInputSchema = z.object({
   modelCode: z.string().max(80).default(""),
   categoryId: z.string().min(1),
   price: z.number().int().min(0),
+  costPrice: z.number().int().min(0).optional().default(0),
+  serialNumber: z.string().max(120).optional().default(""),
   originalPrice: z.number().int().min(0).nullable().optional(),
   status: z.enum(["AVAILABLE", "SOLD", "PREORDER", "HIDDEN"]).default("AVAILABLE"),
   featured: z.boolean().default(false),
@@ -208,6 +210,8 @@ export async function POST(req: NextRequest) {
         modelCode: data.modelCode,
         categoryId: data.categoryId,
         price: data.price,
+        costPrice: data.costPrice,
+        serialNumber: data.serialNumber,
         originalPrice:
           data.originalPrice && data.originalPrice > 0
             ? data.originalPrice

@@ -6,14 +6,18 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   CalendarClock,
+  ChevronDown,
   Clock,
+  CreditCard,
   Search,
   ShoppingCart,
   Menu,
   Newspaper,
   PackageSearch,
   Repeat,
+  Scale,
   ShieldCheck,
+  Wand2,
   Wrench,
   X,
   Phone,
@@ -409,33 +413,33 @@ export function SiteHeader({
                   icon: Laptop,
                 },
                 {
+                  href: "/so-sanh",
+                  label: "So sánh",
+                  icon: Scale,
+                },
+                {
+                  href: "/tu-van-cau-hinh",
+                  label: "Tư vấn Game/App",
+                  icon: Wand2,
+                },
+                {
                   href: "/thu-cu-doi-moi",
                   label: "Thu cũ đổi mới",
                   icon: Repeat,
                 },
                 {
                   href: "/dat-lich",
-                  label: "Đặt lịch xem máy",
+                  label: "Đặt lịch",
                   icon: CalendarClock,
                 },
                 {
-                  href: "/tra-cuu-don-hang",
-                  label: "Tra cứu đơn hàng",
-                  icon: PackageSearch,
-                },
-                {
-                  href: "/quy-trinh-test",
-                  label: "Test 15 bước",
-                  icon: ShieldCheck,
-                },
-                {
                   href: "/test",
-                  label: "Test Laptop Online",
+                  label: "Test Laptop",
                   icon: Wrench,
                 },
                 {
                   href: "/tin-tuc",
-                  label: "Blog & Cẩm nang",
+                  label: "Blog",
                   icon: Newspaper,
                 },
               ].map((nav) => {
@@ -465,6 +469,41 @@ export function SiteHeader({
                   </Link>
                 );
               })}
+
+              {/* Dropdown: Dịch vụ & Tra cứu */}
+              <div className="relative group">
+                <button
+                  type="button"
+                  className="inline-flex h-9 items-center gap-1 font-hud text-[11.5px] font-semibold tracking-tight text-[var(--text)]/80 hover:text-[var(--cyan)] transition-colors"
+                >
+                  <span>Dịch vụ &amp; Tra cứu</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                </button>
+                <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 focus-within:visible focus-within:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1 z-50 w-60">
+                  <div className="liquid-glass-elevated rounded-xl p-1.5 space-y-0.5 shadow-2xl border border-[var(--border)]">
+                    {[
+                      { href: "/tra-cuu-don-hang", label: "Tra cứu đơn hàng", icon: PackageSearch },
+                      { href: "/tra-cuu-bao-hanh", label: "Tra cứu bảo hành điện tử", icon: ShieldCheck },
+                      { href: "/bang-gia-nang-cap", label: "Bảng giá nâng cấp RAM/SSD", icon: Wrench },
+                      { href: "/tra-gop", label: "Ước tính trả góp", icon: CreditCard },
+                      { href: "/quy-trinh-test", label: "Quy trình test 15 bước", icon: ShieldCheck },
+                      { href: "/chinh-sach-bao-hanh", label: "Chính sách bảo hành 7 ngày", icon: ShieldCheck },
+                    ].map((sub) => {
+                      const SubIcon = sub.icon;
+                      return (
+                        <Link
+                          key={sub.href}
+                          href={sub.href}
+                          className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[var(--text)] hover:bg-cyan-500/12 hover:text-[var(--cyan)] transition-colors"
+                        >
+                          <SubIcon className="h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
+                          <span>{sub.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
 
             {setting.workingHours && (
@@ -530,6 +569,36 @@ export function SiteHeader({
                         label: "Test Laptop Online",
                         icon: Wrench,
                         highlight: "gold",
+                      },
+                      {
+                        href: "/so-sanh",
+                        label: "So sánh Laptop",
+                        icon: Scale,
+                        highlight: "default",
+                      },
+                      {
+                        href: "/tu-van-cau-hinh",
+                        label: "Tư vấn Game/App",
+                        icon: Wand2,
+                        highlight: "default",
+                      },
+                      {
+                        href: "/tra-cuu-bao-hanh",
+                        label: "Tra cứu bảo hành",
+                        icon: ShieldCheck,
+                        highlight: "default",
+                      },
+                      {
+                        href: "/bang-gia-nang-cap",
+                        label: "Bảng giá nâng cấp",
+                        icon: Wrench,
+                        highlight: "default",
+                      },
+                      {
+                        href: "/tra-gop",
+                        label: "Ước tính trả góp",
+                        icon: CreditCard,
+                        highlight: "default",
                       },
                       {
                         href: "/tin-tuc",

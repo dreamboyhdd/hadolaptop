@@ -1340,6 +1340,12 @@ export function AdminDashboardClient({
       status?: string;
       paymentStatus?: string;
       action?: "retry_sheets" | "retry_notify";
+      itemWarranty?: {
+        itemId: string;
+        serialNumber?: string;
+        warrantyMonths?: number;
+        warrantyNotes?: string;
+      };
     }
   ) => {
     const res = await fetch(`/api/orders/${orderId}`, {
@@ -3078,6 +3084,10 @@ export function AdminDashboardClient({
         {tab === "orders" && (
           <AdminOrdersPanel
             orders={orders}
+            laptops={laptops}
+            storeName={setting.storeName}
+            storePhone={setting.phone}
+            storeAddress={setting.address}
             reloading={reloadingOrders}
             onReload={handleReloadOrders}
             onOrderAction={handleOrderAction}

@@ -15,6 +15,8 @@ const updateSchema = z.object({
   modelCode: z.string().max(80).optional(),
   categoryId: z.string().min(1).optional(),
   price: z.number().int().min(0).optional(),
+  costPrice: z.number().int().min(0).optional(),
+  serialNumber: z.string().max(120).optional(),
   originalPrice: z.number().int().min(0).nullable().optional(),
   status: z.enum(["AVAILABLE", "SOLD", "PREORDER", "HIDDEN"]).optional(),
   featured: z.boolean().optional(),

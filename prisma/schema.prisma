@@ -27,6 +27,8 @@ model LaptopPost {
   categoryId       String
   category         Category    @relation(fields: [categoryId], references: [id])
   price                        Int
+  costPrice                    Int         @default(0)
+  serialNumber                 String      @default("")
   originalPrice                Int?
   flashSalePrice               Int?
   flashSaleEndsAt              DateTime?
@@ -131,9 +133,15 @@ model OrderItem {
   titleSnapshot  String
   slugSnapshot   String
   priceSnapshot  Int
-  upgradeSummary String      @default("")
-  unitExtraPrice Int         @default(0)
-  quantity       Int         @default(1)
+  upgradeSummary    String      @default("")
+  unitExtraPrice    Int         @default(0)
+  quantity          Int         @default(1)
+  serialNumber      String      @default("")
+  warrantyMonths    Int         @default(12)
+  warrantyExpiresAt DateTime?
+  warrantyNotes     String      @default("")
+
+  @@index([serialNumber])
 }
 
 model SiteSetting {
@@ -411,4 +419,19 @@ model RedirectRule {
   updatedAt  DateTime @updatedAt
 
   @@index([isActive, fromPath])
+}
+
+model StockAlert {
+  id            String   @id @default(cuid())
+  laptopId      String?
+  laptopTitle   String   @default("")
+  customerName  String   @default("")
+  customerPhone String
+  alertType     String   @default("BACK_IN_STOCK") // BACK_IN_STOCK | PRICE_DROP
+  note          String   @default("")
+  status        String   @default("OPEN") // OPEN | NOTIFIED
+  createdAt     DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([customerPhone])
 }

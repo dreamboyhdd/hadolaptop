@@ -10,6 +10,14 @@ const patchOrderSchema = z.object({
     .enum(["UNPAID", "CUSTOMER_REPORTED", "DEPOSIT_PAID", "PAID", "PAYMENT_ISSUE"])
     .optional(),
   action: z.enum(["retry_sheets", "retry_notify"]).optional(),
+  itemWarranty: z
+    .object({
+      itemId: z.string().min(1),
+      serialNumber: z.string().max(120).optional(),
+      warrantyMonths: z.coerce.number().int().min(1).max(36).optional(),
+      warrantyNotes: z.string().max(500).optional(),
+    })
+    .optional(),
 });
 
 export async function PATCH(
@@ -56,6 +64,32 @@ export async function PATCH(
     return NextResponse.json({ order, result: res });
   }
 
+  if (parsed.data.itemWarranty) {
+    const { itemId, serialNumber, warrantyMonths, warrantyNotes } =
+      parsed.data.itemWarranty;
+    const targetItem = existing.items.find((i) => i.id === itemId);
+    if (!targetItem) {
+      return NextResponse.json(
+        { error: "Không tìm thấy sản phẩm trong đơn hàng" },
+        { status: 404 }
+      );
+    }
+    const months = warrantyMonths ?? targetItem.warrantyMonths ?? 12;
+    const expiresAt = new Date(existing.createdAt);
+    expiresAt.setMonth(expiresAt.getMonth() + months);
+
+    await prisma.orderItem.update({
+      where: { id: itemId },
+      data: {
+        ...(serialNumber !== undefined ? { serialNumber: serialNumber.trim() } : {}),
+        ...(warrantyMonths !== undefined
+          ? { warrantyMonths: months, warrantyExpiresAt: expiresAt }
+          : {}),
+        ...(warrantyNotes !== undefined ? { warrantyNotes: warrantyNotes.trim() } : {}),
+      },
+    });
+  }
+
   const updateData: { status?: string; paymentStatus?: string } = {};
   if (parsed.data.status !== undefined) updateData.status = parsed.data.status;
   if (parsed.data.paymentStatus !== undefined) {
@@ -65,7 +99,15 @@ export async function PATCH(
   const order = await prisma.order.update({
     where: { id },
     data: updateData,
-    include: { items: true },
+    include: {
+      items: {
+        include: {
+          laptop: {
+            select: { slug: true, coverImageUrl: true, title: true },
+          },
+        },
+      },
+    },
   });
 
   return NextResponse.json({ order });

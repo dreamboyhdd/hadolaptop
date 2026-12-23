@@ -25,6 +25,8 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
           "/tu-van-cau-hinh",
           "/bang-gia-nang-cap",
           "/chinh-sach-bao-hanh",
+          "/tra-cuu-bao-hanh",
+          "/tra-gop",
           "/tin-tuc",
           "/tin-tuc/*",
           "/test",

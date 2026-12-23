@@ -6,10 +6,13 @@ import {
   Cpu,
   Gamepad2,
   HardDrive,
+  Heart,
   Layers,
+  Scale,
   ShieldCheck,
 } from "lucide-react";
 import { SmartMedia } from "./SmartMedia";
+import { useStore } from "./StoreProvider";
 import { formatVnd } from "@/lib/format";
 import {
   getShortCpu,
@@ -47,6 +50,9 @@ export interface LaptopCardData {
 }
 
 export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
+  const { wishlistIds, toggleWishlist, compareItems, toggleCompare } = useStore();
+  const isWishlisted = wishlistIds.includes(laptop.id);
+  const isCompared = compareItems.some((c) => c.slug === laptop.slug);
   const isSold = laptop.status === "SOLD";
   const hasOriginalPrice = Boolean(
     laptop.originalPrice && laptop.originalPrice > laptop.price
@@ -116,12 +122,53 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
           )}
         </div>
 
-        {/* Bottom Condition Tag over real photos */}
+        {/* Bottom Condition Tag + Quick Wishlist & Compare Actions */}
         {laptop.condition && laptop.coverImageUrl && (
-          <span className="absolute bottom-2 left-2 max-w-[85%] truncate rounded-md border border-white/15 bg-black/55 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-100 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]">
+          <span className="absolute bottom-2 left-2 max-w-[65%] truncate rounded-md border border-white/15 bg-black/55 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-100 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]">
             {laptop.condition}
           </span>
         )}
+        <div className="absolute bottom-2 right-2 z-20 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleCompare({
+                id: laptop.id,
+                slug: laptop.slug,
+                title: laptop.title,
+                price: laptop.price,
+              });
+            }}
+            title={isCompared ? "Bỏ so sánh" : "Thêm vào so sánh"}
+            aria-label={isCompared ? "Bỏ so sánh" : "Thêm vào so sánh"}
+            className={`flex h-6 w-6 items-center justify-center rounded-md border backdrop-blur-md transition-colors ${
+              isCompared
+                ? "border-cyan-300 bg-cyan-500/80 text-slate-950"
+                : "border-white/20 bg-black/55 text-slate-100 hover:border-cyan-300 hover:text-cyan-300"
+            }`}
+          >
+            <Scale className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleWishlist(laptop.id, laptop.title);
+            }}
+            title={isWishlisted ? "Bỏ yêu thích" : "Lưu yêu thích"}
+            aria-label={isWishlisted ? "Bỏ yêu thích" : "Lưu yêu thích"}
+            className={`flex h-6 w-6 items-center justify-center rounded-md border backdrop-blur-md transition-colors ${
+              isWishlisted
+                ? "border-rose-400 bg-rose-500/85 text-white"
+                : "border-white/20 bg-black/55 text-slate-100 hover:border-rose-400 hover:text-rose-300"
+            }`}
+          >
+            <Heart className={`h-3 w-3 ${isWishlisted ? "fill-current" : ""}`} />
+          </button>
+        </div>
       </div>
 
       {/* Card Body */}
