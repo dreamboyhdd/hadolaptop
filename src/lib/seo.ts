@@ -67,14 +67,20 @@ export function resolveOgImageUrl(
   overrideSiteUrl?: string | null
 ): string | undefined {
   const candidate = imageUrl?.trim();
-  if (candidate && !candidate.startsWith("data:")) {
-    return toAbsoluteUrl(candidate, overrideSiteUrl);
+  const chosen =
+    candidate && !candidate.startsWith("data:")
+      ? candidate
+      : fallbackUrl?.trim() && !fallbackUrl.trim().startsWith("data:")
+      ? fallbackUrl.trim()
+      : "/defaults/og-image.png";
+
+  const cleanNoQuery = chosen.split("?")[0].split("#")[0];
+  if (/\.webp$/i.test(cleanNoQuery)) {
+    const base = getSiteUrl(overrideSiteUrl);
+    return `${base}/api/og-image?src=${encodeURIComponent(chosen)}`;
   }
-  const fallback = fallbackUrl?.trim();
-  if (fallback && !fallback.startsWith("data:")) {
-    return toAbsoluteUrl(fallback, overrideSiteUrl);
-  }
-  return toAbsoluteUrl("/defaults/og-image.png", overrideSiteUrl);
+
+  return toAbsoluteUrl(chosen, overrideSiteUrl);
 }
 
 export function serializeJsonLd(data: unknown): string {

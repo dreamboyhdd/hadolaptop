@@ -51,28 +51,28 @@ export function StockAlertButton({
 
   if (done) {
     return (
-      <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/12 px-3 py-2 text-xs font-semibold text-emerald-300">
-        <CheckCircle2 className="h-4 w-4 shrink-0" />
-        Đã đăng ký nhận tin báo {isSold ? "hàng về" : "giảm giá"}!
-      </div>
+      <span className="inline-flex h-7 items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/12 px-2.5 text-[11px] font-semibold text-emerald-300">
+        <CheckCircle2 className="h-3 w-3 shrink-0" />
+        Đã đăng ký báo {isSold ? "hàng về" : "giảm giá"}
+      </span>
     );
   }
 
   return (
-    <div className="space-y-2">
+    <>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/10 px-3 py-1.5 font-hud text-xs font-bold text-[var(--amber)] hover:bg-amber-500/20 transition-colors"
+        className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/10 px-2.5 font-hud text-[11px] font-bold text-[var(--amber)] hover:bg-amber-500/20 transition-colors cursor-pointer"
       >
-        <BellRing className="h-3.5 w-3.5" />
-        {isSold ? "Báo tôi khi có máy tương tự về kho" : "Nhận thông báo khi máy giảm giá / Flash Sale"}
+        <BellRing className="h-3 w-3" />
+        <span>{isSold ? "Báo khi có máy mới" : "Báo giảm giá"}</span>
       </button>
 
       {open && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 flex flex-col sm:flex-row gap-2"
+          className="w-full mt-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/80 p-2.5 flex flex-col sm:flex-row gap-2"
         >
           <input
             type="text"
@@ -86,18 +86,18 @@ export function StockAlertButton({
             required
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            placeholder="Số điện thoại / Zalo *"
+            placeholder="Số điện thoại / Zalo nhận báo *"
             className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text)] outline-none focus:border-[var(--cyan)]"
           />
           <button
             type="submit"
             disabled={submitting}
-            className="hud-btn-gold hud-chamfer-sm px-4 py-1.5 font-hud text-xs font-bold uppercase disabled:opacity-60"
+            className="hud-btn-gold hud-chamfer-sm px-4 py-1.5 font-hud text-xs font-bold uppercase disabled:opacity-60 cursor-pointer"
           >
             {submitting ? "Đang gửi..." : "Đăng ký"}
           </button>
         </form>
       )}
-    </div>
+    </>
   );
 }

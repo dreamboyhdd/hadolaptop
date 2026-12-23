@@ -283,36 +283,45 @@ export default async function LaptopDetailPage({
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-8 space-y-6">
-        {/* Compact Product Header (Breadcrumb + Title + Subtle Meta) */}
-        <header className="border-b border-[var(--border)] pb-4 space-y-2">
-          <nav
-            aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]"
-          >
-            <Link href="/" className="hover:text-cyan-300 transition-colors">
-              Trang chủ
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5 opacity-60" />
-            <Link
-              href={`/laptop?category=${laptop.category.slug}`}
-              className="hover:text-cyan-300 transition-colors"
+        {/* Compact Product Header (Breadcrumb + Share + Title + Unified Meta/Action Strip) */}
+        <header className="border-b border-[var(--border)] pb-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <nav
+              aria-label="Breadcrumb"
+              className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]"
             >
-              {laptop.category.name}
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5 opacity-60" />
-            <Link
-              href={`/thuong-hieu/${slugifyVi(laptop.brand)}`}
-              className="font-medium text-[var(--text)] hover:text-cyan-300 transition-colors"
-            >
-              {laptop.brand}
-            </Link>
-          </nav>
+              <Link href="/" className="hover:text-cyan-300 transition-colors">
+                Trang chủ
+              </Link>
+              <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+              <Link
+                href={`/laptop?category=${laptop.category.slug}`}
+                className="hover:text-cyan-300 transition-colors"
+              >
+                {laptop.category.name}
+              </Link>
+              <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+              <Link
+                href={`/thuong-hieu/${slugifyVi(laptop.brand)}`}
+                className="font-medium text-[var(--text)] hover:text-cyan-300 transition-colors"
+              >
+                {laptop.brand}
+              </Link>
+            </nav>
+
+            <SocialShareBar
+              compact
+              title={laptop.title}
+              path={`/laptop/${laptop.slug}`}
+              shareText={`🔥 ${laptop.title} (${laptop.cpu.split("(")[0].trim()} • ${laptop.ram.split("(")[0].trim()} • ${laptop.gpu.split("(")[0].trim()}) — Giá ${formatVnd(laptop.price)} tại ${setting.storeName}`}
+            />
+          </div>
 
           <h1 className="font-hud text-xl sm:text-2xl lg:text-[26px] font-bold leading-snug text-[var(--text)]">
             {laptop.title}
           </h1>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--muted)]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--muted)]">
             {laptop.modelCode && (
               <span className="font-hud text-[11px] font-semibold text-cyan-300">
                 Mã: {laptop.modelCode}
@@ -326,31 +335,27 @@ export default async function LaptopDetailPage({
               <Calendar className="h-3.5 w-3.5 text-[var(--amber)]" />
               {formatDateTimeVi(laptop.createdAt)}
             </span>
-            <Link
-              href={`/so-sanh?ids=${laptop.slug}`}
-              className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-0.5 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
-            >
-              <Scale className="h-3 w-3" />
-              So sánh máy này
-            </Link>
-            <Link
-              href={`/tra-gop?price=${laptop.price}`}
-              className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-0.5 font-hud text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/20 transition-colors"
-            >
-              Góp từ ~{Math.round((laptop.price * 0.8) / 12 / 1000).toLocaleString("vi-VN")}k/tháng
-            </Link>
-          </div>
-          <div className="pt-1 space-y-2">
-            <StockAlertButton
-              laptopId={laptop.id}
-              laptopTitle={laptop.title}
-              isSold={laptop.status === "SOLD"}
-            />
-            <SocialShareBar
-              title={laptop.title}
-              path={`/laptop/${laptop.slug}`}
-              shareText={`🔥 ${laptop.title} (${laptop.cpu.split("(")[0].trim()} • ${laptop.ram.split("(")[0].trim()} • ${laptop.gpu.split("(")[0].trim()}) — Giá ${formatVnd(laptop.price)} tại ${setting.storeName}`}
-            />
+
+            <div className="flex flex-wrap items-center gap-1.5 lg:ml-auto">
+              <Link
+                href={`/so-sanh?ids=${laptop.slug}`}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/10 px-2.5 font-hud text-[11px] font-bold text-[var(--cyan)] hover:bg-cyan-500/20 transition-colors"
+              >
+                <Scale className="h-3 w-3" />
+                So sánh
+              </Link>
+              <Link
+                href={`/tra-gop?price=${laptop.price}`}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 font-hud text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+              >
+                Góp ~{Math.round((laptop.price * 0.8) / 12 / 1000).toLocaleString("vi-VN")}k/th
+              </Link>
+              <StockAlertButton
+                laptopId={laptop.id}
+                laptopTitle={laptop.title}
+                isSold={laptop.status === "SOLD"}
+              />
+            </div>
           </div>
         </header>
 
