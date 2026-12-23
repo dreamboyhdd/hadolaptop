@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { ADMIN_ROLE_META } from "@/lib/admin-rbac";
 import { invalidateStoreShellCache } from "@/lib/store-data";
 import { invalidateIgnoredIpCache } from "@/lib/visit-analytics";
 import {
@@ -87,6 +88,12 @@ export async function GET() {
 export async function PATCH(req: NextRequest) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!ADMIN_ROLE_META[session.role].canEditSettings) {
+    return NextResponse.json(
+      { error: "Chỉ Chủ shop (OWNER) mới được thay đổi cài đặt hệ thống." },
+      { status: 403 }
+    );
+  }
 
   const body = await req.json().catch(() => null);
   const parsed = settingsSchema.safeParse(body);

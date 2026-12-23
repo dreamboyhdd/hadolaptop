@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { ADMIN_ROLE_META } from "@/lib/admin-rbac";
+import { logAdminAction } from "@/lib/admin-audit";
 import { sendPhoneNotification, syncOrderToGoogleSheets } from "@/lib/integrations";
 
 const patchOrderSchema = z.object({
@@ -110,6 +112,13 @@ export async function PATCH(
     },
   });
 
+  await logAdminAction(
+    session,
+    "UPDATE_ORDER",
+    order.orderCode,
+    JSON.stringify({ ...updateData, hasWarrantyUpdate: Boolean(parsed.data.itemWarranty) })
+  );
+
   return NextResponse.json({ order });
 }
 
@@ -119,16 +128,23 @@ export async function DELETE(
 ) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!ADMIN_ROLE_META[session.role].canDeleteCritical) {
+    return NextResponse.json(
+      { error: "Chỉ Chủ shop (OWNER) mới được xóa đơn hàng." },
+      { status: 403 }
+    );
+  }
 
   const { id } = await context.params;
   const existing = await prisma.order.findUnique({
     where: { id },
-    select: { id: true },
+    select: { id: true, orderCode: true },
   });
   if (!existing) {
     return NextResponse.json({ error: "Không tìm thấy đơn hàng" }, { status: 404 });
   }
 
   await prisma.order.delete({ where: { id } });
+  await logAdminAction(session, "DELETE_ORDER", existing.orderCode, "Xóa đơn hàng");
   return NextResponse.json({ ok: true });
 }

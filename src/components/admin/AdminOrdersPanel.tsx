@@ -83,6 +83,8 @@ export function AdminOrdersPanel({
   storeName = "Hado Laptop Gaming",
   storePhone = "0817762211",
   storeAddress = "30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình",
+  canViewProfit = true,
+  canDeleteCritical = true,
   reloading,
   onReload,
   onOrderAction,
@@ -94,6 +96,8 @@ export function AdminOrdersPanel({
   storeName?: string;
   storePhone?: string;
   storeAddress?: string;
+  canViewProfit?: boolean;
+  canDeleteCritical?: boolean;
   reloading: boolean;
   onReload: () => Promise<void> | void;
   onOrderAction: (
@@ -635,14 +639,16 @@ export function AdminOrdersPanel({
             <Eye className="h-3 w-3 shrink-0" />
             Chi tiết
           </button>
-          <button
-            type="button"
-            onClick={() => setDeleteTarget(o)}
-            aria-label={`Xóa đơn #${o.orderCode}`}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
-          >
-            <Trash2 className="h-3.5 w-3.5 shrink-0" />
-          </button>
+          {canDeleteCritical && (
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(o)}
+              aria-label={`Xóa đơn #${o.orderCode}`}
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+            </button>
+          )}
         </div>
       ),
     },
@@ -729,7 +735,7 @@ export function AdminOrdersPanel({
           <div className="mt-1 font-hud text-xl sm:text-2xl font-bold text-[var(--teal)] truncate">
             {formatVnd(summary.revenue)}
           </div>
-          {summary.estimatedProfit !== null && (
+          {canViewProfit && summary.estimatedProfit !== null && (
             <div className="mt-0.5 text-[11px] font-semibold text-emerald-300">
               Lãi ước tính: {formatVnd(summary.estimatedProfit)}
             </div>

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep } from "@/lib/format";
 import { invalidateStoreShellCache } from "@/lib/store-data";
+import { logAdminAction } from "@/lib/admin-audit";
 
 const posOrderSchema = z.object({
   laptopId: z.string().min(1, "Vui lòng chọn laptop"),
@@ -121,5 +122,11 @@ export async function POST(req: NextRequest) {
   });
 
   invalidateStoreShellCache();
+  await logAdminAction(
+    session,
+    "CREATE_POS_ORDER",
+    order.orderCode,
+    `${data.customerName} (${data.customerPhone}) - ${totalAmount.toLocaleString("vi-VN")}đ`
+  );
   return NextResponse.json({ order }, { status: 201 });
 }

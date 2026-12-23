@@ -1,5 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { prisma } from "./prisma";
+import { normalizeAdminRole, type AdminRole } from "./admin-rbac";
 
 export const ADMIN_COOKIE_NAME = "tb_laptop_admin_session";
 export const USER_COOKIE_NAME = "tb_laptop_user_session";
@@ -15,6 +17,7 @@ export interface AdminSessionPayload {
   sub: string;
   username: string;
   displayName: string;
+  role: AdminRole;
 }
 
 export interface CustomerSessionPayload {
@@ -29,6 +32,7 @@ export async function signAdminToken(
 ): Promise<string> {
   return new SignJWT({
     role: "admin",
+    adminRole: payload.role,
     username: payload.username,
     displayName: payload.displayName,
   })
@@ -48,6 +52,9 @@ export async function verifyAdminToken(token: string): Promise<AdminSessionPaylo
       sub: payload.sub,
       username: payload.username,
       displayName: typeof payload.displayName === "string" ? payload.displayName : "Admin",
+      role: normalizeAdminRole(
+        typeof payload.adminRole === "string" ? payload.adminRole : undefined
+      ),
     };
   } catch {
     return null;
@@ -58,7 +65,24 @@ export async function getAdminSession(): Promise<AdminSessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifyAdminToken(token);
+  const decoded = await verifyAdminToken(token);
+  if (!decoded) return null;
+
+  try {
+    const dbUser = await prisma.adminUser.findUnique({
+      where: { id: decoded.sub },
+      select: { role: true, isActive: true, displayName: true, username: true },
+    });
+    if (!dbUser || !dbUser.isActive) return null;
+    return {
+      sub: decoded.sub,
+      username: dbUser.username,
+      displayName: dbUser.displayName,
+      role: normalizeAdminRole(dbUser.role),
+    };
+  } catch {
+    return decoded;
+  }
 }
 
 export async function signCustomerToken(

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { ADMIN_COOKIE_NAME, signAdminToken } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { normalizeAdminRole } from "@/lib/admin-rbac";
 
 const loginSchema = z.object({
   username: z.string().min(1),
@@ -33,6 +34,17 @@ export async function POST(req: NextRequest) {
   if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
     return NextResponse.json({ error: "Sai tài khoản hoặc mật khẩu." }, { status: 401 });
   }
+  if (!user.isActive) {
+    return NextResponse.json(
+      { error: "Tài khoản nhân viên đã bị khóa. Vui lòng liên hệ Chủ shop." },
+      { status: 403 }
+    );
+  }
+
+  const role = normalizeAdminRole(user.role);
+  await prisma.adminUser
+    .update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
+    .catch(() => undefined);
 
   const rememberMe = parsed.data.rememberMe;
   const token = await signAdminToken(
@@ -40,6 +52,7 @@ export async function POST(req: NextRequest) {
       sub: user.id,
       username: user.username,
       displayName: user.displayName,
+      role,
     },
     rememberMe
   );
@@ -47,7 +60,7 @@ export async function POST(req: NextRequest) {
   const res = NextResponse.json({
     ok: true,
     rememberMe,
-    user: { username: user.username, displayName: user.displayName },
+    user: { username: user.username, displayName: user.displayName, role },
   });
 
   res.cookies.set(ADMIN_COOKIE_NAME, token, {

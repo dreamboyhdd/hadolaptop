@@ -15,6 +15,7 @@ export type AdminTabKey =
   | "chat"
   | "testprocess"
   | "settings"
+  | "staff"
   | "docs";
 
 export const VALID_ADMIN_TABS: readonly AdminTabKey[] = [
@@ -34,6 +35,7 @@ export const VALID_ADMIN_TABS: readonly AdminTabKey[] = [
   "chat",
   "testprocess",
   "settings",
+  "staff",
   "docs",
 ];
 
@@ -79,6 +81,6 @@ export const ADMIN_TAB_GROUPS: readonly AdminTabGroup[] = [
   {
     id: "system",
     label: "6. Hệ thống",
-    keys: ["settings", "docs"],
+    keys: ["settings", "staff", "docs"],
   },
 ];

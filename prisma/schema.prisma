@@ -187,11 +187,28 @@ model SiteSetting {
 }
 
 model AdminUser {
-  id           String   @id @default(cuid())
-  username     String   @unique
+  id           String    @id @default(cuid())
+  username     String    @unique
   passwordHash String
-  displayName  String   @default("Quản trị viên")
-  createdAt    DateTime @default(now())
+  displayName  String    @default("Quản trị viên")
+  role         String    @default("OWNER") // OWNER | SALES | TECH | CONTENT
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+model AdminAuditLog {
+  id            String   @id @default(cuid())
+  adminId       String
+  adminUsername String
+  adminRole     String
+  action        String
+  target        String   @default("")
+  detail        String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([adminId, createdAt])
 }
 
 model CustomerUser {

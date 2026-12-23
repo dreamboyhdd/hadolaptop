@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { AdminDashboardClient } from "@/components/AdminDashboardClient";
 import { resolveAdminTab } from "@/lib/admin-tabs";
+import { canAccessAdminTab, getDefaultTabForRole } from "@/lib/admin-rbac";
 import { DEFAULT_IMAGE_SLOTS } from "@/lib/default-media";
 import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
 
@@ -20,7 +21,10 @@ export default async function AdminPage({
   }
 
   const resolvedSearch = await searchParams;
-  const initialTab = resolveAdminTab(resolvedSearch?.tab);
+  const requestedTab = resolveAdminTab(resolvedSearch?.tab);
+  const initialTab = canAccessAdminTab(session.role, requestedTab)
+    ? requestedTab
+    : getDefaultTabForRole(session.role);
 
   await ensureAutoFlashSaleSynced();
 

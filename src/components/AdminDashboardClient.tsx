@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Sidebar, Menu, MenuItem } from "react-pro-sidebar";
+import { Sidebar, Menu, MenuItem, SubMenu } from "react-pro-sidebar";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -79,6 +79,14 @@ import { AdminMarketingAndReviewsPanel } from "./admin/AdminMarketingAndReviewsP
 import { AdminOperationsDocsPanel } from "./admin/AdminOperationsDocsPanel";
 import { AdminStorefrontConfigPanel } from "./admin/AdminStorefrontConfigPanel";
 import { AdminTestProcessPanel } from "./admin/AdminTestProcessPanel";
+import { AdminStaffPanel } from "./admin/AdminStaffPanel";
+import {
+  ADMIN_ROLE_META,
+  canAccessAdminTab,
+  getDefaultTabForRole,
+  normalizeAdminRole,
+  type AdminRole,
+} from "@/lib/admin-rbac";
 import { BlogRichEditor } from "./admin/BlogRichEditor";
 import { BulkSelectionBar } from "./admin/BulkSelectionBar";
 import { DeleteConfirmModal } from "./admin/DeleteConfirmModal";
@@ -239,7 +247,7 @@ interface SettingRow {
 }
 
 interface AdminDashboardClientProps {
-  adminUser: { username: string; displayName: string };
+  adminUser: { username: string; displayName: string; role?: AdminRole };
   initialTab?: TabKey;
   initialLaptops: LaptopRow[];
   initialCategories: CategoryRow[];
@@ -370,6 +378,7 @@ const DEFAULT_MENU_CONFIG: SidebarMenuItemConfig[] = [
   { key: "branding", visible: true, customLabel: "" },
   { key: "testprocess", visible: true, customLabel: "" },
   { key: "settings", visible: true, customLabel: "" },
+  { key: "staff", visible: true, customLabel: "" },
   { key: "docs", visible: true, customLabel: "" },
 ];
 
@@ -2005,8 +2014,12 @@ export function AdminDashboardClient({
     chat: { defaultLabel: "Live Chat", icon: MessageCircle, badge: chatUnreadCount },
     testprocess: { defaultLabel: "Test 15 bước", icon: ShieldCheck },
     settings: { defaultLabel: "Tích hợp & Thanh toán", icon: Settings },
+    staff: { defaultLabel: "Nhân viên & Phân quyền", icon: Users },
     docs: { defaultLabel: "Tài liệu vận hành", icon: BookOpen },
   };
+
+  const adminRole = normalizeAdminRole(adminUser.role);
+  const roleMeta = ADMIN_ROLE_META[adminRole];
 
   const orderedMenuItems = sidebarPrefs.menuConfig.map((cfg) => ({
     ...cfg,
@@ -2014,7 +2027,9 @@ export function AdminDashboardClient({
     label: cfg.customLabel?.trim() || navCatalog[cfg.key].defaultLabel,
   }));
 
-  const visibleNavItems = orderedMenuItems.filter((item) => item.visible);
+  const visibleNavItems = orderedMenuItems.filter(
+    (item) => item.visible && canAccessAdminTab(adminRole, item.key)
+  );
 
   const activeNavTitle =
     orderedMenuItems.find((item) => item.key === tab)?.label || "Tổng quan";
@@ -2093,7 +2108,10 @@ export function AdminDashboardClient({
           <div className="flex-1 min-h-0 overflow-y-auto py-2">
             <Menu
               menuItemStyles={{
-                button: ({ active }) => ({
+                subMenuContent: {
+                  backgroundColor: "transparent",
+                },
+                button: ({ active, level }) => ({
                   backgroundColor: active ? "rgba(242, 177, 52, 0.14)" : "transparent",
                   color: active ? "var(--amber)" : "var(--text)",
                   borderLeft:
@@ -2108,9 +2126,9 @@ export function AdminDashboardClient({
                         ? "3px solid var(--amber)"
                         : "3px solid transparent"
                       : "none",
-                  fontSize: "13px",
-                  fontWeight: active ? 700 : 500,
-                  padding: "10px 14px",
+                  fontSize: level === 0 ? "12.5px" : "13px",
+                  fontWeight: active ? 700 : level === 0 ? 700 : 500,
+                  padding: level === 0 ? "10px 12px" : "9px 14px 9px 26px",
                   "&:hover": {
                     backgroundColor: "var(--surface-2)",
                     color: "var(--amber)",
@@ -2123,15 +2141,27 @@ export function AdminDashboardClient({
                   group.keys.includes(item.key)
                 );
                 if (groupItems.length === 0) return null;
+                const GroupIcon =
+                  group.id === "overview"
+                    ? LayoutDashboard
+                    : group.id === "sales"
+                    ? ShoppingBag
+                    : group.id === "inventory"
+                    ? Laptop
+                    : group.id === "care"
+                    ? MessageCircle
+                    : group.id === "growth"
+                    ? Flame
+                    : Settings;
+                const isGroupActive = groupItems.some((item) => item.key === tab);
+
                 return (
-                  <React.Fragment key={group.id}>
-                    {!sidebarPrefs.collapsed ? (
-                      <div className="px-3.5 pt-3 pb-1 font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
-                        {group.label}
-                      </div>
-                    ) : (
-                      <div className="my-1.5 mx-3 border-t border-[var(--border)]/60" />
-                    )}
+                  <SubMenu
+                    key={group.id}
+                    label={group.label}
+                    icon={<GroupIcon className="h-4 w-4 text-[var(--cyan)]" />}
+                    defaultOpen={isGroupActive || group.id === "overview" || group.id === "sales"}
+                  >
                     {groupItems.map((item) => {
                       const Icon = item.icon;
                       return (
@@ -2174,7 +2204,7 @@ export function AdminDashboardClient({
                         </MenuItem>
                       );
                     })}
-                  </React.Fragment>
+                  </SubMenu>
                 );
               })}
             </Menu>
@@ -3118,12 +3148,21 @@ export function AdminDashboardClient({
             storeName={setting.storeName}
             storePhone={setting.phone}
             storeAddress={setting.address}
+            canViewProfit={roleMeta.canViewProfit}
+            canDeleteCritical={roleMeta.canDeleteCritical}
             reloading={reloadingOrders}
             onReload={handleReloadOrders}
             onOrderAction={handleOrderAction}
             onOrdersDeleted={(deletedIds) =>
               setOrders((prev) => prev.filter((o) => !deletedIds.includes(o.id)))
             }
+            notify={notify}
+          />
+        )}
+
+        {tab === "staff" && canAccessAdminTab(adminRole, "staff") && (
+          <AdminStaffPanel
+            currentUsername={adminUser.username}
             notify={notify}
           />
         )}
