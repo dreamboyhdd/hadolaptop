@@ -19,7 +19,9 @@ import { getStoreShellData } from "@/lib/store-data";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/JsonLd";
-import { buildBreadcrumbJsonLd, buildFaqJsonLd } from "@/lib/seo";
+import { buildBreadcrumbJsonLd, buildFaqJsonLd, buildShareMetadata } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
+import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import {
   parseTestProcessConfig,
   TEST_PHASE_ACCENT_CLASSES,
@@ -30,14 +32,17 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { setting } = await getStoreShellData();
-  return {
+  const { setting, slotMap } = await getStoreShellData();
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
+  return buildShareMetadata({
     title: "Quy Trình Kiểm Định Laptop 15 Bước & Cam Kết Minh Bạch",
     description: `Chi tiết 15 bước test phần cứng, màn hình, pin, SSD, stress CPU/GPU và kiểm tra Service Tag trước khi lên kệ tại ${setting.storeName}.`,
-    alternates: {
-      canonical: "/quy-trinh-test",
-    },
-  };
+    canonicalPath: "/quy-trinh-test",
+    siteUrl: activeSiteUrl,
+    storeName: setting.storeName,
+    defaultImageUrl:
+      slotMap.get("seo_og_default")?.imageUrl || DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
+  });
 }
 
 const ICON_MAP: Record<TestPhaseIconKey, React.ComponentType<{ className?: string }>> = {

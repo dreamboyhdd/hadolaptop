@@ -6,14 +6,26 @@ import { getStoreShellData } from "@/lib/store-data";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { WishlistGridClient } from "@/components/WishlistGridClient";
+import { buildShareMetadata } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
+import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Sản phẩm yêu thích | Hado Laptop Gaming",
-  description: "Danh sách laptop bạn đã lưu vào mục yêu thích để theo dõi giá và so sánh.",
-  robots: { index: false, follow: true },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { setting, slotMap } = await getStoreShellData();
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
+  return buildShareMetadata({
+    title: "Sản phẩm yêu thích",
+    description: `Danh sách laptop bạn đã lưu vào mục yêu thích để theo dõi giá và so sánh tại ${setting.storeName}.`,
+    canonicalPath: "/yeu-thich",
+    siteUrl: activeSiteUrl,
+    storeName: setting.storeName,
+    defaultImageUrl:
+      slotMap.get("seo_og_default")?.imageUrl || DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
+    robots: { index: false, follow: true },
+  });
+}
 
 export default async function WishlistPage() {
   const { setting, slotMap, categories, recentLaptops } = await getStoreShellData();

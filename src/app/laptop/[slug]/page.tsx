@@ -29,6 +29,7 @@ import {
   buildCtrLaptopMeta,
   buildFaqJsonLd,
   buildProductJsonLd,
+  inferOgImageMimeType,
   resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
@@ -91,10 +92,7 @@ export async function generateMetadata({
               width: 1200,
               height: 630,
               alt: shareTitle,
-              type:
-                ogImage.includes("/og-image") || /\.jpe?g$/i.test(ogImage)
-                  ? "image/jpeg"
-                  : "image/png",
+              type: inferOgImageMimeType(ogImage),
             },
           ]
         : undefined,

@@ -33,8 +33,9 @@ import {
 import {
   buildBreadcrumbJsonLd,
   buildCatalogItemListJsonLd,
-  resolveOgImageUrl,
+  buildShareMetadata,
 } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import {
   buildCatalogCustomFilterHref,
@@ -58,12 +59,8 @@ export async function generateMetadata({
   ]);
   const activeCat = params.category?.trim() || "";
   const activeUseCase = params.useCase?.trim() || "";
-
-  const fallbackOg = resolveOgImageUrl(
-    slotMap.get("seo_og_default")?.imageUrl,
-    DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
-    setting.siteUrl
-  );
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
+  const defaultOgImg = slotMap.get("seo_og_default")?.imageUrl || DEFAULT_SLOT_IMAGE_MAP.seo_og_default;
 
   if (activeCat) {
     const category = await prisma.category.findUnique({
@@ -75,70 +72,40 @@ export async function generateMetadata({
       const description =
         category.description ||
         `Danh sách ${category.name} kiểm tra kỹ 15 bước, bảo hành từ 1 đến 12 tháng tại ${setting.storeName}.`;
-      return {
+      return buildShareMetadata({
         title,
         description,
-        alternates: {
-          canonical: `/laptop?category=${category.slug}`,
-        },
-        openGraph: {
-          title,
-          description,
-          images: fallbackOg ? [{ url: fallbackOg, width: 1200, height: 630, alt: title }] : undefined,
-        },
-        twitter: {
-          card: "summary_large_image",
-          title,
-          description,
-          images: fallbackOg ? [fallbackOg] : undefined,
-        },
-      };
+        canonicalPath: `/laptop?category=${category.slug}`,
+        siteUrl: activeSiteUrl,
+        storeName: setting.storeName,
+        defaultImageUrl: defaultOgImg,
+      });
     }
   }
 
   const useCaseObj = USE_CASE_OPTIONS.find((u) => u.key === activeUseCase);
   if (useCaseObj) {
     const title = `Laptop ${useCaseObj.label} Tuyển Chọn`;
-    return {
+    return buildShareMetadata({
       title,
       description: `${useCaseObj.hint} Kiểm tra kỹ 15 bước tại ${setting.storeName}.`,
-      alternates: {
-        canonical: `/laptop?useCase=${useCaseObj.key}`,
-      },
-      openGraph: {
-        title,
-        description: useCaseObj.hint,
-        images: fallbackOg ? [{ url: fallbackOg, width: 1200, height: 630, alt: title }] : undefined,
-      },
-      twitter: {
-        card: "summary_large_image",
-        title,
-        description: useCaseObj.hint,
-        images: fallbackOg ? [fallbackOg] : undefined,
-      },
-    };
+      canonicalPath: `/laptop?useCase=${useCaseObj.key}`,
+      siteUrl: activeSiteUrl,
+      storeName: setting.storeName,
+      defaultImageUrl: defaultOgImg,
+    });
   }
 
   const defaultCatalogDesc = `Danh sách đầy đủ laptop văn phòng, laptop gaming, đồ họa, MacBook tuyển chọn giá tốt tại ${setting.address}.`;
 
-  return {
+  return buildShareMetadata({
     title: "Kho Laptop Đang Bán",
     description: defaultCatalogDesc,
-    alternates: {
-      canonical: "/laptop",
-    },
-    openGraph: {
-      title: `Kho Laptop Đang Bán | ${setting.storeName}`,
-      description: defaultCatalogDesc,
-      images: fallbackOg ? [{ url: fallbackOg, width: 1200, height: 630, alt: "Kho Laptop Đang Bán" }] : undefined,
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `Kho Laptop Đang Bán | ${setting.storeName}`,
-      description: defaultCatalogDesc,
-      images: fallbackOg ? [fallbackOg] : undefined,
-    },
-  };
+    canonicalPath: "/laptop",
+    siteUrl: activeSiteUrl,
+    storeName: setting.storeName,
+    defaultImageUrl: defaultOgImg,
+  });
 }
 
 interface CatalogParams {

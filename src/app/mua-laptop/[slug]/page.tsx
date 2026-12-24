@@ -15,6 +15,7 @@ import {
   buildBreadcrumbJsonLd,
   buildCatalogItemListJsonLd,
   buildFaqJsonLd,
+  inferOgImageMimeType,
   resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
@@ -53,14 +54,22 @@ export async function generateMetadata({
     description: page.metaDescription,
     alternates: { canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl) },
     openGraph: {
-      title: page.metaTitle,
+      title: page.h1 || page.metaTitle,
       description: page.metaDescription,
       type: "website",
       locale: "vi_VN",
       siteName: setting.storeName,
       url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
       images: ogImage
-        ? [{ url: ogImage, width: 1200, height: 630, alt: page.h1 }]
+        ? [
+            {
+              url: ogImage,
+              width: 1200,
+              height: 630,
+              alt: page.h1 || page.metaTitle,
+              type: inferOgImageMimeType(ogImage),
+            },
+          ]
         : undefined,
     },
     twitter: {

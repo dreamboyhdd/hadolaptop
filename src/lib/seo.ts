@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { DEFAULT_BRAND, deriveShortArea } from "./brand-defaults";
 
 export interface SeoBreadcrumbItem {
@@ -81,6 +82,71 @@ export function resolveOgImageUrl(
   }
 
   return toAbsoluteUrl(chosen, overrideSiteUrl);
+}
+
+export function inferOgImageMimeType(ogImage: string): "image/jpeg" | "image/png" {
+  return ogImage.includes("/og-image.jpg") ||
+    ogImage.includes("/api/og-image") ||
+    /\.jpe?g(\?|#|$)/i.test(ogImage)
+    ? "image/jpeg"
+    : "image/png";
+}
+
+export function buildShareMetadata(params: {
+  title: string;
+  shareTitle?: string;
+  description: string;
+  canonicalPath: string;
+  siteUrl: string;
+  storeName: string;
+  imageUrl?: string | null;
+  defaultImageUrl?: string | null;
+  type?: "website" | "article";
+  publishedTime?: string;
+  modifiedTime?: string;
+  robots?: Metadata["robots"];
+}): Metadata {
+  const ogTitle = (params.shareTitle || params.title).trim();
+  const ogImage = resolveOgImageUrl(
+    params.imageUrl,
+    params.defaultImageUrl || "/defaults/og-image.png",
+    params.siteUrl
+  );
+  const url = toAbsoluteUrl(params.canonicalPath, params.siteUrl);
+
+  return {
+    title: params.title,
+    description: params.description,
+    robots: params.robots,
+    alternates: { canonical: url },
+    openGraph: {
+      title: ogTitle,
+      description: params.description,
+      type: params.type || "website",
+      locale: "vi_VN",
+      siteName: params.storeName,
+      url,
+      ...(params.publishedTime ? { publishedTime: params.publishedTime } : {}),
+      ...(params.modifiedTime ? { modifiedTime: params.modifiedTime } : {}),
+      images: ogImage
+        ? [
+            {
+              url: ogImage,
+              width: 1200,
+              height: 630,
+              alt: ogTitle,
+              type: inferOgImageMimeType(ogImage),
+            },
+          ]
+        : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: ogTitle,
+      description: params.description,
+      images: ogImage ? [ogImage] : undefined,
+    },
+  };
 }
 
 export function serializeJsonLd(data: unknown): string {

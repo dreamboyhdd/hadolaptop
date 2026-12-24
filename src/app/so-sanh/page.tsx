@@ -10,6 +10,7 @@ import { JsonLd } from "@/components/JsonLd";
 import {
   buildBreadcrumbJsonLd,
   buildWebApplicationJsonLd,
+  inferOgImageMimeType,
   resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
@@ -35,27 +36,32 @@ export async function generateMetadata({
 
   let title = "So Sánh Cấu Hình & Giá Laptop Trực Tuyến";
   let description = `Đặt cạnh nhau tối đa 3 mẫu laptop để so sánh chi tiết CPU, GPU RTX, RAM, SSD, màn hình và giá bán thực tế tại ${setting.storeName}.`;
+  let firstCoverImage: string | null = null;
 
   if (slugs.length >= 2) {
     const matched = await prisma.laptopPost.findMany({
       where: { slug: { in: slugs }, status: { not: "HIDDEN" } },
-      select: { title: true, slug: true },
+      select: { title: true, slug: true, coverImageUrl: true },
     });
     const ordered = slugs
       .map((s) => matched.find((m) => m.slug === s))
-      .filter((m): m is { title: string; slug: string } => Boolean(m));
+      .filter(
+        (m): m is { title: string; slug: string; coverImageUrl: string | null } =>
+          Boolean(m)
+      );
     if (ordered.length >= 2) {
       title = `So sánh ${ordered[0].title} vs ${ordered[1].title}`;
       description = `So sánh chi tiết cấu hình CPU, GPU, RAM, màn hình và giá bán giữa ${ordered
         .map((m) => m.title)
         .join(" và ")} tại ${setting.storeName}.`;
+      firstCoverImage = ordered.find((m) => Boolean(m.coverImageUrl))?.coverImageUrl || null;
     }
   }
 
-  const canonicalPath = "/so-sanh";
+  const canonicalPath = slugs.length >= 2 ? `/so-sanh?ids=${slugs.join(",")}` : "/so-sanh";
   const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
   const ogImage = resolveOgImageUrl(
-    slotMap.get("seo_og_default")?.imageUrl,
+    firstCoverImage || slotMap.get("seo_og_default")?.imageUrl,
     DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
     activeSiteUrl
   );
@@ -63,7 +69,7 @@ export async function generateMetadata({
   return {
     title,
     description,
-    alternates: { canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl) },
+    alternates: { canonical: toAbsoluteUrl("/so-sanh", activeSiteUrl) },
     openGraph: {
       title,
       description,
@@ -71,7 +77,17 @@ export async function generateMetadata({
       locale: "vi_VN",
       siteName: setting.storeName,
       url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
-      images: ogImage ? [{ url: ogImage, width: 1200, height: 630, alt: title }] : undefined,
+      images: ogImage
+        ? [
+            {
+              url: ogImage,
+              width: 1200,
+              height: 630,
+              alt: title,
+              type: inferOgImageMimeType(ogImage),
+            },
+          ]
+        : undefined,
     },
     twitter: {
       card: "summary_large_image",

@@ -16,6 +16,7 @@ import {
   buildBreadcrumbJsonLd,
   buildFaqJsonLd,
   extractFaqsFromHtml,
+  inferOgImageMimeType,
   resolveOgImageUrl,
   toAbsoluteUrl,
 } from "@/lib/seo";
@@ -49,6 +50,7 @@ export async function generateMetadata({
   ]);
   if (!post || !post.published) return { title: "Không tìm thấy bài viết" };
   const title = post.metaTitle?.trim() || post.title;
+  const shareTitle = post.title?.trim() || title;
   const description = post.metaDescription?.trim() || post.excerpt?.trim() || post.title;
   const canonicalPath = `/tin-tuc/${post.slug}`;
   const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
@@ -65,7 +67,7 @@ export async function generateMetadata({
       canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl),
     },
     openGraph: {
-      title,
+      title: shareTitle,
       description,
       type: "article",
       locale: "vi_VN",
@@ -79,18 +81,15 @@ export async function generateMetadata({
               url: ogImage,
               width: 1200,
               height: 630,
-              alt: title,
-              type:
-                ogImage.includes("/og-image") || /\.jpe?g$/i.test(ogImage)
-                  ? "image/jpeg"
-                  : "image/png",
+              alt: shareTitle,
+              type: inferOgImageMimeType(ogImage),
             },
           ]
         : undefined,
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: shareTitle,
       description,
       images: ogImage ? [ogImage] : undefined,
     },

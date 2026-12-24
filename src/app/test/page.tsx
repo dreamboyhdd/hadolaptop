@@ -2,21 +2,26 @@ import React from "react";
 import type { Metadata } from "next";
 import { getStoreShellData } from "@/lib/store-data";
 import { JsonLd } from "@/components/JsonLd";
-import { buildBreadcrumbJsonLd, buildWebApplicationJsonLd } from "@/lib/seo";
+import { buildBreadcrumbJsonLd, buildShareMetadata, buildWebApplicationJsonLd } from "@/lib/seo";
+import { resolvePublicSiteUrl } from "@/lib/seo-server";
+import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { DiagnosticHubClient } from "@/components/diagnostics/DiagnosticHubClient";
 import { SocialShareBar } from "@/components/SocialShareBar";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { setting } = await getStoreShellData();
-  return {
+  const { setting, slotMap } = await getStoreShellData();
+  const activeSiteUrl = await resolvePublicSiteUrl(setting.siteUrl);
+  return buildShareMetadata({
     title: "Công Cụ Kiểm Tra Laptop Online Miễn Phí (Bàn Phím, Màn Hình, Camera, Mic, Loa)",
     description: `Bộ công cụ test laptop online miễn phí, không quảng cáo tại ${setting.storeName}: kiểm tra bàn phím, màn hình điểm chết, cảm ứng, chuột/touchpad, camera, micro ghi âm và loa trái/phải.`,
-    alternates: {
-      canonical: "/test",
-    },
-  };
+    canonicalPath: "/test",
+    siteUrl: activeSiteUrl,
+    storeName: setting.storeName,
+    defaultImageUrl:
+      slotMap.get("seo_og_default")?.imageUrl || DEFAULT_SLOT_IMAGE_MAP.seo_og_default,
+  });
 }
 
 export default async function TestLaptopHubPage() {
