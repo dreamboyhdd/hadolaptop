@@ -12,6 +12,8 @@ build
 .env
 *.db
 *.db-journal
+*.db-shm
+*.db-wal
 prisma/backups/
 *.tsbuildinfo
 public/uploads/*
