@@ -30,6 +30,7 @@ export interface StoreBrandContext {
   shortArea: string;
   address: string;
   phone: string;
+  facebookUrl?: string;
 }
 
 export interface CartUpgradeItem {
@@ -139,6 +140,7 @@ const DEFAULT_BRAND_CONTEXT: StoreBrandContext = {
   shortArea: DEFAULT_BRAND.shortArea,
   address: DEFAULT_BRAND.address,
   phone: DEFAULT_BRAND.phone,
+  facebookUrl: DEFAULT_BRAND.facebookUrl,
 };
 
 export function StoreProvider({

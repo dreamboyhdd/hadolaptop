@@ -41,6 +41,9 @@
   --spec-ram: #2dd4bf;
   --spec-gpu: #fcd34d;
   --spec-ssd: #d8b4fe;
+  --fb-bg: rgba(24, 119, 242, 0.16);
+  --fb-border: rgba(96, 165, 250, 0.45);
+  --fb-text: #60a5fa;
 }
 
 [data-theme="light"] {
@@ -82,6 +85,9 @@
   --spec-ram: #047857;
   --spec-gpu: #9a3412;
   --spec-ssd: #6d28d9;
+  --fb-bg: #dbeafe;
+  --fb-border: #60a5fa;
+  --fb-text: #1d4ed8;
 }
 
 * {

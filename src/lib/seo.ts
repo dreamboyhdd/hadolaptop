@@ -25,6 +25,7 @@ export interface SeoStoreSetting {
   tagline: string;
   phone: string;
   zaloUrl: string;
+  facebookUrl?: string;
   address: string;
   googleMapUrl: string;
   workingHours: string;
@@ -270,7 +271,12 @@ export function buildComputerStoreJsonLd(
       },
     ],
     hasMap: setting.googleMapUrl || undefined,
-    sameAs: setting.zaloUrl ? [setting.zaloUrl] : undefined,
+    sameAs: (() => {
+      const links = [setting.zaloUrl, setting.facebookUrl]
+        .map((v) => v?.trim())
+        .filter((v): v is string => Boolean(v));
+      return links.length > 0 ? links : undefined;
+    })(),
   };
 }
 

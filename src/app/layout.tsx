@@ -107,6 +107,7 @@ export default async function RootLayout({
   let storeAddress = DEFAULT_BRAND.address;
   let storePhone = DEFAULT_BRAND.phone;
   let storeZaloUrl = DEFAULT_BRAND.zaloUrl;
+  let storeFacebookUrl = DEFAULT_BRAND.facebookUrl;
   try {
     const { setting } = await getStoreShellData();
     if (setting?.storeName) storeName = setting.storeName;
@@ -122,6 +123,9 @@ export default async function RootLayout({
     } else if (setting?.phone) {
       storeZaloUrl = `https://zalo.me/${setting.phone}`;
     }
+    if (typeof setting?.facebookUrl === "string") {
+      storeFacebookUrl = setting.facebookUrl;
+    }
   } catch {
     // fallback if DB unavailable during static build
   }
@@ -135,6 +139,7 @@ export default async function RootLayout({
             shortArea: storeShortArea,
             address: storeAddress,
             phone: storePhone,
+            facebookUrl: storeFacebookUrl,
           }}
         >
           {children}

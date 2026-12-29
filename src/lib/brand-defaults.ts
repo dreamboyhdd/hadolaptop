@@ -5,6 +5,7 @@ export interface BrandConfigFields {
   tagline: string;
   phone: string;
   zaloUrl: string;
+  facebookUrl: string;
   supportEmail: string;
   address: string;
   googleMapUrl: string;
@@ -24,6 +25,7 @@ export const DEFAULT_BRAND: BrandConfigFields = {
   tagline: "Máy Chất, Giá Mềm, Chiến Game Êm",
   phone: "0817762211",
   zaloUrl: "https://zalo.me/0817762211",
+  facebookUrl: "https://www.facebook.com/profile.php?id=100009512213400",
   supportEmail: "",
   address: "30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình",
   googleMapUrl: "https://maps.app.goo.gl/NAfvD5RhbU7hehMy9",

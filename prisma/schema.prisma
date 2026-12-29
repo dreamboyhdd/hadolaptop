@@ -152,6 +152,7 @@ model SiteSetting {
   tagline                   String   @default("Máy Chất, Giá Mềm, Chiến Game Êm")
   phone                     String   @default("0817762211")
   zaloUrl                   String   @default("https://zalo.me/0817762211")
+  facebookUrl               String   @default("https://www.facebook.com/profile.php?id=100009512213400")
   supportEmail              String   @default("")
   address                   String   @default("30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình")
   googleMapUrl              String   @default("https://maps.app.goo.gl/NAfvD5RhbU7hehMy9")

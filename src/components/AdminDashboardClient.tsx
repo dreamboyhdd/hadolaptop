@@ -219,6 +219,7 @@ interface SettingRow {
   tagline: string;
   phone: string;
   zaloUrl: string;
+  facebookUrl?: string;
   supportEmail?: string;
   address: string;
   googleMapUrl: string;
@@ -797,6 +798,7 @@ export function AdminDashboardClient({
     tagline: initialSetting?.tagline || DEFAULT_BRAND.tagline,
     phone: initialSetting?.phone || DEFAULT_BRAND.phone,
     zaloUrl: initialSetting?.zaloUrl || DEFAULT_BRAND.zaloUrl,
+    facebookUrl: initialSetting?.facebookUrl ?? DEFAULT_BRAND.facebookUrl,
     supportEmail: initialSetting?.supportEmail ?? DEFAULT_BRAND.supportEmail,
     address: initialSetting?.address || DEFAULT_BRAND.address,
     googleMapUrl: initialSetting?.googleMapUrl || DEFAULT_BRAND.googleMapUrl,
@@ -2355,6 +2357,7 @@ export function AdminDashboardClient({
               tagline: setting.tagline,
               phone: setting.phone,
               zaloUrl: setting.zaloUrl,
+              facebookUrl: setting.facebookUrl || "",
               supportEmail: setting.supportEmail || "",
               address: setting.address,
               googleMapUrl: setting.googleMapUrl,

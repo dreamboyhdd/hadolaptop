@@ -238,6 +238,32 @@ export function AdminBrandingAndSeoPanel({
           </div>
 
           <div className="lg:col-span-4">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label className="font-hud text-xs text-[var(--muted)]">
+                Link Facebook cửa hàng
+              </label>
+              {setting.facebookUrl?.trim() && (
+                <a
+                  href={setting.facebookUrl.trim()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-0.5 font-hud text-[10px] font-bold text-[var(--cyan)] hover:underline"
+                >
+                  Mở kiểm tra
+                  <ExternalLink className="h-2.5 w-2.5" />
+                </a>
+              )}
+            </div>
+            <input
+              type="url"
+              value={setting.facebookUrl || ""}
+              onChange={(e) => onChangeSetting({ facebookUrl: e.target.value })}
+              placeholder="https://www.facebook.com/..."
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text)]"
+            />
+          </div>
+
+          <div className="lg:col-span-4">
             <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
               Email hỗ trợ (hiển thị / khôi phục MK)
             </label>
@@ -250,7 +276,7 @@ export function AdminBrandingAndSeoPanel({
             />
           </div>
 
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-8">
             <label className="mb-1 block font-hud text-xs text-[var(--muted)]">
               Địa chỉ cửa hàng đầy đủ *
             </label>

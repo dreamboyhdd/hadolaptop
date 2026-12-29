@@ -77,6 +77,7 @@ interface LaptopDetailClientProps {
   setting: {
     phone: string;
     zaloUrl: string;
+    facebookUrl?: string;
     address: string;
     workingHours?: string;
     googleMapUrl: string;
@@ -995,14 +996,26 @@ export function LaptopActionBox({
                   {setting.workingHours ? ` (${setting.workingHours})` : ""}
                 </span>
               </div>
-              <a
-                href={setting.googleMapUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="shrink-0 font-hud text-[11px] font-bold text-cyan-300 hover:underline"
-              >
-                Xem Map →
-              </a>
+              <div className="flex shrink-0 items-center gap-2.5">
+                {setting.facebookUrl?.trim() && (
+                  <a
+                    href={setting.facebookUrl.trim()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-hud text-[11px] font-bold text-[var(--fb-text)] hover:underline"
+                  >
+                    Facebook →
+                  </a>
+                )}
+                <a
+                  href={setting.googleMapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-hud text-[11px] font-bold text-cyan-300 hover:underline"
+                >
+                  Xem Map →
+                </a>
+              </div>
             </div>
           </div>
         </div>

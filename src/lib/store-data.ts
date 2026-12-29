@@ -222,6 +222,7 @@ export const getStoreShellData = cache(async () => {
     tagline: rawSetting?.tagline || DEFAULT_BRAND.tagline,
     phone: rawSetting?.phone || DEFAULT_BRAND.phone,
     zaloUrl: rawSetting?.zaloUrl || `https://zalo.me/${rawSetting?.phone || DEFAULT_BRAND.phone}`,
+    facebookUrl: rawSetting?.facebookUrl ?? DEFAULT_BRAND.facebookUrl,
     supportEmail: rawSetting?.supportEmail || "",
     address,
     googleMapUrl: rawSetting?.googleMapUrl || DEFAULT_BRAND.googleMapUrl,

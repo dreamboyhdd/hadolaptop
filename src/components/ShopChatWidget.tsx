@@ -814,6 +814,29 @@ export function ShopChatWidget() {
               </span>
             </a>
 
+            {brand.facebookUrl?.trim() && (
+              <a
+                href={brand.facebookUrl.trim()}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Mở Facebook cửa hàng"
+                title="Facebook cửa hàng"
+                className="flex h-9 w-9 2xl:h-auto 2xl:w-[50px] flex-col items-center justify-center gap-0.5 rounded-xl 2xl:py-1.5 text-[var(--fb-text)] hover:bg-[var(--fb-bg)] transition-colors"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="h-4 w-4"
+                  aria-hidden="true"
+                >
+                  <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
+                </svg>
+                <span className="hidden 2xl:inline font-hud text-[9.5px] font-bold uppercase tracking-tight">
+                  FB
+                </span>
+              </a>
+            )}
+
             <a
               href={`tel:${phoneDigits}`}
               aria-label={`Gọi hotline ${brand.phone || "0817762211"}`}
