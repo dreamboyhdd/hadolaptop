@@ -31,6 +31,7 @@ export interface StoreBrandContext {
   address: string;
   phone: string;
   facebookUrl?: string;
+  turnstileSiteKey?: string;
 }
 
 export interface CartUpgradeItem {
@@ -141,6 +142,7 @@ const DEFAULT_BRAND_CONTEXT: StoreBrandContext = {
   address: DEFAULT_BRAND.address,
   phone: DEFAULT_BRAND.phone,
   facebookUrl: DEFAULT_BRAND.facebookUrl,
+  turnstileSiteKey: "",
 };
 
 export function StoreProvider({

@@ -15,7 +15,7 @@ import {
 import { toast } from "sonner";
 import { Select } from "antd";
 import { useStore } from "./StoreProvider";
-import { TurnstileWidget, isTurnstileClientEnabled } from "./TurnstileWidget";
+import { TurnstileWidget, useTurnstileEnabled } from "./TurnstileWidget";
 import {
   AppointmentDatePicker,
   formatAppointmentDateVi,
@@ -72,6 +72,7 @@ export function AppointmentClient({
   const [laptopId, setLaptopId] = useState(initialLaptopId);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const turnstileEnabled = useTurnstileEnabled();
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [created, setCreated] = useState<{
@@ -93,7 +94,7 @@ export function AppointmentClient({
       toast.error("Vui lòng chọn ngày hẹn.");
       return;
     }
-    if (isTurnstileClientEnabled() && !turnstileToken) {
+    if (turnstileEnabled && !turnstileToken) {
       toast.error("Vui lòng hoàn tất xác minh bảo mật trước khi đặt lịch.");
       return;
     }
@@ -424,7 +425,7 @@ export function AppointmentClient({
 
             <button
               type="submit"
-              disabled={submitting || (isTurnstileClientEnabled() && !turnstileToken)}
+              disabled={submitting || (turnstileEnabled && !turnstileToken)}
               className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-6 py-3 text-sm font-extrabold disabled:opacity-50"
             >
               {submitting ? (

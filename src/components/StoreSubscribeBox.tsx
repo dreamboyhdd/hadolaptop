@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { BellRing, Check, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
-import { TurnstileWidget, isTurnstileClientEnabled } from "./TurnstileWidget";
+import { TurnstileWidget, useTurnstileEnabled } from "./TurnstileWidget";
 
 const TOPIC_OPTIONS = [
   { key: "NEW_LAPTOP", label: "Máy mới" },
@@ -24,6 +24,7 @@ export function StoreSubscribeBox() {
   const [phone, setPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  const turnstileEnabled = useTurnstileEnabled();
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileReset, setTurnstileReset] = useState(0);
 
@@ -51,7 +52,7 @@ export function StoreSubscribeBox() {
       return;
     }
 
-    if (isTurnstileClientEnabled() && !turnstileToken) {
+    if (turnstileEnabled && !turnstileToken) {
       toast.error("Vui lòng hoàn tất xác minh bảo mật trước khi đăng ký");
       return;
     }
@@ -190,7 +191,7 @@ export function StoreSubscribeBox() {
             )}
             <button
               type="submit"
-              disabled={submitting || (isTurnstileClientEnabled() && !turnstileToken)}
+              disabled={submitting || (turnstileEnabled && !turnstileToken)}
               className="hud-btn-gold hud-chamfer-sm h-8 shrink-0 px-3 font-hud text-[11px] font-extrabold uppercase whitespace-nowrap disabled:opacity-60 cursor-pointer"
             >
               {submitting ? "..." : "Đăng ký"}

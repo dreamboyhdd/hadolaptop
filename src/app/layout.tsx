@@ -130,6 +130,11 @@ export default async function RootLayout({
     // fallback if DB unavailable during static build
   }
 
+  const turnstileSiteKey =
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
+    process.env.TURNSTILE_SITE_KEY?.trim() ||
+    "";
+
   return (
     <html lang="vi" data-theme="dark" suppressHydrationWarning>
       <body className={`${inter.variable} ${jetbrainsMono.variable} antialiased min-h-screen`}>
@@ -140,6 +145,7 @@ export default async function RootLayout({
             address: storeAddress,
             phone: storePhone,
             facebookUrl: storeFacebookUrl,
+            turnstileSiteKey,
           }}
         >
           {children}

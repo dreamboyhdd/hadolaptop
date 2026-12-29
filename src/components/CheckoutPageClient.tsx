@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { SmartMedia } from "./SmartMedia";
-import { TurnstileWidget, isTurnstileClientEnabled } from "./TurnstileWidget";
+import { TurnstileWidget, useTurnstileEnabled } from "./TurnstileWidget";
 import { RhfInput, RhfTextArea } from "./FormFields";
 import { formatVnd } from "@/lib/format";
 import { buildVietQrUrl, getPaymentStatusMeta } from "@/lib/payment";
@@ -118,6 +118,7 @@ export function CheckoutPageClient({
   const [reportingPayment, setReportingPayment] = useState(false);
   const [couponInput, setCouponInput] = useState("");
   const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const turnstileEnabled = useTurnstileEnabled();
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [appliedCoupon, setAppliedCoupon] = useState<{
@@ -213,7 +214,7 @@ export function CheckoutPageClient({
       return;
     }
 
-    if (isTurnstileClientEnabled() && !turnstileToken) {
+    if (turnstileEnabled && !turnstileToken) {
       const msg = "Vui lòng hoàn tất xác minh bảo mật chống bot trước khi đặt hàng.";
       setError(msg);
       toast.error(msg);
@@ -1214,7 +1215,7 @@ export function CheckoutPageClient({
                 type="submit"
                 disabled={
                   form.formState.isSubmitting ||
-                  (isTurnstileClientEnabled() && !turnstileToken)
+                  (turnstileEnabled && !turnstileToken)
                 }
                 className="hud-btn-gold hud-chamfer-sm flex w-full items-center justify-center gap-2 px-4 py-3.5 text-sm font-extrabold disabled:opacity-60"
               >

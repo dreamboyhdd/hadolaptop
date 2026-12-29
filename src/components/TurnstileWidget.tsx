@@ -29,10 +29,15 @@ declare global {
   }
 }
 
-const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || "";
+const BUILD_TIME_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || "";
+
+export function useTurnstileEnabled(): boolean {
+  const { brand } = useStore();
+  return Boolean(brand.turnstileSiteKey?.trim() || BUILD_TIME_SITE_KEY);
+}
 
 export function isTurnstileClientEnabled(): boolean {
-  return Boolean(SITE_KEY);
+  return Boolean(BUILD_TIME_SITE_KEY);
 }
 
 interface TurnstileWidgetProps {
@@ -45,7 +50,7 @@ interface TurnstileWidgetProps {
 
 /**
  * Widget xác minh chống bot Cloudflare Turnstile (render tường minh).
- * Tự ẩn hoàn toàn khi chưa cấu hình NEXT_PUBLIC_TURNSTILE_SITE_KEY.
+ * Đọc sitekey động từ runtime server env (hoặc build-time env); tự ẩn khi chưa cấu hình.
  */
 export function TurnstileWidget({
   action,
@@ -54,18 +59,19 @@ export function TurnstileWidget({
   compact = false,
   className = "",
 }: TurnstileWidgetProps) {
-  const { theme } = useStore();
+  const { theme, brand } = useStore();
+  const siteKey = brand.turnstileSiteKey?.trim() || BUILD_TIME_SITE_KEY;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<TurnstileWidgetId | null>(null);
   const callbackRef = useRef(onTokenChange);
   callbackRef.current = onTokenChange;
 
   const renderWidget = useCallback(() => {
-    if (!SITE_KEY || !containerRef.current || !window.turnstile) return;
+    if (!siteKey || !containerRef.current || !window.turnstile) return;
     if (widgetIdRef.current !== null) return;
 
     widgetIdRef.current = window.turnstile.render(containerRef.current, {
-      sitekey: SITE_KEY,
+      sitekey: siteKey,
       action,
       theme: theme === "light" ? "light" : "dark",
       size: compact ? "compact" : "normal",
@@ -73,10 +79,10 @@ export function TurnstileWidget({
       "expired-callback": () => callbackRef.current(""),
       "error-callback": () => callbackRef.current(""),
     });
-  }, [action, compact, theme]);
+  }, [action, compact, siteKey, theme]);
 
   useEffect(() => {
-    if (!SITE_KEY) return;
+    if (!siteKey) return;
     if (window.turnstile) {
       renderWidget();
     }
@@ -90,10 +96,10 @@ export function TurnstileWidget({
         widgetIdRef.current = null;
       }
     };
-  }, [renderWidget]);
+  }, [renderWidget, siteKey]);
 
   useEffect(() => {
-    if (!SITE_KEY || resetSignal === 0) return;
+    if (!siteKey || resetSignal === 0) return;
     if (widgetIdRef.current !== null && window.turnstile) {
       try {
         window.turnstile.reset(widgetIdRef.current);
@@ -102,9 +108,9 @@ export function TurnstileWidget({
       }
       callbackRef.current("");
     }
-  }, [resetSignal]);
+  }, [resetSignal, siteKey]);
 
-  if (!SITE_KEY) return null;
+  if (!siteKey) return null;
 
   return (
     <div className={className}>

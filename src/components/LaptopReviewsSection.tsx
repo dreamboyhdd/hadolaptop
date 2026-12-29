@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { formatDateTimeVi, parseJsonSafe } from "@/lib/format";
 import { ChatImageBubble } from "./ChatImageBubble";
 import { useStore } from "./StoreProvider";
-import { TurnstileWidget, isTurnstileClientEnabled } from "./TurnstileWidget";
+import { TurnstileWidget, useTurnstileEnabled } from "./TurnstileWidget";
 
 export interface LaptopReviewItem {
   id: string;
@@ -49,6 +49,7 @@ export function LaptopReviewsSection({
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const turnstileEnabled = useTurnstileEnabled();
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileReset, setTurnstileReset] = useState(0);
 
@@ -100,7 +101,7 @@ export function LaptopReviewsSection({
       return;
     }
 
-    if (isTurnstileClientEnabled() && !turnstileToken) {
+    if (turnstileEnabled && !turnstileToken) {
       toast.error("Vui lòng hoàn tất xác minh bảo mật trước khi gửi.");
       return;
     }
@@ -267,7 +268,7 @@ export function LaptopReviewsSection({
 
             <button
               type="submit"
-              disabled={submitting || (isTurnstileClientEnabled() && !turnstileToken)}
+              disabled={submitting || (turnstileEnabled && !turnstileToken)}
               className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold disabled:opacity-50"
             >
               {submitting ? (

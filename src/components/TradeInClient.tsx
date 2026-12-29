@@ -30,7 +30,7 @@ import {
   type TradeInConditionGrade,
 } from "@/lib/trade-in-estimate";
 import { useStore } from "./StoreProvider";
-import { TurnstileWidget, isTurnstileClientEnabled } from "./TurnstileWidget";
+import { TurnstileWidget, useTurnstileEnabled } from "./TurnstileWidget";
 
 export interface TargetLaptopOption {
   id: string;
@@ -128,6 +128,7 @@ export function TradeInClient({
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const turnstileEnabled = useTurnstileEnabled();
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [submittedRecord, setSubmittedRecord] = useState<{
@@ -242,7 +243,7 @@ export function TradeInClient({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isTurnstileClientEnabled() && !turnstileToken) {
+    if (turnstileEnabled && !turnstileToken) {
       toast.error("Vui lòng hoàn tất xác minh bảo mật trước khi gửi.");
       return;
     }
@@ -904,7 +905,7 @@ export function TradeInClient({
 
             <button
               type="submit"
-              disabled={submitting || (isTurnstileClientEnabled() && !turnstileToken)}
+              disabled={submitting || (turnstileEnabled && !turnstileToken)}
               className="hud-btn-gold hud-chamfer-sm flex w-full items-center justify-center gap-2 py-3 text-sm font-extrabold disabled:opacity-50"
             >
               {submitting ? (
