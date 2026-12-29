@@ -482,3 +482,19 @@ model PushSubscription {
 
   @@index([role])
 }
+
+// Internal tables created by Litestream continuous SQLite replication
+model LitestreamSeq {
+  id  Int  @id
+  seq Int?
+
+  @@map("_litestream_seq")
+  @@ignore
+}
+
+model LitestreamLock {
+  id Int?
+
+  @@map("_litestream_lock")
+  @@ignore
+}
