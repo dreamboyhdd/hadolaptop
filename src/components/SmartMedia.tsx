@@ -14,6 +14,9 @@ interface SmartMediaProps {
   priority?: boolean;
 }
 
+// In-memory set of image URLs already loaded in this browser session so Back/Forward renders instantly without skeleton flash
+const loadedImageUrlCache = new Set<string>();
+
 /**
  * Hiển thị ảnh từ CDN kèm hiệu ứng Skeleton Shimmer mượt khi đang tải.
  * Nếu chưa có ảnh hoặc tải lỗi, hiển thị khối Cyberpunk placeholder.
@@ -29,17 +32,26 @@ export function SmartMedia({
   priority = false,
 }: SmartMediaProps) {
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(() =>
+    src && loadedImageUrlCache.has(src) ? src : null
+  );
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  const isLoaded = Boolean(src && loadedSrc === src);
+  const isLoaded = Boolean(
+    src && (loadedSrc === src || loadedImageUrlCache.has(src))
+  );
   const isFailed = Boolean(src && failedSrc === src);
 
   useEffect(() => {
     if (!src) return;
+    if (loadedImageUrlCache.has(src)) {
+      setLoadedSrc(src);
+      return;
+    }
     const img = imgRef.current;
     if (img && img.complete) {
       if (img.naturalWidth > 0) {
+        loadedImageUrlCache.add(src);
         setLoadedSrc(src);
       } else {
         setFailedSrc(src);
@@ -71,9 +83,12 @@ export function SmartMedia({
           loading={priority ? "eager" : "lazy"}
           decoding={priority ? "sync" : "async"}
           fetchPriority={priority ? "high" : "auto"}
-          onLoad={() => setLoadedSrc(src)}
+          onLoad={() => {
+            loadedImageUrlCache.add(src);
+            setLoadedSrc(src);
+          }}
           onError={() => setFailedSrc(src)}
-          className={`h-full w-full transition-all duration-300 select-none ${
+          className={`h-full w-full transition-all duration-200 select-none ${
             isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.01]"
           } ${
             fit === "contain"
