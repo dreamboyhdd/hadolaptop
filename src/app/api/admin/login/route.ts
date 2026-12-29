@@ -3,7 +3,8 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { ADMIN_COOKIE_NAME, signAdminToken } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/turnstile";
 import { normalizeAdminRole } from "@/lib/admin-rbac";
 
 const loginSchema = z.object({
@@ -13,8 +14,8 @@ const loginSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!checkRateLimit(`admin-login:${ip}`, 10, 5 * 60 * 1000)) {
+  const ip = getClientIp(req);
+  if (!(await checkRateLimitAsync(`admin-login:${ip}`, 10, 5 * 60 * 1000))) {
     return NextResponse.json(
       { error: "Quá nhiều lần thử đăng nhập. Vui lòng đợi 5 phút." },
       { status: 429 }

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/turnstile";
 
 function maskName(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -10,6 +12,14 @@ function maskName(name: string): string {
 }
 
 export async function GET(req: NextRequest) {
+  const ip = getClientIp(req);
+  if (!(await checkRateLimitAsync(`warranty_lookup:${ip}`, 20, 5 * 60 * 1000))) {
+    return NextResponse.json(
+      { error: "Bạn tra cứu bảo hành quá nhanh. Vui lòng đợi ít phút." },
+      { status: 429 }
+    );
+  }
+
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
   if (q.length < 4) {
     return NextResponse.json(

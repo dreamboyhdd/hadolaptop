@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { Select } from "antd";
 import { useStore } from "./StoreProvider";
+import { TurnstileWidget, isTurnstileClientEnabled } from "./TurnstileWidget";
 import {
   AppointmentDatePicker,
   formatAppointmentDateVi,
@@ -71,6 +72,8 @@ export function AppointmentClient({
   const [laptopId, setLaptopId] = useState(initialLaptopId);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [created, setCreated] = useState<{
     scheduledDate: string;
     timeSlot: string;
@@ -90,6 +93,10 @@ export function AppointmentClient({
       toast.error("Vui lòng chọn ngày hẹn.");
       return;
     }
+    if (isTurnstileClientEnabled() && !turnstileToken) {
+      toast.error("Vui lòng hoàn tất xác minh bảo mật trước khi đặt lịch.");
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch("/api/appointments", {
@@ -103,6 +110,7 @@ export function AppointmentClient({
           timeSlot,
           laptopId: type === "VIEW_LAPTOP" ? laptopId : "",
           note,
+          turnstileToken,
         }),
       });
       const data = await res.json();
@@ -116,6 +124,7 @@ export function AppointmentClient({
       toast.error("Lỗi kết nối máy chủ.");
     } finally {
       setSubmitting(false);
+      setTurnstileReset((v) => v + 1);
     }
   };
 
@@ -395,6 +404,12 @@ export function AppointmentClient({
             />
           </div>
 
+          <TurnstileWidget
+            action="appointment"
+            onTokenChange={setTurnstileToken}
+            resetSignal={turnstileReset}
+          />
+
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border)]">
             <div className="text-xs text-[var(--muted)] space-y-0.5">
               <div className="flex items-center gap-1.5">
@@ -409,7 +424,7 @@ export function AppointmentClient({
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (isTurnstileClientEnabled() && !turnstileToken)}
               className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-2 px-6 py-3 text-sm font-extrabold disabled:opacity-50"
             >
               {submitting ? (

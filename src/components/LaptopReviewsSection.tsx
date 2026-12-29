@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { formatDateTimeVi, parseJsonSafe } from "@/lib/format";
 import { ChatImageBubble } from "./ChatImageBubble";
 import { useStore } from "./StoreProvider";
+import { TurnstileWidget, isTurnstileClientEnabled } from "./TurnstileWidget";
 
 export interface LaptopReviewItem {
   id: string;
@@ -48,6 +49,8 @@ export function LaptopReviewsSection({
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const avgRating =
     reviews.length > 0
@@ -97,6 +100,11 @@ export function LaptopReviewsSection({
       return;
     }
 
+    if (isTurnstileClientEnabled() && !turnstileToken) {
+      toast.error("Vui lòng hoàn tất xác minh bảo mật trước khi gửi.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/reviews", {
@@ -109,6 +117,7 @@ export function LaptopReviewsSection({
           rating,
           comment: comment.trim(),
           photoUrls,
+          turnstileToken,
         }),
       });
       const data = await res.json();
@@ -126,6 +135,7 @@ export function LaptopReviewsSection({
       toast.error("Lỗi kết nối máy chủ.");
     } finally {
       setSubmitting(false);
+      setTurnstileReset((v) => v + 1);
     }
   };
 
@@ -248,9 +258,16 @@ export function LaptopReviewsSection({
               ))}
             </div>
 
+            <TurnstileWidget
+              action="review"
+              onTokenChange={setTurnstileToken}
+              resetSignal={turnstileReset}
+              compact
+            />
+
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (isTurnstileClientEnabled() && !turnstileToken)}
               className="hud-btn-gold hud-chamfer-sm inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold disabled:opacity-50"
             >
               {submitting ? (

@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
 import { formatVnd, sanitizeStringsDeep } from "@/lib/format";
 import { enqueueJob } from "@/lib/job-queue";
+import { getClientIp, verifyTurnstileToken } from "@/lib/turnstile";
 import {
   CHARGER_TYPE_LABELS,
   estimateTradeInRange,
@@ -39,6 +40,8 @@ const tradeInSchema = z.object({
   targetLaptopId: z.string().trim().optional().default(""),
   note: z.string().trim().max(600).optional().default(""),
   imageUrls: z.array(z.string()).max(15).optional().default([]),
+  websiteTrap: z.string().optional(),
+  turnstileToken: z.string().optional(),
 });
 
 export async function GET() {
@@ -54,8 +57,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!checkRateLimit(`tradein:${ip}`, 10, 10 * 60 * 1000)) {
+  const ip = getClientIp(req);
+  if (!(await checkRateLimitAsync(`tradein:${ip}`, 10, 10 * 60 * 1000))) {
     return NextResponse.json(
       { error: "Bạn gửi quá nhiều yêu cầu định giá. Vui lòng đợi ít phút." },
       { status: 429 }
@@ -68,6 +71,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Thông tin chưa hợp lệ" },
       { status: 400 }
+    );
+  }
+
+  if (parsed.data.websiteTrap && parsed.data.websiteTrap.trim() !== "") {
+    return NextResponse.json({ error: "Yêu cầu không hợp lệ" }, { status: 400 });
+  }
+
+  const turnstile = await verifyTurnstileToken({
+    token: parsed.data.turnstileToken,
+    expectedAction: "trade_in",
+    clientIp: ip,
+  });
+  if (!turnstile.ok) {
+    return NextResponse.json(
+      { error: turnstile.error || "Xác minh bảo mật thất bại." },
+      { status: 403 }
     );
   }
 

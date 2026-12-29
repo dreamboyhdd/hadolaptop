@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession, getCustomerSession } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
 import { invalidateLaptopsCache } from "@/lib/store-data";
 import { enqueueJob } from "@/lib/job-queue";
+import { getClientIp, verifyTurnstileToken } from "@/lib/turnstile";
 import { parseJsonSafe } from "@/lib/format";
 import { computeCouponDiscount } from "@/lib/coupon";
 import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
@@ -25,6 +26,7 @@ const createOrderSchema = z.object({
   couponCode: z.string().trim().max(40).optional().default(""),
   note: z.string().trim().max(500).default(""),
   websiteTrap: z.string().optional(), // honeypot chống bot
+  turnstileToken: z.string().optional(),
   items: z
     .array(
       z.object({
@@ -66,8 +68,8 @@ export async function POST(req: NextRequest) {
   const storePhone = setting?.phone || DEFAULT_BRAND.phone;
   const storeAddress = setting?.address || DEFAULT_BRAND.address;
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!checkRateLimit(`order:${ip}`, 8, 10 * 60 * 1000)) {
+  const ip = getClientIp(req);
+  if (!(await checkRateLimitAsync(`order:${ip}`, 8, 10 * 60 * 1000))) {
     return NextResponse.json(
       { error: `Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau vài phút hoặc gọi ${storePhone}.` },
       { status: 429 }
@@ -87,6 +89,18 @@ export async function POST(req: NextRequest) {
   const data = parsed.data;
   if (data.websiteTrap) {
     return NextResponse.json({ error: "Yêu cầu bị từ chối." }, { status: 400 });
+  }
+
+  const turnstile = await verifyTurnstileToken({
+    token: data.turnstileToken,
+    expectedAction: "order",
+    clientIp: ip,
+  });
+  if (!turnstile.ok) {
+    return NextResponse.json(
+      { error: turnstile.error || "Xác minh bảo mật thất bại." },
+      { status: 403 }
+    );
   }
 
   if (

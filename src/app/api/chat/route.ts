@@ -5,7 +5,8 @@ import { getCustomerSession } from "@/lib/auth";
 import { sanitizeStringsDeep } from "@/lib/format";
 import { enqueueJob } from "@/lib/job-queue";
 import { emitAdminChatEvent, emitConversationMessage } from "@/lib/chat-bus";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/turnstile";
 import { generateShopAiReply, isDirectShopIntent } from "@/lib/chat-ai";
 
 const TELEGRAM_COOLDOWN_MS = 45_000;
@@ -72,12 +73,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+  const ip = getClientIp(req);
 
-  if (!checkRateLimit(`chat_ip:${ip}`, 15, 60_000)) {
+  if (!(await checkRateLimitAsync(`chat_ip:${ip}`, 15, 60_000))) {
     return NextResponse.json(
       { error: "Bạn nhắn tin quá nhanh. Vui lòng đợi ít giây rồi thử lại." },
       { status: 429 }
@@ -98,7 +96,7 @@ export async function POST(req: NextRequest) {
 
   const data = sanitizeStringsDeep(parsed.data);
 
-  if (!checkRateLimit(`chat_token:${data.visitorToken}`, 12, 60_000)) {
+  if (!(await checkRateLimitAsync(`chat_token:${data.visitorToken}`, 12, 60_000))) {
     return NextResponse.json(
       { error: "Bạn gửi tin nhắn hơi nhanh, vui lòng đợi một chút nhé." },
       { status: 429 }

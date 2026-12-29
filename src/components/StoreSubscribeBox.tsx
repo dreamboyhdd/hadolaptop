@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { BellRing, Check, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import { TurnstileWidget, isTurnstileClientEnabled } from "./TurnstileWidget";
 
 const TOPIC_OPTIONS = [
   { key: "NEW_LAPTOP", label: "Máy mới" },
@@ -23,6 +24,8 @@ export function StoreSubscribeBox() {
   const [phone, setPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const toggleTopic = (key: TopicKey) => {
     setTopics((prev) =>
@@ -48,6 +51,11 @@ export function StoreSubscribeBox() {
       return;
     }
 
+    if (isTurnstileClientEnabled() && !turnstileToken) {
+      toast.error("Vui lòng hoàn tất xác minh bảo mật trước khi đăng ký");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/stock-alerts", {
@@ -60,6 +68,7 @@ export function StoreSubscribeBox() {
           customerPhone: phone.trim(),
           alertType: topics[0] || "NEW_LAPTOP",
           alertTypes: topics,
+          turnstileToken,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -75,6 +84,7 @@ export function StoreSubscribeBox() {
       toast.error("Lỗi kết nối máy chủ");
     } finally {
       setSubmitting(false);
+      setTurnstileReset((v) => v + 1);
     }
   };
 
@@ -180,12 +190,19 @@ export function StoreSubscribeBox() {
             )}
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (isTurnstileClientEnabled() && !turnstileToken)}
               className="hud-btn-gold hud-chamfer-sm h-8 shrink-0 px-3 font-hud text-[11px] font-extrabold uppercase whitespace-nowrap disabled:opacity-60 cursor-pointer"
             >
               {submitting ? "..." : "Đăng ký"}
             </button>
           </div>
+          <TurnstileWidget
+            action="stock_alert"
+            onTokenChange={setTurnstileToken}
+            resetSignal={turnstileReset}
+            compact
+            className="pt-1"
+          />
         </form>
       )}
     </div>

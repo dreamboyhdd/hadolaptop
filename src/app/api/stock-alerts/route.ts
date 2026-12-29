@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep } from "@/lib/format";
 import { enqueueJob } from "@/lib/job-queue";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
+import { getClientIp, verifyTurnstileToken } from "@/lib/turnstile";
 
 const ALERT_TYPES = ["BACK_IN_STOCK", "PRICE_DROP", "NEW_LAPTOP", "FLASH_SALE"] as const;
 
@@ -24,6 +26,8 @@ const createAlertSchema = z
     alertType: z.enum(ALERT_TYPES).default("PRICE_DROP"),
     alertTypes: z.array(z.enum(ALERT_TYPES)).optional(),
     note: z.string().trim().max(300).optional().default(""),
+    websiteTrap: z.string().optional(),
+    turnstileToken: z.string().optional(),
   })
   .superRefine((val, ctx) => {
     const needEmail = val.notifyChannel === "EMAIL" || val.notifyChannel === "BOTH";
@@ -56,12 +60,36 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  if (!(await checkRateLimitAsync(`stock_alert:${ip}`, 8, 10 * 60 * 1000))) {
+    return NextResponse.json(
+      { error: "Bạn gửi đăng ký quá nhanh. Vui lòng thử lại sau ít phút." },
+      { status: 429 }
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = createAlertSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Thông tin đăng ký không hợp lệ" },
       { status: 400 }
+    );
+  }
+
+  if (parsed.data.websiteTrap && parsed.data.websiteTrap.trim() !== "") {
+    return NextResponse.json({ error: "Yêu cầu không hợp lệ" }, { status: 400 });
+  }
+
+  const turnstile = await verifyTurnstileToken({
+    token: parsed.data.turnstileToken,
+    expectedAction: "stock_alert",
+    clientIp: ip,
+  });
+  if (!turnstile.ok) {
+    return NextResponse.json(
+      { error: turnstile.error || "Xác minh bảo mật thất bại." },
+      { status: 403 }
     );
   }
 

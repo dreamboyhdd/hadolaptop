@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession, getCustomerSession } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
 import { sanitizeStringsDeep } from "@/lib/format";
 import { enqueueJob } from "@/lib/job-queue";
+import { getClientIp, verifyTurnstileToken } from "@/lib/turnstile";
 
 const appointmentSchema = z.object({
   type: z.enum(["VIEW_LAPTOP", "REPAIR_SERVICE"]).default("VIEW_LAPTOP"),
@@ -17,6 +18,8 @@ const appointmentSchema = z.object({
   timeSlot: z.string().trim().min(3, "Vui lòng chọn khung giờ").max(40),
   laptopId: z.string().trim().optional().default(""),
   note: z.string().trim().max(500).optional().default(""),
+  websiteTrap: z.string().optional(),
+  turnstileToken: z.string().optional(),
 });
 
 export async function GET() {
@@ -31,8 +34,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!checkRateLimit(`appt:${ip}`, 10, 10 * 60 * 1000)) {
+  const ip = getClientIp(req);
+  if (!(await checkRateLimitAsync(`appt:${ip}`, 10, 10 * 60 * 1000))) {
     return NextResponse.json(
       { error: "Bạn đặt lịch quá nhiều lần. Vui lòng đợi ít phút." },
       { status: 429 }
@@ -45,6 +48,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Thông tin đặt lịch chưa đúng" },
       { status: 400 }
+    );
+  }
+
+  if (parsed.data.websiteTrap && parsed.data.websiteTrap.trim() !== "") {
+    return NextResponse.json({ error: "Yêu cầu không hợp lệ" }, { status: 400 });
+  }
+
+  const turnstile = await verifyTurnstileToken({
+    token: parsed.data.turnstileToken,
+    expectedAction: "appointment",
+    clientIp: ip,
+  });
+  if (!turnstile.ok) {
+    return NextResponse.json(
+      { error: turnstile.error || "Xác minh bảo mật thất bại." },
+      { status: 403 }
     );
   }
 

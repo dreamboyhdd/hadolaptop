@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession, getCustomerSession } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
 import { sanitizeStringsDeep } from "@/lib/format";
+import { getClientIp, verifyTurnstileToken } from "@/lib/turnstile";
 
 const reviewSchema = z.object({
   laptopId: z.string().min(1),
@@ -12,6 +13,8 @@ const reviewSchema = z.object({
   rating: z.coerce.number().int().min(1).max(5).default(5),
   comment: z.string().trim().min(5, "Vui lòng nhập nhận xét (tối thiểu 5 ký tự)").max(1000),
   photoUrls: z.array(z.string()).max(4).optional().default([]),
+  websiteTrap: z.string().optional(),
+  turnstileToken: z.string().optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -55,8 +58,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!checkRateLimit(`review:${ip}`, 8, 10 * 60 * 1000)) {
+  const ip = getClientIp(req);
+  if (!(await checkRateLimitAsync(`review:${ip}`, 8, 10 * 60 * 1000))) {
     return NextResponse.json(
       { error: "Bạn gửi đánh giá quá nhanh. Vui lòng đợi ít phút." },
       { status: 429 }
@@ -69,6 +72,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Nội dung đánh giá không hợp lệ" },
       { status: 400 }
+    );
+  }
+
+  if (parsed.data.websiteTrap && parsed.data.websiteTrap.trim() !== "") {
+    return NextResponse.json({ error: "Yêu cầu không hợp lệ" }, { status: 400 });
+  }
+
+  const turnstile = await verifyTurnstileToken({
+    token: parsed.data.turnstileToken,
+    expectedAction: "review",
+    clientIp: ip,
+  });
+  if (!turnstile.ok) {
+    return NextResponse.json(
+      { error: turnstile.error || "Xác minh bảo mật thất bại." },
+      { status: 403 }
     );
   }
 

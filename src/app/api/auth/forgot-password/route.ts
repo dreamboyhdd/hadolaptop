@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/turnstile";
 import { sendPasswordResetEmail } from "@/lib/mailer";
 
 const forgotSchema = z.object({
@@ -10,8 +11,8 @@ const forgotSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!checkRateLimit(`forgot-pwd:${ip}`, 6, 15 * 60 * 1000)) {
+  const ip = getClientIp(req);
+  if (!(await checkRateLimitAsync(`forgot-pwd:${ip}`, 6, 15 * 60 * 1000))) {
     return NextResponse.json(
       { error: "Bạn gửi yêu cầu quá nhiều lần. Vui lòng đợi 15 phút." },
       { status: 429 }

@@ -3,7 +3,8 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { signCustomerToken, USER_COOKIE_NAME } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/turnstile";
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, "Vui lòng nhập họ tên (ít nhất 2 ký tự)").max(100),
@@ -18,8 +19,8 @@ const registerSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!checkRateLimit(`user-reg:${ip}`, 10, 10 * 60 * 1000)) {
+  const ip = getClientIp(req);
+  if (!(await checkRateLimitAsync(`user-reg:${ip}`, 10, 10 * 60 * 1000))) {
     return NextResponse.json(
       { error: "Bạn thao tác quá nhanh. Vui lòng thử lại sau vài phút." },
       { status: 429 }

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/turnstile";
 
 const lookupSchema = z
   .object({
@@ -32,8 +33,8 @@ function buildPhoneVariants(rawPhone: string): string[] {
 }
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!checkRateLimit(`order_lookup:${ip}`, 20, 5 * 60 * 1000)) {
+  const ip = getClientIp(req);
+  if (!(await checkRateLimitAsync(`order_lookup:${ip}`, 20, 5 * 60 * 1000))) {
     return NextResponse.json(
       { error: "Bạn tra cứu quá nhanh. Vui lòng đợi ít phút." },
       { status: 429 }
