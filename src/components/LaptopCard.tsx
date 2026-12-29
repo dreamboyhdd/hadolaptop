@@ -72,11 +72,7 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
   const shortSsd = getShortSsd(laptop.ssd);
 
   return (
-    <Link
-      href={`/laptop/${laptop.slug}`}
-      draggable={false}
-      className="cyber-product-card group relative flex h-full flex-col overflow-hidden rounded-2xl transition-shadow duration-200 ease-out"
-    >
+    <article className="cyber-product-card laptop-card-container group relative isolate flex h-full flex-col overflow-hidden rounded-2xl transition-shadow duration-200 ease-out">
       {/* Cool Sapphire-Indigo Ambient Hover Sheen */}
       <span
         aria-hidden="true"
@@ -87,8 +83,8 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
         }}
       />
 
-      {/* Image Showcase Stage */}
-      <div className="relative z-10 aspect-[16/10] w-full overflow-hidden bg-[#070f1d]">
+      {/* Clean Image Showcase Stage (no z-index here so child z-20 controls stay above stretched link) */}
+      <div className="laptop-card-media-stage aspect-[16/10] w-auto">
         <div className="h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.03]">
           <SmartMedia
             src={laptop.coverImageUrl}
@@ -98,41 +94,32 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
             className="h-full w-full"
           />
         </div>
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/15" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15" />
 
-        {/* Glowing 1px Cyberpunk HUD Laser Divider */}
+        {/* Subtle 1px HUD Laser Divider */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-gradient-to-r from-transparent via-cyan-400/70 to-amber-400/60"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-gradient-to-r from-transparent via-cyan-400/65 to-amber-400/55"
         />
 
-        {/* Top Badges */}
-        <div className="absolute inset-x-2 top-2 flex items-center justify-between gap-1.5">
-          {discountPct > 0 ? (
-            <span className="rounded-md bg-gradient-to-r from-rose-600 to-amber-500 px-1.5 py-0.5 font-hud text-[10px] font-extrabold text-white shadow-[0_2px_10px_rgba(244,63,94,0.4)]">
-              -{discountPct}%
-            </span>
-          ) : (
-            <span />
-          )}
-          {laptop.badgeText && (
-            <span className="max-w-[68%] truncate rounded-md border border-white/25 bg-black/60 px-1.5 py-0.5 font-hud text-[9.5px] font-bold tracking-wide text-[var(--amber)] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
-              {laptop.badgeText}
-            </span>
-          )}
-        </div>
-
-        {/* Bottom Condition Tag + Quick Wishlist & Compare Actions */}
-        {laptop.condition && laptop.coverImageUrl && (
-          <span className="absolute bottom-2 left-2 max-w-[65%] truncate rounded-md border border-white/15 bg-black/55 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-100 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]">
-            {laptop.condition}
+        {/* Top-Left: Discount Badge Only (keeps image clean) */}
+        {discountPct > 0 && (
+          <span className="pointer-events-none absolute left-2 top-2 z-[2] rounded-md bg-gradient-to-r from-rose-600 to-amber-500 px-1.5 py-0.5 font-hud text-[10px] font-extrabold text-white shadow-[0_2px_10px_rgba(244,63,94,0.4)]">
+            -{discountPct}%
           </span>
         )}
-        <div className="absolute bottom-2 right-2 z-20 flex items-center gap-1">
+
+        {/* Top-Right: Quick Compare & Wishlist Controls (elevated above stretched link, quiet until hover/active) */}
+        <div
+          className={`absolute right-2 top-2 z-20 flex items-center gap-1 transition-opacity duration-150 ${
+            isCompared || isWishlisted
+              ? "opacity-100"
+              : "opacity-85 sm:opacity-65 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+          }`}
+        >
           <button
             type="button"
             onClick={(e) => {
-              e.preventDefault();
               e.stopPropagation();
               toggleCompare({
                 id: laptop.id,
@@ -143,47 +130,46 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
             }}
             title={isCompared ? "Bỏ so sánh" : "Thêm vào so sánh"}
             aria-label={isCompared ? "Bỏ so sánh" : "Thêm vào so sánh"}
-            className={`flex h-6 w-6 items-center justify-center rounded-md border backdrop-blur-md transition-colors ${
+            aria-pressed={isCompared}
+            className={`flex h-7 w-7 items-center justify-center rounded-lg border backdrop-blur-md transition-colors cursor-pointer ${
               isCompared
-                ? "border-cyan-300 bg-cyan-500/80 text-slate-950"
-                : "border-white/20 bg-black/55 text-slate-100 hover:border-cyan-300 hover:text-cyan-300"
+                ? "border-cyan-300 bg-cyan-400 text-slate-950 shadow-sm"
+                : "border-white/25 bg-slate-950/65 text-slate-100 hover:border-cyan-300 hover:text-cyan-300"
             }`}
           >
-            <Scale className="h-3 w-3" />
+            <Scale className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={(e) => {
-              e.preventDefault();
               e.stopPropagation();
               toggleWishlist(laptop.id, laptop.title);
             }}
             title={isWishlisted ? "Bỏ yêu thích" : "Lưu yêu thích"}
             aria-label={isWishlisted ? "Bỏ yêu thích" : "Lưu yêu thích"}
-            className={`flex h-6 w-6 items-center justify-center rounded-md border backdrop-blur-md transition-colors ${
+            aria-pressed={isWishlisted}
+            className={`flex h-7 w-7 items-center justify-center rounded-lg border backdrop-blur-md transition-colors cursor-pointer ${
               isWishlisted
-                ? "border-rose-400 bg-rose-500/85 text-white"
-                : "border-white/20 bg-black/55 text-slate-100 hover:border-rose-400 hover:text-rose-300"
+                ? "border-rose-300 bg-rose-600 text-white shadow-sm"
+                : "border-white/25 bg-slate-950/65 text-slate-100 hover:border-rose-300 hover:text-rose-300"
             }`}
           >
-            <Heart className={`h-3 w-3 ${isWishlisted ? "fill-current" : ""}`} />
+            <Heart className={`h-3.5 w-3.5 ${isWishlisted ? "fill-current" : ""}`} />
           </button>
         </div>
       </div>
 
-      {/* Card Body */}
-      <div className="relative z-10 flex flex-1 flex-col justify-between p-2.5 sm:p-3">
+      {/* Card Body (static positioning so stretched link covers entire article) */}
+      <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-3">
         <div>
-          {/* Eyebrow: Brand HUD Chip + Live Stock Telemetry */}
+          {/* Eyebrow: Clean Brand Chip + High-Contrast Stock Pill */}
           <div className="mb-1.5 flex items-center justify-between gap-1.5">
-            <span className="max-w-[58%] truncate rounded-md border border-[var(--cyan-border)] bg-[var(--cyan-soft)] px-1.5 py-0.5 font-hud text-[9px] sm:text-[9.5px] font-extrabold uppercase tracking-wider text-[var(--cyan)]">
+            <span className="badge-brand max-w-[58%] truncate rounded-md border px-1.5 py-0.5 font-hud text-[9.5px] font-extrabold uppercase tracking-wider">
               {laptop.brand || laptop.category.name}
             </span>
             <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 font-hud text-[8.5px] sm:text-[9px] font-bold backdrop-blur-sm ${
-                isSold
-                  ? "border-rose-500/35 bg-rose-500/12 text-[var(--red)]"
-                  : "border-emerald-400/35 bg-emerald-500/12 text-[var(--teal)]"
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 font-hud text-[9px] font-bold ${
+                isSold ? "badge-sold" : "badge-stock"
               }`}
             >
               <span
@@ -195,19 +181,25 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
             </span>
           </div>
 
-          {/* Product Title */}
+          {/* Product Title (Primary Stretched Link) */}
           <h3 className="text-[12.5px] sm:text-[13.5px] font-bold leading-snug tracking-[-0.01em] text-[var(--text)] group-hover:text-[var(--cyan)] transition-colors line-clamp-2 min-h-[34px] sm:min-h-[38px]">
-            {laptop.title}
+            <Link
+              href={`/laptop/${laptop.slug}`}
+              draggable={false}
+              className="laptop-card-link"
+            >
+              {laptop.title}
+            </Link>
           </h3>
 
-          {/* Price Block (Multi-Tone Gradient Price + Glass Micro-Pill) */}
+          {/* Price Block */}
           <div className="mt-2 space-y-1">
             <div className="flex flex-wrap items-baseline gap-1.5">
               <span className="cyber-price-gradient font-hud text-[15.5px] sm:text-[17.5px] font-black leading-none tracking-tight">
                 {formatVnd(laptop.price)}
               </span>
               {hasOriginalPrice && laptop.originalPrice && (
-                <span className="text-[10px] sm:text-[10.5px] text-[var(--muted)] line-through">
+                <span className="text-[10.5px] text-[var(--muted)] line-through">
                   {formatVnd(laptop.originalPrice)}
                 </span>
               )}
@@ -215,11 +207,11 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
             {(savings > 0 || laptop.warranty) && (
               <div className="flex items-center pt-0.5">
                 {savings > 0 ? (
-                  <span className="inline-flex items-center rounded-md border border-rose-400/35 bg-gradient-to-r from-rose-500/15 to-amber-500/15 px-1.5 py-0.5 font-hud text-[9.5px] font-bold text-[var(--red)]">
+                  <span className="badge-save inline-flex items-center rounded-md border px-1.5 py-0.5 font-hud text-[9.5px] font-bold">
                     Tiết kiệm {formatVnd(savings)}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-500/10 px-1.5 py-0.5 font-hud text-[9.5px] font-semibold text-[var(--teal)]">
+                  <span className="badge-stock inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-hud text-[9.5px] font-semibold">
                     <ShieldCheck className="h-2.5 w-2.5 shrink-0" />
                     {laptop.warranty?.replace(/^Bảo hành\s*/i, "BH ")}
                   </span>
@@ -229,50 +221,42 @@ export function LaptopCard({ laptop }: { laptop: LaptopCardData }) {
           </div>
         </div>
 
-        {/* Compact 4-Spec Cyberpunk HUD Telemetry Cells: CPU + RAM | GPU + SSD */}
-        <div className="cyber-spec-hud mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] gap-1.5 rounded-xl p-1.5 text-[10.5px]">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1 top-1 h-1.5 w-1.5 border-l border-t border-cyan-400/75"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-1 right-1 h-1.5 w-1.5 border-b border-r border-amber-400/75"
-          />
-          <div className="cyber-spec-cell flex items-center gap-1.5 min-w-0 rounded-lg px-1.5 py-1">
-            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-cyan-500/15 text-[var(--cyan)]">
-              <Cpu className="h-2.5 w-2.5" />
-            </span>
-            <span className="truncate font-hud font-bold text-[var(--text)]">
-              {shortCpu}
-            </span>
+        {/* Unified 2-Row Spec Strip: CPU · RAM / GPU · SSD (adapts via @container so mobile never clips) */}
+        <dl className="cyber-spec-hud mt-2.5 rounded-xl px-2 py-1.5 sm:px-2.5 sm:py-2 text-[10.5px] leading-tight">
+          <div className="cyber-spec-row flex items-center justify-between gap-1.5 pb-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <dt className="sr-only">CPU</dt>
+              <Cpu className="cyber-spec-icon h-3 w-3 text-[var(--cyan)]" aria-hidden="true" />
+              <dd className="truncate font-hud font-bold text-[var(--spec-cpu)]">
+                {shortCpu}
+              </dd>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <dt className="sr-only">RAM</dt>
+              <Layers className="cyber-spec-icon h-3 w-3 text-[var(--spec-ram)]" aria-hidden="true" />
+              <dd className="font-hud font-extrabold text-[var(--spec-ram)] whitespace-nowrap">
+                {shortRam}
+              </dd>
+            </div>
           </div>
-          <div className="cyber-spec-cell flex items-center gap-1 shrink-0 rounded-lg px-1.5 py-1">
-            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-emerald-500/15 text-[var(--teal)]">
-              <Layers className="h-2.5 w-2.5" />
-            </span>
-            <span className="font-hud font-extrabold text-[var(--teal)] whitespace-nowrap">
-              {shortRam}
-            </span>
+          <div className="cyber-spec-row flex items-center justify-between gap-1.5 pt-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <dt className="sr-only">GPU</dt>
+              <Gamepad2 className="cyber-spec-icon h-3 w-3 text-[var(--spec-gpu)]" aria-hidden="true" />
+              <dd className="truncate font-hud font-extrabold text-[var(--spec-gpu)]">
+                {shortGpu}
+              </dd>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <dt className="sr-only">SSD</dt>
+              <HardDrive className="cyber-spec-icon h-3 w-3 text-[var(--spec-ssd)]" aria-hidden="true" />
+              <dd className="font-hud font-bold text-[var(--spec-ssd)] whitespace-nowrap">
+                {shortSsd}
+              </dd>
+            </div>
           </div>
-          <div className="cyber-spec-cell flex items-center gap-1.5 min-w-0 rounded-lg px-1.5 py-1">
-            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-amber-500/15 text-[var(--amber)]">
-              <Gamepad2 className="h-2.5 w-2.5" />
-            </span>
-            <span className="truncate font-hud font-extrabold text-[var(--amber)]">
-              {shortGpu}
-            </span>
-          </div>
-          <div className="cyber-spec-cell flex items-center gap-1 shrink-0 rounded-lg px-1.5 py-1">
-            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-purple-500/15 text-purple-300">
-              <HardDrive className="h-2.5 w-2.5" />
-            </span>
-            <span className="font-hud font-bold text-purple-300 whitespace-nowrap">
-              {shortSsd}
-            </span>
-          </div>
-        </div>
+        </dl>
       </div>
-    </Link>
+    </article>
   );
 }

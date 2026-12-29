@@ -304,23 +304,23 @@ export default async function HomePage() {
         )}
 
         {/* Promo / Store Visit Banner */}
-        <CyberReveal className="mx-auto max-w-7xl px-3 sm:px-6 mt-10">
-          <section>
+        <section className="mx-auto max-w-7xl px-3 sm:px-6 mt-10 space-y-4">
+          <CyberReveal>
             <div className="hud-frame hud-chamfer overflow-hidden">
               <div className="grid grid-cols-1 lg:grid-cols-12">
-                <div className="lg:col-span-5 min-h-[200px] hud-scanline">
+                <div className="lg:col-span-5 min-h-[220px] hud-scanline">
                   <SmartMedia
                     src={promoSlot?.imageUrl || null}
                     alt={`Cửa hàng ${setting.storeName}`}
                     placeholderColor={promoSlot?.placeholderColor || "#1e1b4b"}
                     placeholderLabel="Ảnh Cửa Hàng / Ưu Đãi • Cập nhật trong Admin"
-                    className="h-full w-full min-h-[200px]"
+                    className="h-full w-full min-h-[220px]"
                   />
                 </div>
                 <div className="lg:col-span-7 hud-hex-bg p-5 sm:p-8 flex flex-col justify-center space-y-4">
-                  <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--teal)]/50 bg-[var(--teal)]/15 px-3 py-1 font-hud text-xs text-[var(--teal)]">
+                  <div className="badge-stock inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 font-hud text-xs font-bold">
                     <NeonPulseBeacon />
-                    <ShieldCheck className="h-4 w-4" />
+                    <ShieldCheck className="h-4 w-4 shrink-0" />
                     ĐẾN TRẢI NGHIỆM MÁY TRỰC TIẾP TẠI {shortArea.toUpperCase()}
                   </div>
                   <h2 className="font-hud text-xl sm:text-2xl font-bold text-[var(--text)]">
@@ -328,7 +328,7 @@ export default async function HomePage() {
                   </h2>
                   <p className="text-sm text-[var(--muted)] leading-relaxed">
                     Khách ghé cửa hàng được test máy thoải mái, kiểm tra cấu hình thực tế, vệ sinh
-                    máy & cài phần mềm miễn phí. Giờ mở cửa: <strong className="text-[var(--text)]">{setting.workingHours}</strong>.
+                    máy &amp; cài phần mềm miễn phí. Giờ mở cửa: <strong className="text-[var(--text)]">{setting.workingHours}</strong>.
                   </p>
                   <div className="flex flex-wrap gap-3 pt-1">
                     <a
@@ -350,18 +350,58 @@ export default async function HomePage() {
                   </div>
                 </div>
               </div>
-              <div className="border-t border-[var(--border)] bg-[var(--surface-2)]">
-                <iframe
-                  title={`Bản đồ cửa hàng ${setting.storeName}`}
-                  src={buildGoogleMapEmbedUrl(setting.googleMapUrl, setting.address)}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                  className="h-80 sm:h-96 lg:h-[420px] w-full border-0"
-                />
-              </div>
             </div>
-          </section>
-        </CyberReveal>
+          </CyberReveal>
+
+          {/* Standalone Map Container (no clip-path/backdrop-filter/transform ancestor so cross-origin iframe never glitches) */}
+          <div className="isolate overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] shadow-[var(--glass-shadow)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)] min-w-0">
+                <MapPin className="h-4 w-4 shrink-0 text-[var(--cyan)]" />
+                <span className="truncate">{setting.address}</span>
+              </div>
+              <a
+                href={setting.googleMapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-hud text-[11px] font-bold text-[var(--cyan)] hover:underline shrink-0"
+              >
+                Chỉ đường Google Maps →
+              </a>
+            </div>
+            <div className="relative h-72 sm:h-96 lg:h-[400px] w-full bg-[var(--surface-2)]">
+              {/* Fallback layer shown while map loads or if third-party iframe is blocked */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-6 text-center">
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--cyan-border)] bg-[var(--cyan-soft)] text-[var(--cyan)]">
+                  <MapPin className="h-5 w-5" />
+                </span>
+                <p className="font-hud text-sm font-bold text-[var(--text)]">
+                  {setting.storeName}
+                </p>
+                <p className="max-w-md text-xs text-[var(--muted)]">
+                  {setting.address} • {setting.workingHours}
+                </p>
+                <a
+                  href={setting.googleMapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hud-btn-cyan hud-chamfer-sm mt-1 inline-flex items-center gap-1.5 px-4 py-2 font-hud text-xs uppercase"
+                >
+                  <MapPin className="h-3.5 w-3.5" />
+                  Mở Google Maps
+                </a>
+              </div>
+              <iframe
+                title={`Bản đồ cửa hàng ${setting.storeName}`}
+                src={buildGoogleMapEmbedUrl(setting.googleMapUrl, setting.address)}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+                className="relative z-10 block h-full w-full border-0 bg-transparent"
+              />
+            </div>
+          </div>
+        </section>
       </main>
 
       <SiteFooter setting={setting} categories={categories} recentLaptops={recentLaptops} />

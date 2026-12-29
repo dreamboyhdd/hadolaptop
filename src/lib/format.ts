@@ -34,26 +34,12 @@ export function formatDateTimeVi(date: Date | string): string {
 }
 
 export function buildGoogleMapEmbedUrl(googleMapUrl: string, address: string): string {
-  if (
-    googleMapUrl.includes("NAfvD5RhbU7hehMy9") ||
-    googleMapUrl.includes("0x22428039d5996926")
-  ) {
-    return "https://maps.google.com/maps?cid=2468676531637545254&hl=vi&z=16&output=embed";
-  }
-  const cidMatch = googleMapUrl.match(/!1s0x[0-9a-f]+:0x([0-9a-f]+)/i);
-  if (cidMatch?.[1]) {
-    try {
-      const cid = BigInt(`0x${cidMatch[1]}`).toString();
-      return `https://maps.google.com/maps?cid=${cid}&hl=vi&z=16&output=embed`;
-    } catch {
-      // fallback below
-    }
-  }
   const coordMatch = googleMapUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
   if (coordMatch) {
     return `https://maps.google.com/maps?q=${coordMatch[1]},${coordMatch[2]}&hl=vi&z=16&output=embed`;
   }
-  return `https://maps.google.com/maps?q=${encodeURIComponent(address)}&hl=vi&z=16&output=embed`;
+  const cleanAddress = address.trim() || "30/7 Nguyễn Hiến Lê, Phường 13, Tân Bình, TP. Hồ Chí Minh";
+  return `https://maps.google.com/maps?q=${encodeURIComponent(cleanAddress)}&hl=vi&z=16&ie=UTF8&iwloc=&output=embed`;
 }
 
 /**

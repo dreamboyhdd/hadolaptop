@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: dark;
   --bg: #050811;
   --surface: rgba(15, 22, 40, 0.68);
   --surface-2: rgba(25, 36, 62, 0.74);
@@ -24,30 +25,63 @@
   --neon-shadow: rgba(56, 189, 248, 0.24);
   --glass-specular: rgba(255, 255, 255, 0.16);
   --glass-shadow: 0 18px 42px rgba(2, 6, 18, 0.55);
+  --badge-brand-bg: rgba(56, 189, 248, 0.14);
+  --badge-brand-border: rgba(56, 189, 248, 0.38);
+  --badge-brand-text: #7dd3fc;
+  --badge-stock-bg: rgba(16, 185, 129, 0.14);
+  --badge-stock-border: rgba(52, 211, 153, 0.38);
+  --badge-stock-text: #34d399;
+  --badge-sold-bg: rgba(244, 63, 94, 0.15);
+  --badge-sold-border: rgba(251, 113, 133, 0.4);
+  --badge-sold-text: #fda4af;
+  --badge-save-bg: rgba(244, 63, 94, 0.16);
+  --badge-save-border: rgba(251, 113, 133, 0.38);
+  --badge-save-text: #fda4af;
+  --spec-cpu: #f1f5f9;
+  --spec-ram: #2dd4bf;
+  --spec-gpu: #fcd34d;
+  --spec-ssd: #d8b4fe;
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --bg: #dce5f2;
-  --surface: rgba(255, 255, 255, 0.76);
-  --surface-2: rgba(241, 246, 255, 0.84);
-  --input-bg: rgba(255, 255, 255, 0.92);
-  --border: rgba(15, 23, 42, 0.11);
+  --surface: rgba(255, 255, 255, 0.84);
+  --surface-2: rgba(241, 246, 255, 0.9);
+  --input-bg: rgba(255, 255, 255, 0.95);
+  --border: rgba(15, 23, 42, 0.15);
   --text: #0b1324;
-  --muted: #475569;
-  --amber: #b45309;
-  --teal: #0f766e;
-  --red: #e11d48;
+  --muted: #334155;
+  --amber: #9a3412;
+  --teal: #047857;
+  --red: #be123c;
   --cyan: #0369a1;
-  --cyan-soft: rgba(3, 105, 161, 0.1);
-  --cyan-border: rgba(3, 105, 161, 0.32);
+  --cyan-soft: #e0f2fe;
+  --cyan-border: rgba(3, 105, 161, 0.42);
   --cyan-glow: #0284c7;
   --purple-a: #6d28d9;
-  --purple-b: #a21caf;
-  --header-bg: rgba(255, 255, 255, 0.72);
+  --purple-b: #9333ea;
+  --header-bg: rgba(255, 255, 255, 0.84);
   --hex-opacity: 0.04;
-  --neon-shadow: rgba(2, 132, 199, 0.18);
-  --glass-specular: rgba(255, 255, 255, 0.92);
-  --glass-shadow: 0 12px 32px rgba(15, 23, 42, 0.09);
+  --neon-shadow: rgba(2, 132, 199, 0.2);
+  --glass-specular: rgba(255, 255, 255, 0.95);
+  --glass-shadow: 0 12px 32px rgba(15, 23, 42, 0.1);
+  --badge-brand-bg: #e0f2fe;
+  --badge-brand-border: #7dd3fc;
+  --badge-brand-text: #075985;
+  --badge-stock-bg: #d1fae5;
+  --badge-stock-border: #6ee7b7;
+  --badge-stock-text: #065f46;
+  --badge-sold-bg: #ffe4e6;
+  --badge-sold-border: #fda4af;
+  --badge-sold-text: #9f1239;
+  --badge-save-bg: #ffe4e6;
+  --badge-save-border: #fda4af;
+  --badge-save-text: #9f1239;
+  --spec-cpu: #0f172a;
+  --spec-ram: #047857;
+  --spec-gpu: #9a3412;
+  --spec-ssd: #6d28d9;
 }
 
 * {
@@ -790,62 +824,123 @@ h3 {
 }
 
 [data-theme="light"] .cyber-price-gradient {
-  background: linear-gradient(95deg, #b45309 0%, #d97706 52%, #e11d48 100%);
+  background: linear-gradient(95deg, #9a3412 0%, #c2410c 52%, #be123c 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: none;
 }
 
-/* Inner Cyberpunk HUD Telemetry Spec Panel */
+/* High-Contrast Semantic Badges (Dark + Light WCAG AA) */
+.badge-brand {
+  background-color: var(--badge-brand-bg);
+  border-color: var(--badge-brand-border);
+  color: var(--badge-brand-text);
+}
+
+.badge-stock {
+  background-color: var(--badge-stock-bg);
+  border-color: var(--badge-stock-border);
+  color: var(--badge-stock-text);
+}
+
+.badge-sold {
+  background-color: var(--badge-sold-bg);
+  border-color: var(--badge-sold-border);
+  color: var(--badge-sold-text);
+}
+
+.badge-save {
+  background-color: var(--badge-save-bg);
+  border-color: var(--badge-save-border);
+  color: var(--badge-save-text);
+}
+
+/* LaptopCard: container-query responsive card + accessible stretched link */
+.laptop-card-container {
+  container-type: inline-size;
+}
+
+.laptop-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+
+.laptop-card-link:focus-visible {
+  outline: none;
+}
+
+.laptop-card-container:has(.laptop-card-link:focus-visible) {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.laptop-card-media-stage {
+  position: relative;
+  overflow: hidden;
+  background-color: #070f1d;
+}
+
+[data-theme="light"] .laptop-card-media-stage {
+  margin: 0.375rem 0.375rem 0;
+  border-radius: 0.75rem;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
+}
+
+/* Unified 2-Row Cyberpunk Spec Strip (no nested inner boxes, adapts cleanly to card width) */
 .cyber-spec-hud {
   position: relative;
   background: linear-gradient(
     145deg,
-    rgba(15, 23, 42, 0.72) 0%,
-    rgba(17, 28, 52, 0.82) 55%,
-    rgba(30, 41, 68, 0.72) 100%
+    rgba(15, 23, 42, 0.78) 0%,
+    rgba(17, 28, 52, 0.86) 100%
   );
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 4px 12px rgba(2, 6, 18, 0.28);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.cyber-spec-cell {
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(148, 163, 184, 0.14);
+.cyber-spec-row + .cyber-spec-row {
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.cyber-spec-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+/* Hide decorative icons on narrow cards (< 205px, e.g. 2-column mobile) so CPU & GPU labels stay fully readable */
+@container (max-width: 204px) {
+  .cyber-spec-icon {
+    display: none;
+  }
 }
 
 .group:hover .cyber-spec-hud {
-  border-color: rgba(56, 189, 248, 0.48);
+  border-color: rgba(56, 189, 248, 0.45);
   box-shadow:
-    inset 0 1px 0 rgba(56, 189, 248, 0.22),
-    0 4px 16px rgba(56, 189, 248, 0.12);
+    inset 0 1px 0 rgba(56, 189, 248, 0.18),
+    0 4px 14px rgba(56, 189, 248, 0.1);
 }
 
 [data-theme="light"] .cyber-spec-hud {
-  background: linear-gradient(
-    145deg,
-    rgba(224, 242, 254, 0.75) 0%,
-    rgba(248, 250, 252, 0.9) 55%,
-    rgba(237, 233, 254, 0.7) 100%
-  );
-  border-color: rgba(2, 132, 199, 0.26);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
-[data-theme="light"] .cyber-spec-cell {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(2, 132, 199, 0.14);
+[data-theme="light"] .cyber-spec-row + .cyber-spec-row {
+  border-top-color: rgba(15, 23, 42, 0.1);
 }
 
 [data-theme="light"] .group:hover .cyber-spec-hud {
-  border-color: rgba(2, 132, 199, 0.42);
+  border-color: rgba(3, 105, 161, 0.45);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    0 4px 14px rgba(2, 132, 199, 0.12);
+    0 4px 12px rgba(3, 105, 161, 0.12);
 }
 
 /* Gaming HUD Product Card with Cursor Spotlight Glow & Animated RGB Border */

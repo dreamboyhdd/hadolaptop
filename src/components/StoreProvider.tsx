@@ -549,6 +549,8 @@ export function StoreProvider({
           <Toaster
             theme={theme}
             position="top-right"
+            offset={{ top: 64, right: 16 }}
+            mobileOffset={{ top: 64, left: 12, right: 12 }}
             richColors
             closeButton
             toastOptions={{

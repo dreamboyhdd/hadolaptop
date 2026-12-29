@@ -72,7 +72,7 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
               <h3 className="font-hud text-sm sm:text-base font-extrabold text-[var(--amber)]">
                 {setting.storeName}
               </h3>
-              <span className="rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2 py-0.5 font-hud text-[10px] font-bold text-emerald-300">
+              <span className="badge-stock rounded-full border px-2 py-0.5 font-hud text-[10px] font-bold">
                 {shortArea}
               </span>
             </div>
