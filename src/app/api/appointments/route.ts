@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession, getCustomerSession } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sanitizeStringsDeep } from "@/lib/format";
-import { sendShopAlertNotification } from "@/lib/integrations";
+import { enqueueJob } from "@/lib/job-queue";
 
 const appointmentSchema = z.object({
   type: z.enum(["VIEW_LAPTOP", "REPAIR_SERVICE"]).default("VIEW_LAPTOP"),
@@ -76,26 +76,22 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  prisma.siteSetting
-    .findUnique({ where: { id: "default" } })
-    .then((setting) =>
-      sendShopAlertNotification(
-        "📅 LỊCH HẸN KHÁCH ĐẾN CỬA HÀNG",
-        [
-          `📌 Loại: ${
-            appointment.type === "VIEW_LAPTOP"
-              ? "Xem & Test máy tại shop"
-              : "Vệ sinh / Nâng cấp / Sửa chữa"
-          }`,
-          `👤 Khách: ${appointment.customerName} (${appointment.customerPhone})`,
-          `🕒 Thời gian: ${appointment.timeSlot} ngày ${appointment.scheduledDate}`,
-          laptopTitle ? `💻 Máy hẹn xem: ${laptopTitle}` : "",
-          appointment.note ? `📝 Ghi chú: ${appointment.note}` : "",
-        ],
-        setting
-      )
-    )
-    .catch(() => undefined);
+  await enqueueJob("shop.alert", {
+    title: "📅 LỊCH HẸN KHÁCH ĐẾN CỬA HÀNG",
+    lines: [
+      `📌 Loại: ${
+        appointment.type === "VIEW_LAPTOP"
+          ? "Xem & Test máy tại shop"
+          : "Vệ sinh / Nâng cấp / Sửa chữa"
+      }`,
+      `👤 Khách: ${appointment.customerName} (${appointment.customerPhone})`,
+      `🕒 Thời gian: ${appointment.timeSlot} ngày ${appointment.scheduledDate}`,
+      laptopTitle ? `💻 Máy hẹn xem: ${laptopTitle}` : "",
+      appointment.note ? `📝 Ghi chú: ${appointment.note}` : "",
+    ],
+    pushBody: `${appointment.customerName} (${appointment.customerPhone}) • ${appointment.timeSlot} ${appointment.scheduledDate}`,
+    pushUrl: "/admin",
+  }).catch(() => undefined);
 
   return NextResponse.json({ appointment }, { status: 201 });
 }

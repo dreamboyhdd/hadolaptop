@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { formatVnd, sanitizeStringsDeep } from "@/lib/format";
-import { sendShopAlertNotification } from "@/lib/integrations";
+import { enqueueJob } from "@/lib/job-queue";
 import {
   CHARGER_TYPE_LABELS,
   estimateTradeInRange,
@@ -133,26 +133,22 @@ export async function POST(req: NextRequest) {
     .filter(Boolean)
     .join(" — ");
 
-  prisma.siteSetting
-    .findUnique({ where: { id: "default" } })
-    .then((setting) =>
-      sendShopAlertNotification(
-        "🔄 YÊU CẦU THU CŨ ĐỔI MỚI",
-        [
-          `👤 Khách: ${record.customerName} (${record.customerPhone})`,
-          `💻 Máy cũ: ${record.deviceBrand} ${record.deviceModel}${record.isFullbox ? " [FULLBOX]" : ""}`,
-          `⚙️ Cấu hình: ${[record.cpu, record.ram, record.ssd, record.gpu].filter(Boolean).join(" / ") || "Chưa điền rõ"}`,
-          screenSummary ? `🖥️ Màn hình: ${screenSummary}` : "",
-          record.batteryInfo ? `🔋 Pin: ${record.batteryInfo}` : "",
-          `🔌 Sạc: ${chargerSummary}`,
-          `💰 Ước lượng thu: ${formatVnd(est.min)} – ${formatVnd(est.max)}`,
-          targetTitle ? `✨ Muốn đổi lên (Sẵn hàng): ${targetTitle}` : "",
-          record.note ? `📝 Ghi chú: ${record.note}` : "",
-        ],
-        setting
-      )
-    )
-    .catch(() => undefined);
+  await enqueueJob("shop.alert", {
+    title: "🔄 YÊU CẦU THU CŨ ĐỔI MỚI",
+    lines: [
+      `👤 Khách: ${record.customerName} (${record.customerPhone})`,
+      `💻 Máy cũ: ${record.deviceBrand} ${record.deviceModel}${record.isFullbox ? " [FULLBOX]" : ""}`,
+      `⚙️ Cấu hình: ${[record.cpu, record.ram, record.ssd, record.gpu].filter(Boolean).join(" / ") || "Chưa điền rõ"}`,
+      screenSummary ? `🖥️ Màn hình: ${screenSummary}` : "",
+      record.batteryInfo ? `🔋 Pin: ${record.batteryInfo}` : "",
+      `🔌 Sạc: ${chargerSummary}`,
+      `💰 Ước lượng thu: ${formatVnd(est.min)} – ${formatVnd(est.max)}`,
+      targetTitle ? `✨ Muốn đổi lên (Sẵn hàng): ${targetTitle}` : "",
+      record.note ? `📝 Ghi chú: ${record.note}` : "",
+    ],
+    pushBody: `${record.customerName} muốn thu cũ ${record.deviceBrand} ${record.deviceModel}`,
+    pushUrl: "/admin",
+  }).catch(() => undefined);
 
   return NextResponse.json({ request: record }, { status: 201 });
 }

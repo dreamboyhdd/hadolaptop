@@ -82,6 +82,7 @@ import { AdminOperationsDocsPanel } from "./admin/AdminOperationsDocsPanel";
 import { AdminStorefrontConfigPanel } from "./admin/AdminStorefrontConfigPanel";
 import { AdminTestProcessPanel } from "./admin/AdminTestProcessPanel";
 import { AdminStaffPanel } from "./admin/AdminStaffPanel";
+import { AdminInfraCard } from "./admin/AdminInfraCard";
 import {
   ADMIN_ROLE_META,
   canAccessAdminTab,
@@ -2793,6 +2794,10 @@ export function AdminDashboardClient({
         {/* TAB 3B: CDN MEDIA LIBRARY WITH TABLE/GRID VIEW, MULTI-SELECT & PAGINATION */}
         {tab === "cdn" && (
           <div className="space-y-4">
+            <AdminInfraCard
+              notify={notify}
+              onMigrated={() => router.refresh()}
+            />
             <div className="hud-frame hud-chamfer p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3.5">
                 <div>

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep } from "@/lib/format";
-import { sendShopAlertNotification } from "@/lib/integrations";
+import { enqueueJob } from "@/lib/job-queue";
 
 const ALERT_TYPES = ["BACK_IN_STOCK", "PRICE_DROP", "NEW_LAPTOP", "FLASH_SALE"] as const;
 
@@ -88,7 +88,6 @@ export async function POST(req: NextRequest) {
     )
   );
 
-  const setting = await prisma.siteSetting.findUnique({ where: { id: "default" } });
   const typeLabels: Record<string, string> = {
     BACK_IN_STOCK: "Báo hàng về",
     PRICE_DROP: "Báo giảm giá",
@@ -101,17 +100,16 @@ export async function POST(req: NextRequest) {
     BOTH: "Cả Email & SĐT",
   };
   const alertTitle = `🔔 Khách đăng ký: ${targetTypes.map((t) => typeLabels[t] || t).join(", ")}`;
-  sendShopAlertNotification(
-    alertTitle,
-    [
+  await enqueueJob("shop.alert", {
+    title: alertTitle,
+    lines: [
       data.laptopTitle ? `Sản phẩm: ${data.laptopTitle}` : "Đăng ký nhận tin toàn web",
       `Khách hàng: ${data.customerName || "Khách"} (${channelLabels[data.notifyChannel] || data.notifyChannel})`,
       data.customerEmail ? `Email: ${data.customerEmail}` : "",
       data.customerPhone ? `SĐT/Zalo: ${data.customerPhone}` : "",
       data.note ? `Ghi chú: ${data.note}` : "",
     ],
-    setting
-  ).catch(() => undefined);
+  }).catch(() => undefined);
 
   return NextResponse.json(
     { alert: createdAlerts[0], alerts: createdAlerts },

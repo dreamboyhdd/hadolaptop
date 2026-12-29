@@ -5,7 +5,7 @@ import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep, slugifyVi, truncateSafe } from "@/lib/format";
 import { stripHtmlAndBase64ToText } from "@/lib/html-content";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
-import { pingIndexNow } from "@/lib/indexnow";
+import { enqueueJob } from "@/lib/job-queue";
 import { invalidateBlogsCache } from "@/lib/store-data";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
@@ -123,7 +123,12 @@ export async function POST(req: NextRequest) {
   if (post.published) {
     prisma.siteSetting
       .findUnique({ where: { id: "default" }, select: { siteUrl: true } })
-      .then((s) => pingIndexNow([`/tin-tuc/${post.slug}`, "/tin-tuc"], s?.siteUrl))
+      .then((s) =>
+        enqueueJob("seo.ping_indexnow", {
+          paths: [`/tin-tuc/${post.slug}`, "/tin-tuc"],
+          siteUrl: s?.siteUrl,
+        })
+      )
       .catch(() => undefined);
   }
 

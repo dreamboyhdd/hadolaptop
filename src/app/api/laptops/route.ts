@@ -19,7 +19,7 @@ import {
   normalizeLaptopDisplayPricing,
 } from "@/lib/auto-flash-sale";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
-import { pingIndexNow } from "@/lib/indexnow";
+import { enqueueJob } from "@/lib/job-queue";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
 const laptopInputSchema = z.object({
@@ -304,7 +304,12 @@ export async function POST(req: NextRequest) {
     if (laptop.status !== "HIDDEN") {
       prisma.siteSetting
         .findUnique({ where: { id: "default" }, select: { siteUrl: true } })
-        .then((s) => pingIndexNow([`/laptop/${laptop.slug}`, "/laptop"], s?.siteUrl))
+        .then((s) =>
+          enqueueJob("seo.ping_indexnow", {
+            paths: [`/laptop/${laptop.slug}`, "/laptop"],
+            siteUrl: s?.siteUrl,
+          })
+        )
         .catch(() => undefined);
     }
     return NextResponse.json({ laptop }, { status: 201 });

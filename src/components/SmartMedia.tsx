@@ -16,6 +16,7 @@ interface SmartMediaProps {
 
 // In-memory set of image URLs already loaded in this browser session so Back/Forward renders instantly without skeleton flash
 const loadedImageUrlCache = new Set<string>();
+const failedVariantUrlCache = new Set<string>();
 
 const CF_IMAGE_RESIZING_ENABLED =
   process.env.NEXT_PUBLIC_CF_IMAGE_RESIZING === "1";
@@ -30,6 +31,26 @@ function buildCfOptimizedSrc(src: string, width: number): string {
     return `/cdn-cgi/image/width=${width},quality=82,format=auto${src}`;
   }
   return src;
+}
+
+/**
+ * Suy ra các biến thể -480w.webp, -960w.webp và .avif cho ảnh đã upload/migrate lên Cloudflare R2.
+ */
+function resolveR2ResponsiveVariants(
+  src: string
+): { smWebp: string; mdWebp: string; avif: string } | null {
+  if (!src || failedVariantUrlCache.has(src)) return null;
+  // Chỉ bật cho ảnh chuẩn multi-size do uploadBufferToCdn sinh trên R2 (laptops/YYYY-MM/<name>.webp)
+  if (!/^https?:\/\/.+\/laptops\/\d{4}-\d{2}\/[^/?#]+\.webp$/i.test(src)) {
+    return null;
+  }
+  if (/-480w\.webp$|-960w\.webp$/i.test(src)) return null;
+  const base = src.replace(/\.webp$/i, "");
+  return {
+    smWebp: `${base}-480w.webp`,
+    mdWebp: `${base}-960w.webp`,
+    avif: `${base}.avif`,
+  };
 }
 
 /**
@@ -51,11 +72,14 @@ export function SmartMedia({
     src && loadedImageUrlCache.has(src) ? src : null
   );
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [bypassVariantsSrc, setBypassVariantsSrc] = useState<string | null>(null);
 
   const isLoaded = Boolean(
     src && (loadedSrc === src || loadedImageUrlCache.has(src))
   );
   const isFailed = Boolean(src && failedSrc === src);
+  const r2Variants =
+    src && bypassVariantsSrc !== src ? resolveR2ResponsiveVariants(src) : null;
 
   useEffect(() => {
     if (!src) return;
@@ -89,28 +113,68 @@ export function SmartMedia({
           </div>
         )}
 
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          ref={imgRef}
-          src={buildCfOptimizedSrc(src, compact ? 320 : 960)}
-          alt={alt}
-          draggable={false}
-          loading={priority ? "eager" : "lazy"}
-          decoding={priority ? "sync" : "async"}
-          fetchPriority={priority ? "high" : "auto"}
-          onLoad={() => {
-            loadedImageUrlCache.add(src);
-            setLoadedSrc(src);
-          }}
-          onError={() => setFailedSrc(src)}
-          className={`h-full w-full transition-all duration-200 select-none ${
-            isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.01]"
-          } ${
-            fit === "contain"
-              ? "object-contain p-1 sm:p-2"
-              : "object-cover group-hover:scale-105"
-          }`}
-        />
+        {r2Variants ? (
+          <picture className="block h-full w-full">
+            {!compact && <source type="image/avif" srcSet={r2Variants.avif} />}
+            <source
+              type="image/webp"
+              srcSet={`${r2Variants.smWebp} 480w, ${r2Variants.mdWebp} 960w, ${src} 1600w`}
+              sizes={
+                compact
+                  ? "120px"
+                  : "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              }
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              ref={imgRef}
+              src={src}
+              alt={alt}
+              draggable={false}
+              loading={priority ? "eager" : "lazy"}
+              decoding={priority ? "sync" : "async"}
+              fetchPriority={priority ? "high" : "auto"}
+              onLoad={() => {
+                loadedImageUrlCache.add(src);
+                setLoadedSrc(src);
+              }}
+              onError={() => {
+                failedVariantUrlCache.add(src);
+                setBypassVariantsSrc(src);
+              }}
+              className={`h-full w-full transition-all duration-200 select-none ${
+                isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.01]"
+              } ${
+                fit === "contain"
+                  ? "object-contain p-1 sm:p-2"
+                  : "object-cover group-hover:scale-105"
+              }`}
+            />
+          </picture>
+        ) : (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            ref={imgRef}
+            src={buildCfOptimizedSrc(src, compact ? 320 : 960)}
+            alt={alt}
+            draggable={false}
+            loading={priority ? "eager" : "lazy"}
+            decoding={priority ? "sync" : "async"}
+            fetchPriority={priority ? "high" : "auto"}
+            onLoad={() => {
+              loadedImageUrlCache.add(src);
+              setLoadedSrc(src);
+            }}
+            onError={() => setFailedSrc(src)}
+            className={`h-full w-full transition-all duration-200 select-none ${
+              isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.01]"
+            } ${
+              fit === "contain"
+                ? "object-contain p-1 sm:p-2"
+                : "object-cover group-hover:scale-105"
+            }`}
+          />
+        )}
       </div>
     );
   }

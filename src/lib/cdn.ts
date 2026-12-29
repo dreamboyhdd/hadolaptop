@@ -157,46 +157,32 @@ async function generateResponsiveVariants(
   try {
     const sharpMod = await import("sharp");
     const sharpFn = sharpMod.default;
-    const meta = await sharpFn(rawBuffer).metadata();
-    const width = meta.width || 0;
-    const tasks: Array<Promise<{ suffix: string; contentType: string; buffer: Buffer } | null>> = [];
-
-    // 480w mobile/card WebP thumbnail
-    if (width > 520) {
-      tasks.push(
-        sharpFn(rawBuffer)
-          .rotate()
-          .resize({ width: 480, withoutEnlargement: true })
-          .webp({ quality: 78 })
-          .toBuffer()
-          .then((buffer) => ({ suffix: "-480w.webp", contentType: "image/webp", buffer }))
-          .catch(() => null)
-      );
-    }
-
-    // 960w tablet/grid WebP variant
-    if (width > 1020) {
-      tasks.push(
-        sharpFn(rawBuffer)
-          .rotate()
-          .resize({ width: 960, withoutEnlargement: true })
-          .webp({ quality: 80 })
-          .toBuffer()
-          .then((buffer) => ({ suffix: "-960w.webp", contentType: "image/webp", buffer }))
-          .catch(() => null)
-      );
-    }
-
-    // Modern AVIF full-size variant (30-45% smaller than WebP on Chrome/Safari/Firefox)
-    tasks.push(
+    const tasks: Array<Promise<{ suffix: string; contentType: string; buffer: Buffer } | null>> = [
+      // 480w mobile/card WebP thumbnail (always generated with withoutEnlargement so srcSet never 404s)
+      sharpFn(rawBuffer)
+        .rotate()
+        .resize({ width: 480, withoutEnlargement: true })
+        .webp({ quality: 78 })
+        .toBuffer()
+        .then((buffer) => ({ suffix: "-480w.webp", contentType: "image/webp", buffer }))
+        .catch(() => null),
+      // 960w tablet/grid WebP variant
+      sharpFn(rawBuffer)
+        .rotate()
+        .resize({ width: 960, withoutEnlargement: true })
+        .webp({ quality: 80 })
+        .toBuffer()
+        .then((buffer) => ({ suffix: "-960w.webp", contentType: "image/webp", buffer }))
+        .catch(() => null),
+      // Modern AVIF full-size variant (30-45% smaller than WebP on Chrome/Safari/Firefox)
       sharpFn(rawBuffer)
         .rotate()
         .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
         .avif({ quality: 58, effort: 4 })
         .toBuffer()
         .then((buffer) => ({ suffix: ".avif", contentType: "image/avif", buffer }))
-        .catch(() => null)
-    );
+        .catch(() => null),
+    ];
 
     const results = await Promise.all(tasks);
     return results.filter(

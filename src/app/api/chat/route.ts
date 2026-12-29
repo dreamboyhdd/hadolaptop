@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCustomerSession } from "@/lib/auth";
 import { sanitizeStringsDeep } from "@/lib/format";
-import { sendChatNotification } from "@/lib/integrations";
+import { enqueueJob } from "@/lib/job-queue";
 import { emitAdminChatEvent, emitConversationMessage } from "@/lib/chat-bus";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { generateShopAiReply, isDirectShopIntent } from "@/lib/chat-ai";
@@ -292,26 +292,18 @@ export async function POST(req: NextRequest) {
   }
 
   if (conversation.chatMode === "HUMAN") {
-    // Only ping Telegram/ntfy when customer is chatting directly with the shop
+    // Only ping Telegram/ntfy + Web Push when customer is chatting directly with the shop (via Redis Job Queue)
     const lastAlert = telegramLastSentMap.get(conversation.id) || 0;
     if (Date.now() - lastAlert >= TELEGRAM_COOLDOWN_MS) {
       telegramLastSentMap.set(conversation.id, Date.now());
-      prisma.siteSetting
-        .findUnique({ where: { id: "default" } })
-        .then((setting) =>
-          sendChatNotification(
-            {
-              customerName: conversation.customerName,
-              customerPhone: conversation.customerPhone,
-              laptopTitle: conversation.laptopTitle,
-              messageText: wantsDirectShop
-                ? `[Yêu cầu gặp Shop trực tiếp] ${previewText}`
-                : previewText,
-            },
-            setting
-          )
-        )
-        .catch(() => undefined);
+      void enqueueJob("chat.notify_admin", {
+        customerName: conversation.customerName,
+        customerPhone: conversation.customerPhone,
+        laptopTitle: conversation.laptopTitle,
+        messageText: wantsDirectShop
+          ? `[Yêu cầu gặp Shop trực tiếp] ${previewText}`
+          : previewText,
+      }).catch(() => undefined);
     }
   } else if (data.content && !data.imageUrl) {
     // AI auto-reply in background when chatMode === "AI"

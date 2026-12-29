@@ -3,9 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession, getCustomerSession } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { sendPhoneNotification, syncOrderToGoogleSheets } from "@/lib/integrations";
 import { invalidateLaptopsCache } from "@/lib/store-data";
-import { sendWebPushToRole } from "@/lib/web-push";
+import { enqueueJob } from "@/lib/job-queue";
 import { parseJsonSafe } from "@/lib/format";
 import { computeCouponDiscount } from "@/lib/coupon";
 import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
@@ -249,42 +248,24 @@ export async function POST(req: NextRequest) {
 
   invalidateLaptopsCache();
 
-  // Đồng bộ Google Sheets + Gửi thông báo về điện thoại chủ shop + Web Push Admin
-  const [sheetsRes, notifyRes] = await Promise.all([
-    syncOrderToGoogleSheets(order, setting),
-    sendPhoneNotification(order, setting),
-    sendWebPushToRole("ADMIN", {
-      title: `Đơn hàng mới #${order.orderCode}`,
-      body: `${order.customerName} (${order.customerPhone}) — ${new Intl.NumberFormat("vi-VN").format(order.totalAmount)}đ`,
-      url: "/admin",
-    }).catch(() => undefined),
-  ]);
-
-  const updatedOrder = await prisma.order.update({
-    where: { id: order.id },
-    data: {
-      sheetsStatus: sheetsRes.status,
-      sheetsError: sheetsRes.error || null,
-      notifyStatus: notifyRes.status,
-      notifyError: notifyRes.error || null,
-    },
-    include: { items: true },
-  });
+  // Đẩy tác vụ nặng (Google Sheets + Telegram/ntfy + Web Push Admin) sang Redis Job Queue
+  // giúp API đặt hàng phản hồi tức thì (~40ms) và tự retry nếu mạng ngoài lỗi
+  await enqueueJob("order.post_process", { orderId: order.id }).catch(() => undefined);
 
   return NextResponse.json(
     {
       ok: true,
       order: {
-        id: updatedOrder.id,
-        orderCode: updatedOrder.orderCode,
-        totalAmount: updatedOrder.totalAmount,
-        discountAmount: updatedOrder.discountAmount,
-        couponCode: updatedOrder.couponCode,
-        deliveryMethod: updatedOrder.deliveryMethod,
-        paymentMethod: updatedOrder.paymentMethod,
-        paymentStatus: updatedOrder.paymentStatus,
-        depositAmount: updatedOrder.depositAmount,
-        createdAt: updatedOrder.createdAt,
+        id: order.id,
+        orderCode: order.orderCode,
+        totalAmount: order.totalAmount,
+        discountAmount: order.discountAmount,
+        couponCode: order.couponCode,
+        deliveryMethod: order.deliveryMethod,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        depositAmount: order.depositAmount,
+        createdAt: order.createdAt,
       },
     },
     { status: 201 }

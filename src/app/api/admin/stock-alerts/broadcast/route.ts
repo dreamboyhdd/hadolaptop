@@ -5,6 +5,7 @@ import { getAdminSession } from "@/lib/auth";
 import { sendStockAlertQuoteEmail } from "@/lib/mailer";
 import { renderEmailTemplateText } from "@/lib/email-templates";
 import { formatVnd } from "@/lib/format";
+import { enqueueJob } from "@/lib/job-queue";
 
 const broadcastSchema = z.object({
   alertType: z.enum(["ALL", "PRICE_DROP", "BACK_IN_STOCK", "NEW_LAPTOP", "FLASH_SALE"]).default("ALL"),
@@ -14,6 +15,7 @@ const broadcastSchema = z.object({
   productTitle: z.string().trim().max(200).optional().default(""),
   quotedPrice: z.number().int().nonnegative().nullable().optional(),
   productSlug: z.string().trim().max(200).optional().default(""),
+  asyncQueue: z.boolean().optional().default(false),
 });
 
 export async function POST(req: NextRequest) {
@@ -31,8 +33,34 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { alertType, onlyOpen, subject, bodyTemplate, productTitle, quotedPrice, productSlug } =
-    parsed.data;
+  const {
+    alertType,
+    onlyOpen,
+    subject,
+    bodyTemplate,
+    productTitle,
+    quotedPrice,
+    productSlug,
+    asyncQueue,
+  } = parsed.data;
+
+  if (asyncQueue) {
+    const queued = await enqueueJob("email.stock_alert_broadcast", {
+      alertType,
+      onlyOpen,
+      subject,
+      bodyTemplate,
+      productTitle,
+      quotedPrice: quotedPrice ?? null,
+      productSlug,
+    });
+    return NextResponse.json({
+      ok: true,
+      queued: true,
+      jobId: queued.jobId,
+      queueMode: queued.mode,
+    });
+  }
 
   const [alerts, setting] = await Promise.all([
     prisma.stockAlert.findMany({
