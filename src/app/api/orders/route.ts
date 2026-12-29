@@ -5,6 +5,7 @@ import { getAdminSession, getCustomerSession } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sendPhoneNotification, syncOrderToGoogleSheets } from "@/lib/integrations";
 import { invalidateLaptopsCache } from "@/lib/store-data";
+import { sendWebPushToRole } from "@/lib/web-push";
 import { parseJsonSafe } from "@/lib/format";
 import { computeCouponDiscount } from "@/lib/coupon";
 import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
@@ -248,10 +249,15 @@ export async function POST(req: NextRequest) {
 
   invalidateLaptopsCache();
 
-  // Đồng bộ Google Sheets + Gửi thông báo về điện thoại chủ shop
+  // Đồng bộ Google Sheets + Gửi thông báo về điện thoại chủ shop + Web Push Admin
   const [sheetsRes, notifyRes] = await Promise.all([
     syncOrderToGoogleSheets(order, setting),
     sendPhoneNotification(order, setting),
+    sendWebPushToRole("ADMIN", {
+      title: `Đơn hàng mới #${order.orderCode}`,
+      body: `${order.customerName} (${order.customerPhone}) — ${new Intl.NumberFormat("vi-VN").format(order.totalAmount)}đ`,
+      url: "/admin",
+    }).catch(() => undefined),
   ]);
 
   const updatedOrder = await prisma.order.update({

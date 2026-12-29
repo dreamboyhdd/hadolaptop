@@ -6,11 +6,18 @@ import { slugifyVi, sanitizeStringsDeep, truncateSafe } from "@/lib/format";
 import { resolveUniqueSlug } from "@/lib/slug";
 import {
   buildLaptopQueryArgs,
+  filterAndSortLaptopsClient,
   filterLaptopsBySpecs,
   hasAdvancedPostFilter,
 } from "@/lib/laptop-filter";
-import { invalidateStoreShellCache } from "@/lib/store-data";
-import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
+import {
+  getCachedStorefrontLaptops,
+  invalidateStoreShellCache,
+} from "@/lib/store-data";
+import {
+  ensureAutoFlashSaleSynced,
+  normalizeLaptopDisplayPricing,
+} from "@/lib/auto-flash-sale";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 import { pingIndexNow } from "@/lib/indexnow";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
@@ -107,6 +114,50 @@ export async function GET(req: NextRequest) {
 
   const minPrice = minPriceRaw && Number.isFinite(Number(minPriceRaw)) ? Number(minPriceRaw) : null;
   const maxPrice = maxPriceRaw && Number.isFinite(Number(maxPriceRaw)) ? Number(maxPriceRaw) : null;
+
+  // Fast cached path with Fuse.js Vietnamese fuzzy search for public storefront queries
+  if (!canViewHidden) {
+    const cachedAll = await getCachedStorefrontLaptops();
+    const nowMs = Date.now();
+    const matched = filterAndSortLaptopsClient(
+      cachedAll,
+      {
+        category,
+        brand,
+        q,
+        status,
+        inStock,
+        featured: featured === "1" || featured === "true",
+        minPrice,
+        maxPrice,
+        ram,
+        gpu,
+        useCase,
+        weight,
+        screenSize,
+        panel,
+        sort,
+      },
+      nowMs
+    );
+    const total = matched.length;
+    const laptops = matched
+      .slice((page - 1) * limit, page * limit)
+      .map((item) => normalizeLaptopDisplayPricing(item, nowMs));
+    return NextResponse.json(
+      {
+        laptops,
+        total,
+        page,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+        },
+      }
+    );
+  }
 
   const { where, orderBy } = buildLaptopQueryArgs({
     category,

@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { fuzzySearchLaptops } from "./fuzzy-search";
 
 export interface LaptopFilterInput {
   category?: string | null;
@@ -353,10 +354,7 @@ export function filterAndSortLaptopsClient<T extends ClientFilterableLaptop>(
   const activeBrand = input.brand?.trim().toLowerCase() || "";
   const activeRam = input.ram?.trim() || "";
   const activeGpu = input.gpu?.trim().toLowerCase() || "";
-  const queryTokens = (input.q?.trim().toLowerCase() || "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 6);
+  const rawQuery = input.q?.trim() || "";
 
   const ramSizeMatch = activeRam.match(/^(\d+)\s*GB$/i);
   const ramSizeNum = ramSizeMatch ? Number(ramSizeMatch[1]) : null;
@@ -400,7 +398,6 @@ export function filterAndSortLaptopsClient<T extends ClientFilterableLaptop>(
       if (ramSizeNum != null) {
         const hasExact =
           ramLower.includes(`${ramSizeNum}gb`) || ramLower.includes(`${ramSizeNum} gb`);
-        // Also match higher RAM (e.g. 32GB/64GB) when user picks "RAM 16GB+"
         const parsedRam = ramLower.match(/(\d+)\s*gb/i);
         const itemRamGb = parsedRam ? Number(parsedRam[1]) : 0;
         if (!hasExact && itemRamGb < ramSizeNum) return false;
@@ -413,26 +410,12 @@ export function filterAndSortLaptopsClient<T extends ClientFilterableLaptop>(
       return false;
     }
 
-    if (queryTokens.length > 0) {
-      const haystack = [
-        item.title,
-        item.brand,
-        item.modelCode || "",
-        item.cpu,
-        item.ram,
-        item.ssd,
-        item.gpu || "",
-        item.shortSummary || "",
-      ]
-        .join(" ")
-        .toLowerCase();
-      for (const token of queryTokens) {
-        if (!haystack.includes(token)) return false;
-      }
-    }
-
     return true;
   });
+
+  if (rawQuery) {
+    filtered = fuzzySearchLaptops(filtered, rawQuery);
+  }
 
   if (hasAdvancedPostFilter(input)) {
     filtered = filterLaptopsBySpecs(filtered, {

@@ -9,6 +9,7 @@ import {
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TradeInClient } from "@/components/TradeInClient";
+import { AntdProvider } from "@/components/AntdProvider";
 import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, resolveOgImageUrl, toAbsoluteUrl } from "@/lib/seo";
 import { resolvePublicSiteUrl } from "@/lib/seo-server";
@@ -129,11 +130,13 @@ export default async function TradeInPage({
         recentLaptops={shell.recentLaptops}
       />
       <main className="flex-1">
-        <TradeInClient
-          targetLaptops={availableLaptops}
-          initialTargetId={validInitialTargetId}
-          storePhone={shell.setting.phone}
-        />
+        <AntdProvider>
+          <TradeInClient
+            targetLaptops={availableLaptops}
+            initialTargetId={validInitialTargetId}
+            storePhone={shell.setting.phone}
+          />
+        </AntdProvider>
       </main>
       <SiteFooter
         setting={shell.setting}

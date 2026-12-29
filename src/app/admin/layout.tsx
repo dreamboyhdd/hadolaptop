@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import React from "react";
+import { AntdProvider } from "@/components/AntdProvider";
 
 export const metadata: Metadata = {
   robots: {
@@ -9,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  return <AntdProvider>{children}</AntdProvider>;
 }

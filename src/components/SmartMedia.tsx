@@ -17,6 +17,21 @@ interface SmartMediaProps {
 // In-memory set of image URLs already loaded in this browser session so Back/Forward renders instantly without skeleton flash
 const loadedImageUrlCache = new Set<string>();
 
+const CF_IMAGE_RESIZING_ENABLED =
+  process.env.NEXT_PUBLIC_CF_IMAGE_RESIZING === "1";
+
+function buildCfOptimizedSrc(src: string, width: number): string {
+  if (!CF_IMAGE_RESIZING_ENABLED) return src;
+  if (!src || src.startsWith("data:") || src.endsWith(".svg") || src.endsWith(".gif")) {
+    return src;
+  }
+  if (src.startsWith("/cdn-cgi/image/")) return src;
+  if (src.startsWith("/")) {
+    return `/cdn-cgi/image/width=${width},quality=82,format=auto${src}`;
+  }
+  return src;
+}
+
 /**
  * Hiển thị ảnh từ CDN kèm hiệu ứng Skeleton Shimmer mượt khi đang tải.
  * Nếu chưa có ảnh hoặc tải lỗi, hiển thị khối Cyberpunk placeholder.
@@ -77,7 +92,7 @@ export function SmartMedia({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           ref={imgRef}
-          src={src}
+          src={buildCfOptimizedSrc(src, compact ? 320 : 960)}
           alt={alt}
           draggable={false}
           loading={priority ? "eager" : "lazy"}

@@ -9,16 +9,21 @@ import React, {
   useRef,
   useState,
 } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { MotionConfig } from "framer-motion";
-import { ConfigProvider, theme as antdTheme } from "antd";
 import { Toaster, toast } from "sonner";
 import { ShopChatWidget } from "./ShopChatWidget";
 import { NavigationProgress } from "./NavigationProgress";
 import { VisitTracker } from "./VisitTracker";
-import { AuthModal, type AuthModalMode } from "./AuthModal";
+import type { AuthModalMode } from "./AuthModal";
 import { CompareFloatingDock } from "./CompareFloatingDock";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
+
+const AuthModal = dynamic(
+  () => import("./AuthModal").then((m) => m.AuthModal),
+  { ssr: false }
+);
 
 export interface StoreBrandContext {
   storeName: string;
@@ -497,25 +502,7 @@ export function StoreProvider({
 
   return (
     <MotionConfig reducedMotion="user">
-      <ConfigProvider
-        theme={{
-          algorithm:
-            theme === "dark"
-              ? antdTheme.darkAlgorithm
-              : antdTheme.defaultAlgorithm,
-          token: {
-            colorPrimary: theme === "dark" ? "#f2b134" : "#b86e00",
-            colorBgContainer: theme === "dark" ? "#12233b" : "#ffffff",
-            colorBgElevated: theme === "dark" ? "#0e1c30" : "#ffffff",
-            colorBorder: theme === "dark" ? "#1d3352" : "#b7c6e1",
-            colorText: theme === "dark" ? "#eef3fb" : "#0f1b33",
-            colorTextPlaceholder: theme === "dark" ? "#9cb0cb" : "#64748b",
-            borderRadius: 10,
-            fontFamily: "var(--font-inter), Inter, system-ui, sans-serif",
-          },
-        }}
-      >
-        <StoreContext.Provider
+      <StoreContext.Provider
           value={{
             cart,
             totalItems,
@@ -562,15 +549,16 @@ export function StoreProvider({
           </Suspense>
           <VisitTracker />
           {children}
-          <AuthModal
-            open={authModalOpen}
-            initialMode={authModalMode}
-            onClose={closeAuthModal}
-          />
+          {authModalOpen && (
+            <AuthModal
+              open={authModalOpen}
+              initialMode={authModalMode}
+              onClose={closeAuthModal}
+            />
+          )}
           <CompareFloatingDock />
           <ShopChatWidget />
-        </StoreContext.Provider>
-      </ConfigProvider>
+      </StoreContext.Provider>
     </MotionConfig>
   );
 }

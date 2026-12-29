@@ -12,6 +12,11 @@ export interface UploadResult {
   provider: CdnProviderType;
   mimeType: string;
   sizeBytes: number;
+  variants?: {
+    smWebp?: string;
+    mdWebp?: string;
+    avif?: string;
+  };
 }
 
 const ALLOWED_MIME_TYPES = new Set([
@@ -144,11 +149,71 @@ export async function compressBufferToWebp(
   };
 }
 
+async function generateResponsiveVariants(
+  rawBuffer: Buffer,
+  mimeType: string
+): Promise<Array<{ suffix: string; contentType: string; buffer: Buffer }>> {
+  if (mimeType === "image/gif") return [];
+  try {
+    const sharpMod = await import("sharp");
+    const sharpFn = sharpMod.default;
+    const meta = await sharpFn(rawBuffer).metadata();
+    const width = meta.width || 0;
+    const tasks: Array<Promise<{ suffix: string; contentType: string; buffer: Buffer } | null>> = [];
+
+    // 480w mobile/card WebP thumbnail
+    if (width > 520) {
+      tasks.push(
+        sharpFn(rawBuffer)
+          .rotate()
+          .resize({ width: 480, withoutEnlargement: true })
+          .webp({ quality: 78 })
+          .toBuffer()
+          .then((buffer) => ({ suffix: "-480w.webp", contentType: "image/webp", buffer }))
+          .catch(() => null)
+      );
+    }
+
+    // 960w tablet/grid WebP variant
+    if (width > 1020) {
+      tasks.push(
+        sharpFn(rawBuffer)
+          .rotate()
+          .resize({ width: 960, withoutEnlargement: true })
+          .webp({ quality: 80 })
+          .toBuffer()
+          .then((buffer) => ({ suffix: "-960w.webp", contentType: "image/webp", buffer }))
+          .catch(() => null)
+      );
+    }
+
+    // Modern AVIF full-size variant (30-45% smaller than WebP on Chrome/Safari/Firefox)
+    tasks.push(
+      sharpFn(rawBuffer)
+        .rotate()
+        .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+        .avif({ quality: 58, effort: 4 })
+        .toBuffer()
+        .then((buffer) => ({ suffix: ".avif", contentType: "image/avif", buffer }))
+        .catch(() => null)
+    );
+
+    const results = await Promise.all(tasks);
+    return results.filter(
+      (item): item is { suffix: string; contentType: string; buffer: Buffer } =>
+        Boolean(item && item.buffer.length > 0)
+    );
+  } catch {
+    return [];
+  }
+}
+
 export async function uploadBufferToCdn(
   finalBuffer: Buffer,
   finalOriginalName: string,
   finalMimeType: string,
-  preferredProvider?: string | null
+  preferredProvider?: string | null,
+  rawBufferForVariants?: Buffer
 ): Promise<UploadResult> {
   const provider = resolveCdnProvider(preferredProvider);
 
@@ -157,6 +222,7 @@ export async function uploadBufferToCdn(
     finalMimeType
   );
   const objectKey = `laptops/${folder}/${uniqueName}`;
+  const sourceForVariants = rawBufferForVariants || finalBuffer;
 
   if (provider === "r2") {
     const accountId = process.env.R2_ACCOUNT_ID!;
@@ -175,15 +241,36 @@ export async function uploadBufferToCdn(
       },
     });
 
-    await client.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: objectKey,
-        Body: finalBuffer,
-        ContentType: finalMimeType,
-        CacheControl: "public, max-age=31536000, immutable",
-      })
-    );
+    const variants = await generateResponsiveVariants(sourceForVariants, finalMimeType);
+    const variantUrls: UploadResult["variants"] = {};
+
+    await Promise.all([
+      client.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: objectKey,
+          Body: finalBuffer,
+          ContentType: finalMimeType,
+          CacheControl: "public, max-age=31536000, immutable",
+        })
+      ),
+      ...variants.map(async (v) => {
+        const vKey = `laptops/${folder}/${uniqueBase}${v.suffix}`;
+        await client.send(
+          new PutObjectCommand({
+            Bucket: bucket,
+            Key: vKey,
+            Body: v.buffer,
+            ContentType: v.contentType,
+            CacheControl: "public, max-age=31536000, immutable",
+          })
+        );
+        const vUrl = `${publicBase}/${vKey}`;
+        if (v.suffix === "-480w.webp") variantUrls.smWebp = vUrl;
+        if (v.suffix === "-960w.webp") variantUrls.mdWebp = vUrl;
+        if (v.suffix === ".avif") variantUrls.avif = vUrl;
+      }),
+    ]);
 
     return {
       url: `${publicBase}/${objectKey}`,
@@ -192,6 +279,7 @@ export async function uploadBufferToCdn(
       provider: "r2",
       mimeType: finalMimeType,
       sizeBytes: finalBuffer.length,
+      variants: Object.keys(variantUrls).length > 0 ? variantUrls : undefined,
     };
   }
 
@@ -233,11 +321,24 @@ export async function uploadBufferToCdn(
     };
   }
 
-  // Local fallback storage (phục vụ ngay lập tức khi dev/self-host)
+  // Local fallback storage (phục vụ ngay lập tức khi dev/self-host + sinh thêm biến thể WebP/AVIF đa cỡ)
   const uploadDir = path.join(process.cwd(), "public", "uploads", folder);
   await fs.mkdir(uploadDir, { recursive: true });
   const diskPath = path.join(uploadDir, uniqueName);
-  await fs.writeFile(diskPath, finalBuffer);
+  const variants = await generateResponsiveVariants(sourceForVariants, finalMimeType);
+  const variantUrls: UploadResult["variants"] = {};
+
+  await Promise.all([
+    fs.writeFile(diskPath, finalBuffer),
+    ...variants.map(async (v) => {
+      const vName = `${uniqueBase}${v.suffix}`;
+      await fs.writeFile(path.join(uploadDir, vName), v.buffer);
+      const vUrl = `/uploads/${folder}/${vName}`;
+      if (v.suffix === "-480w.webp") variantUrls.smWebp = vUrl;
+      if (v.suffix === "-960w.webp") variantUrls.mdWebp = vUrl;
+      if (v.suffix === ".avif") variantUrls.avif = vUrl;
+    }),
+  ]);
 
   return {
     url: `/uploads/${folder}/${uniqueName}`,
@@ -246,6 +347,7 @@ export async function uploadBufferToCdn(
     provider: "local",
     mimeType: finalMimeType,
     sizeBytes: finalBuffer.length,
+    variants: Object.keys(variantUrls).length > 0 ? variantUrls : undefined,
   };
 }
 
@@ -298,15 +400,28 @@ export async function uploadImageToCdn(
     compressed.buffer,
     compressed.filename,
     compressed.mimeType,
-    preferredProvider
+    preferredProvider,
+    rawBuffer
   );
 }
 
 export async function deleteImageFromCdn(key: string, provider: string): Promise<void> {
+  const baseNoExt = key.replace(/\.[^/.]+$/, "");
+  const sidecarKeys = [
+    key,
+    `${baseNoExt}-480w.webp`,
+    `${baseNoExt}-960w.webp`,
+    `${baseNoExt}.avif`,
+  ];
+
   if (provider === "local") {
-    const safeRel = path.normalize(key).replace(/^(\.\.[/\\])+/, "");
-    const target = path.join(process.cwd(), "public", "uploads", safeRel);
-    await fs.unlink(target).catch(() => undefined);
+    await Promise.all(
+      sidecarKeys.map((k) => {
+        const safeRel = path.normalize(k).replace(/^(\.\.[/\\])+/, "");
+        const target = path.join(process.cwd(), "public", "uploads", safeRel);
+        return fs.unlink(target).catch(() => undefined);
+      })
+    );
     return;
   }
 
@@ -319,13 +434,17 @@ export async function deleteImageFromCdn(key: string, provider: string): Promise
         secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
       },
     });
-    await client
-      .send(
-        new DeleteObjectCommand({
-          Bucket: process.env.R2_BUCKET_NAME,
-          Key: key,
-        })
+    await Promise.all(
+      sidecarKeys.map((k) =>
+        client
+          .send(
+            new DeleteObjectCommand({
+              Bucket: process.env.R2_BUCKET_NAME,
+              Key: k,
+            })
+          )
+          .catch(() => undefined)
       )
-      .catch(() => undefined);
+    );
   }
 }

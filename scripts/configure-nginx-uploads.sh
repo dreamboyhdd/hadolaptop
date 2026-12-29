@@ -129,8 +129,8 @@ block = (
     f"{indent}location ^~ /uploads/ {{\n"
     f'{inner_indent}alias "{escaped_uploads_dir}/";\n'
     f"{inner_indent}autoindex off;\n"
-    f"{inner_indent}expires 30d;\n"
-    f'{inner_indent}add_header Cache-Control "public, max-age=2592000";\n'
+    f"{inner_indent}expires 365d;\n"
+    f'{inner_indent}add_header Cache-Control "public, max-age=31536000, immutable";\n'
     f"{indent}}}\n"
     f"{indent}{end_marker}\n"
 )

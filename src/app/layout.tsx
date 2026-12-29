@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/components/StoreProvider";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+import { AnalyticsAndMonitoring } from "@/components/AnalyticsAndMonitoring";
 import { getStoreShellData } from "@/lib/store-data";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 import { getSiteUrl, resolveOgImageUrl } from "@/lib/seo";
@@ -138,6 +139,7 @@ export default async function RootLayout({
         >
           {children}
           <MobileBottomNav phone={storePhone} zaloUrl={storeZaloUrl} />
+          <AnalyticsAndMonitoring />
         </StoreProvider>
       </body>
     </html>

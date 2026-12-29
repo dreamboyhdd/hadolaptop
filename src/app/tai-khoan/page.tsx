@@ -6,6 +6,7 @@ import { getStoreShellData } from "@/lib/store-data";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { CustomerAccountClient } from "@/components/CustomerAccountClient";
+import { AntdProvider } from "@/components/AntdProvider";
 
 export const dynamic = "force-dynamic";
 
@@ -69,22 +70,24 @@ export default async function CustomerAccountPage({
       />
 
       <main className="flex-1">
-        <CustomerAccountClient
-          initialUser={{
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            phone: user.phone,
-            avatarUrl: user.avatarUrl,
-            defaultAddress: user.defaultAddress,
-            hasPassword: Boolean(user.passwordHash),
-            googleLinked: Boolean(user.googleId),
-          }}
-          initialOrders={user.orders}
-          initialAppointments={appointments}
-          initialTab={requestedTab}
-          storePhone={shell.setting.phone}
-        />
+        <AntdProvider>
+          <CustomerAccountClient
+            initialUser={{
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              phone: user.phone,
+              avatarUrl: user.avatarUrl,
+              defaultAddress: user.defaultAddress,
+              hasPassword: Boolean(user.passwordHash),
+              googleLinked: Boolean(user.googleId),
+            }}
+            initialOrders={user.orders}
+            initialAppointments={appointments}
+            initialTab={requestedTab}
+            storePhone={shell.setting.phone}
+          />
+        </AntdProvider>
       </main>
 
       <SiteFooter

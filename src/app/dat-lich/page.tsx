@@ -5,6 +5,7 @@ import { getStoreShellData } from "@/lib/store-data";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { AppointmentClient } from "@/components/AppointmentClient";
+import { AntdProvider } from "@/components/AntdProvider";
 import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, resolveOgImageUrl, toAbsoluteUrl } from "@/lib/seo";
 import { resolvePublicSiteUrl } from "@/lib/seo-server";
@@ -90,13 +91,15 @@ export default async function AppointmentPage({
         recentLaptops={shell.recentLaptops}
       />
       <main className="flex-1">
-        <AppointmentClient
-          laptops={laptops}
-          initialLaptopId={sp.laptopId || ""}
-          storeAddress={shell.setting.address}
-          storePhone={shell.setting.phone}
-          workingHours={shell.setting.workingHours}
-        />
+        <AntdProvider>
+          <AppointmentClient
+            laptops={laptops}
+            initialLaptopId={sp.laptopId || ""}
+            storeAddress={shell.setting.address}
+            storePhone={shell.setting.phone}
+            workingHours={shell.setting.workingHours}
+          />
+        </AntdProvider>
       </main>
       <SiteFooter
         setting={shell.setting}

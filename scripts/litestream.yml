@@ -1,0 +1,19 @@
+# Litestream continuous SQLite replication to Cloudflare R2 (S3-compatible)
+# Usage on VPS:
+#   litestream replicate -config /var/www/hadolaptop/scripts/litestream.yml
+# Restore on disaster recovery:
+#   litestream restore -config /var/www/hadolaptop/scripts/litestream.yml -o prisma/dev.db prisma/dev.db
+
+dbs:
+  - path: ${APP_DIR:-/var/www/hadolaptop}/prisma/dev.db
+    replicas:
+      - type: s3
+        bucket: ${LITESTREAM_R2_BUCKET:-hadolaptop-backups}
+        path: sqlite/dev.db
+        endpoint: https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com
+        region: auto
+        access-key-id: ${R2_ACCESS_KEY_ID}
+        secret-access-key: ${R2_SECRET_ACCESS_KEY}
+        sync-interval: 10s
+        retention: 168h # 7 days point-in-time recovery
+        snapshot-interval: 24h

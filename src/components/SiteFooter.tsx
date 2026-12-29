@@ -15,6 +15,7 @@ import type { HeaderCategory, HeaderSetting } from "./SiteHeader";
 import { CyberReveal } from "./CyberMotion";
 import { FooterVisitCounter } from "./FooterVisitCounter";
 import { StoreSubscribeBox } from "./StoreSubscribeBox";
+import { WebPushSubscribeButton } from "./AnalyticsAndMonitoring";
 import { deriveShortArea } from "@/lib/brand-defaults";
 
 interface SiteFooterProps {
@@ -115,6 +116,7 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
                 <MapPin className="h-3 w-3 text-[var(--cyan)]" />
                 Bản đồ
               </a>
+              <WebPushSubscribeButton />
             </div>
           </div>
 

@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Checkbox } from "antd";
 import { toast } from "sonner";
 import { Loader2, Lock, LogIn, Mail } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
@@ -136,14 +135,17 @@ function LoginFormInner() {
             control={form.control}
             name="rememberMe"
             render={({ field }) => (
-              <Checkbox
-                checked={field.value}
-                onChange={(e) => field.onChange(e.target.checked)}
-              >
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={field.value}
+                  onChange={(e) => field.onChange(e.target.checked)}
+                  className="h-4 w-4 rounded border border-[var(--border)] accent-[var(--amber)] cursor-pointer"
+                />
                 <span className="text-xs text-[var(--muted)]">
                   Ghi nhớ đăng nhập (30 ngày)
                 </span>
-              </Checkbox>
+              </label>
             )}
           />
           <span className="text-[11px] text-[var(--muted)]">
