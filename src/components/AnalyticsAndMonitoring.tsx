@@ -177,7 +177,14 @@ export function WebPushSubscribeButton({ className = "" }: { className?: string 
       setSubscribed(true);
       toast.success("Đã bật thông báo Flash Sale & hàng mới về!");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Không thể bật thông báo đẩy.");
+      const msg = err instanceof Error ? err.message : "";
+      if (/push service not available|AbortError/i.test(msg)) {
+        toast.warning(
+          "Trình duyệt này chưa bật dịch vụ thông báo đẩy (thường gặp trên trình duyệt nhúng/Brave/Zalo). Hãy mở hadolaptop.shop bằng Chrome, Edge hoặc Safari ngoài máy nhé."
+        );
+      } else {
+        toast.error(msg || "Không thể bật thông báo đẩy.");
+      }
     } finally {
       setBusy(false);
     }
