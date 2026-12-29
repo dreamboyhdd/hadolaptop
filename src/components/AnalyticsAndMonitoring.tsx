@@ -99,8 +99,10 @@ export function WebPushSubscribeButton({ className = "" }: { className?: string 
     if (busy) return;
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.ready;
       if (subscribed) {
+        const reg =
+          (await navigator.serviceWorker.getRegistration("/")) ||
+          (await navigator.serviceWorker.ready);
         const existing = await reg.pushManager.getSubscription();
         if (existing) {
           await fetch("/api/push/subscribe", {
@@ -112,29 +114,68 @@ export function WebPushSubscribeButton({ className = "" }: { className?: string 
         }
         setSubscribed(false);
         toast.info("Đã tắt thông báo đẩy trên thiết bị này.");
-      } else {
-        const perm = await Notification.requestPermission();
-        if (perm !== "granted") {
-          toast.warning("Bạn cần cho phép thông báo trên trình duyệt để nhận ưu đãi.");
-          return;
-        }
-        const sub = await reg.pushManager.subscribe({
+        return;
+      }
+
+      if (typeof Notification === "undefined") {
+        toast.error("Trình duyệt này không hỗ trợ thông báo đẩy (hãy mở bằng Chrome/Edge).");
+        return;
+      }
+
+      if (Notification.permission === "denied") {
+        toast.warning(
+          "Trình duyệt đang chặn thông báo cho hadolaptop.shop. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ → Thông báo → Cho phép rồi bấm lại."
+        );
+        return;
+      }
+
+      // Request permission IMMEDIATELY inside click gesture (before awaiting SW ready)
+      const perm =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
+
+      if (perm !== "granted") {
+        toast.warning(
+          "Chưa cấp quyền thông báo. Nếu bạn đang dùng chế độ Ẩn danh hoặc trình duyệt tích hợp, hãy mở bằng Chrome/Edge thường nhé."
+        );
+        return;
+      }
+
+      const reg =
+        (await navigator.serviceWorker.getRegistration("/")) ||
+        (await navigator.serviceWorker.register("/sw.js"));
+
+      if (!reg.active) {
+        await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Service Worker khởi động quá lâu, hãy F5 và thử lại.")), 6000)
+          ),
+        ]);
+      }
+
+      const activeReg = await navigator.serviceWorker.ready;
+      const existingSub = await activeReg.pushManager.getSubscription();
+      const sub =
+        existingSub ||
+        (await activeReg.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as BufferSource,
-        });
-        const json = sub.toJSON();
-        const res = await fetch("/api/push/subscribe", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            endpoint: json.endpoint,
-            keys: json.keys,
-          }),
-        });
-        if (!res.ok) throw new Error("Không thể lưu đăng ký thông báo.");
-        setSubscribed(true);
-        toast.success("Đã bật thông báo Flash Sale & hàng mới về!");
-      }
+        }));
+
+      const json = sub.toJSON();
+      const res = await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          endpoint: json.endpoint,
+          keys: json.keys,
+        }),
+      });
+      if (!res.ok) throw new Error("Không thể lưu đăng ký thông báo.");
+      setSubscribed(true);
+      toast.success("Đã bật thông báo Flash Sale & hàng mới về!");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Không thể bật thông báo đẩy.");
     } finally {
