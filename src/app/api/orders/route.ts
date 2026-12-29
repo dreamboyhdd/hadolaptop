@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession, getCustomerSession } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sendPhoneNotification, syncOrderToGoogleSheets } from "@/lib/integrations";
+import { invalidateLaptopsCache } from "@/lib/store-data";
 import { parseJsonSafe } from "@/lib/format";
 import { computeCouponDiscount } from "@/lib/coupon";
 import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
@@ -244,6 +245,8 @@ export async function POST(req: NextRequest) {
         ]
       : []),
   ]);
+
+  invalidateLaptopsCache();
 
   // Đồng bộ Google Sheets + Gửi thông báo về điện thoại chủ shop
   const [sheetsRes, notifyRes] = await Promise.all([

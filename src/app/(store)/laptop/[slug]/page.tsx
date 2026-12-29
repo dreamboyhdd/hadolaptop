@@ -4,7 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Eye, Calendar, ChevronRight, Scale, AlertTriangle } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { getStoreShellData, LAPTOP_SUMMARY_SELECT } from "@/lib/store-data";
+import {
+  getCachedStorefrontLaptops,
+  getStoreShellData,
+} from "@/lib/store-data";
 import {
   LaptopActionBox,
   LaptopDetailMedia,
@@ -14,8 +17,6 @@ import { LaptopReviewsSection } from "@/components/LaptopReviewsSection";
 import { BlogArticleContent } from "@/components/BlogArticleContent";
 import { StockAlertButton } from "@/components/StockAlertButton";
 import { SocialShareBar } from "@/components/SocialShareBar";
-import { SiteHeader } from "@/components/SiteHeader";
-import { SiteFooter } from "@/components/SiteFooter";
 import { LaptopCard } from "@/components/LaptopCard";
 import { formatDateTimeVi, formatVnd, parseJsonSafe, slugifyVi } from "@/lib/format";
 import { JsonLd } from "@/components/JsonLd";
@@ -35,7 +36,10 @@ import {
 } from "@/lib/seo";
 import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
-import { ensureAutoFlashSaleSynced } from "@/lib/auto-flash-sale";
+import {
+  ensureAutoFlashSaleSynced,
+  normalizeLaptopDisplayPricing,
+} from "@/lib/auto-flash-sale";
 
 export const dynamic = "force-dynamic";
 
@@ -79,19 +83,19 @@ export async function generateMetadata({
       canonical: toAbsoluteUrl(canonicalPath, activeSiteUrl),
     },
     openGraph: {
+      type: "article",
+      locale: "vi_VN",
+      url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
+      siteName: setting.storeName,
       title: shareTitle,
       description,
-      type: "website",
-      locale: "vi_VN",
-      siteName: setting.storeName,
-      url: toAbsoluteUrl(canonicalPath, activeSiteUrl),
       images: ogImage
         ? [
             {
               url: ogImage,
               width: 1200,
               height: 630,
-              alt: shareTitle,
+              alt: laptop.title,
               type: inferOgImageMimeType(ogImage),
             },
           ]
@@ -112,46 +116,17 @@ export default async function LaptopDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [{ setting, slotMap, categories, recentLaptops }, laptop] = await Promise.all([
+  const [{ setting }, laptop, cachedAllLaptops] = await Promise.all([
     getStoreShellData(),
     getLaptopBySlug(slug),
+    getCachedStorefrontLaptops(),
   ]);
 
   if (!laptop || laptop.status === "HIDDEN") {
     notFound();
   }
 
-  const [relatedLaptops, availableAlternatives, reviews, relatedBlogs] = await Promise.all([
-    prisma.laptopPost.findMany({
-      where: {
-        status: { not: "HIDDEN" },
-        id: { not: laptop.id },
-        categoryId: laptop.categoryId,
-      },
-      select: LAPTOP_SUMMARY_SELECT,
-      orderBy: { createdAt: "desc" },
-      take: 4,
-    }),
-    laptop.status === "SOLD"
-      ? prisma.laptopPost.findMany({
-          where: {
-            status: "AVAILABLE",
-            id: { not: laptop.id },
-            OR: [
-              { categoryId: laptop.categoryId },
-              {
-                price: {
-                  gte: Math.max(0, Math.floor(laptop.price * 0.75)),
-                  lte: Math.ceil(laptop.price * 1.25),
-                },
-              },
-            ],
-          },
-          select: LAPTOP_SUMMARY_SELECT,
-          orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
-          take: 4,
-        })
-      : Promise.resolve([]),
+  const [reviews, relatedBlogs] = await Promise.all([
     prisma.laptopReview.findMany({
       where: { laptopId: laptop.id, isApproved: true },
       orderBy: { createdAt: "desc" },
@@ -179,13 +154,37 @@ export default async function LaptopDetailPage({
     }),
   ]);
 
-  const logoSlot = slotMap.get("store_logo");
+  const nowMs = Date.now();
+  const normalizedAll = cachedAllLaptops.map((item) =>
+    normalizeLaptopDisplayPricing(item, nowMs)
+  );
+
+  // Compute related & alternative laptops from cached catalog (saves 2 DB queries per visit)
+  const relatedLaptops = normalizedAll
+    .filter((item) => item.id !== laptop.id && item.category.slug === laptop.category.slug)
+    .slice(0, 4);
+
+  const minAltPrice = Math.max(0, Math.floor(laptop.price * 0.75));
+  const maxAltPrice = Math.ceil(laptop.price * 1.25);
+  const availableAlternatives =
+    laptop.status === "SOLD"
+      ? normalizedAll
+          .filter(
+            (item) =>
+              item.status === "AVAILABLE" &&
+              item.id !== laptop.id &&
+              (item.category.slug === laptop.category.slug ||
+                (item.price >= minAltPrice && item.price <= maxAltPrice))
+          )
+          .slice(0, 4)
+      : [];
+
   const galleryImages = parseJsonSafe<string[]>(laptop.galleryImages, []);
   const faqs = parseJsonSafe<Array<{ question: string; answer: string }>>(laptop.faqs, []);
-  const parsedUpgrades = parseJsonSafe<
+  const upgradeOptions = parseJsonSafe<
     Array<{ id: string; label: string; price: number }>
   >(laptop.upgradeOptions, []);
-  const upgradeOptions = parsedUpgrades;
+
   const productJsonLd = buildProductJsonLd({
     id: laptop.id,
     title: laptop.title,
@@ -279,21 +278,13 @@ export default async function LaptopDetailPage({
   ].filter((row) => row.value && row.value.trim() !== "" && row.value.trim() !== "-");
 
   return (
-    <div className="min-h-screen flex flex-col hud-hex-bg">
+    <>
       <JsonLd data={productJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
       <JsonLd data={faqJsonLd} />
 
-      <SiteHeader
-        setting={setting}
-        logoUrl={logoSlot?.imageUrl || null}
-        logoColor={logoSlot?.placeholderColor || "#142747"}
-        categories={categories}
-        recentLaptops={recentLaptops}
-      />
-
       <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-8 space-y-6">
-        {/* Compact Product Header (Breadcrumb + Full-Width Title + Unified Meta & Action/Share Bar) */}
+        {/* Compact Product Header */}
         <header className="border-b border-[var(--border)] pb-4 space-y-2">
           <nav
             aria-label="Breadcrumb"
@@ -362,7 +353,7 @@ export default async function LaptopDetailPage({
           </div>
         </header>
 
-        {/* Above-the-fold Alternative Suggestions when SOLD (Zero-Waste SEO Retention) */}
+        {/* Above-the-fold Alternative Suggestions when SOLD */}
         {laptop.status === "SOLD" && availableAlternatives.length > 0 && (
           <section className="hud-frame hud-chamfer border-amber-400/45 bg-amber-500/8 p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 pb-2.5">
@@ -398,14 +389,13 @@ export default async function LaptopDetailPage({
           </div>
         </div>
 
-        {/* Main Content + Sticky Specs Sidebar (7/5 Split aligned with Hero) */}
+        {/* Main Content + Sticky Specs Sidebar */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          {/* Left Column: Article Content + FAQ */}
           <div className="lg:col-span-7 space-y-6">
             <CyberReveal>
               <article className="hud-frame hud-chamfer p-5 sm:p-6">
                 <h2 className="font-hud text-base sm:text-lg font-bold text-[var(--amber)] border-b border-[var(--border)] pb-3 mb-4">
-                  ĐÁNH GIÁ & MÔ TẢ CHI TIẾT
+                  ĐÁNH GIÁ &amp; MÔ TẢ CHI TIẾT
                 </h2>
 
                 {(laptop as { richDescription?: string }).richDescription?.trim() ? (
@@ -433,7 +423,6 @@ export default async function LaptopDetailPage({
             </CyberReveal>
           </div>
 
-          {/* Right Sticky Sidebar: Single Focused Specs Card */}
           <aside className="lg:col-span-5 lg:sticky lg:top-20">
             <CyberReveal delay={0.06}>
               <div className="hud-frame hud-chamfer p-4 sm:p-5">
@@ -486,7 +475,7 @@ export default async function LaptopDetailPage({
           </CyberReveal>
         )}
 
-        {/* Related Blog Posts (Internal SEO Silo) */}
+        {/* Related Blog Posts */}
         {relatedBlogs.length > 0 && (
           <CyberReveal>
             <section className="hud-frame hud-chamfer p-4 sm:p-5">
@@ -523,8 +512,6 @@ export default async function LaptopDetailPage({
           </CyberReveal>
         )}
       </main>
-
-      <SiteFooter setting={setting} categories={categories} recentLaptops={recentLaptops} />
-    </div>
+    </>
   );
 }

@@ -2,10 +2,11 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MapPin, Phone, Trophy, Eye, ShieldCheck, CheckCircle2, BookOpen } from "lucide-react";
-import { prisma } from "@/lib/prisma";
-import { getStoreShellData, LAPTOP_SUMMARY_SELECT } from "@/lib/store-data";
-import { SiteHeader } from "@/components/SiteHeader";
-import { SiteFooter } from "@/components/SiteFooter";
+import {
+  getCachedLatestBlogs,
+  getCachedStorefrontLaptops,
+  getStoreShellData,
+} from "@/lib/store-data";
 import { HeroShowcase } from "@/components/HeroShowcase";
 import { FlashSaleBanner } from "@/components/FlashSaleBanner";
 import { CategoryShelf } from "@/components/CategoryShelf";
@@ -37,37 +38,17 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   await ensureAutoFlashSaleSynced();
 
-  const [{ setting, slotMap, categories, recentLaptops }, rawLaptops, latestBlogs] = await Promise.all([
+  const [{ setting, slotMap, categories }, rawLaptops, latestBlogs] = await Promise.all([
     getStoreShellData(),
-    prisma.laptopPost.findMany({
-      where: { status: { not: "HIDDEN" } },
-      select: LAPTOP_SUMMARY_SELECT,
-      orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
-    }),
-    prisma.blogPost.findMany({
-      where: { published: true },
-      orderBy: { createdAt: "desc" },
-      take: 3,
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        excerpt: true,
-        content: true,
-        coverImageUrl: true,
-        tags: true,
-        views: true,
-        createdAt: true,
-      },
-    }),
+    getCachedStorefrontLaptops(),
+    getCachedLatestBlogs(),
   ]);
 
   const logoSlot = slotMap.get("store_logo");
   const heroSlot = slotMap.get("hero_banner");
   const promoSlot = slotMap.get("promo_banner");
 
-  const nowDate = new Date();
-  const nowMs = nowDate.getTime();
+  const nowMs = Date.now();
   const flashSaleItems = rawLaptops
     .filter(
       (l) =>
@@ -76,12 +57,12 @@ export default async function HomePage() {
         l.flashSalePrice > 0 &&
         l.flashSalePrice < l.price &&
         l.flashSaleEndsAt != null &&
-        l.flashSaleEndsAt > nowDate
+        new Date(l.flashSaleEndsAt).getTime() > nowMs
     )
     .map((l) => ({
       ...l,
       flashSalePrice: l.flashSalePrice as number,
-      flashSaleEndsAt: (l.flashSaleEndsAt as Date).toISOString(),
+      flashSaleEndsAt: l.flashSaleEndsAt as string,
     }));
 
   // Đồng bộ giá Flash Sale trên toàn bộ kệ sản phẩm Trang chủ (Hero, Danh mục, Máy mới, Xem nhiều)
@@ -111,17 +92,9 @@ export default async function HomePage() {
   const webSiteJsonLd = buildWebSiteJsonLd(setting);
 
   return (
-    <div className="min-h-screen flex flex-col hud-hex-bg">
+    <>
       <JsonLd data={storeJsonLd} />
       <JsonLd data={webSiteJsonLd} />
-
-      <SiteHeader
-        setting={setting}
-        logoUrl={logoSlot?.imageUrl || null}
-        logoColor={logoSlot?.placeholderColor || "#142747"}
-        categories={categories}
-        recentLaptops={recentLaptops}
-      />
 
       <main className="flex-1">
         {/* Hero HUD Section */}
@@ -180,7 +153,7 @@ export default async function HomePage() {
                 {/* Máy mới lên kệ & Sẵn kho */}
                 <div className="space-y-3">
                   <h3 className="font-hud text-xs font-bold uppercase tracking-wider text-[var(--amber)]">
-                    ✦ MÁY MỚI LÊN KỆ & SẴN KHO
+                    ✦ MÁY MỚI LÊN KỆ &amp; SẴN KHO
                   </h3>
                   <CyberStaggerGrid className="space-y-2.5" stagger={0.05}>
                     {newestAvailable.map((item, idx) => (
@@ -403,8 +376,6 @@ export default async function HomePage() {
           </div>
         </section>
       </main>
-
-      <SiteFooter setting={setting} categories={categories} recentLaptops={recentLaptops} />
-    </div>
+    </>
   );
 }

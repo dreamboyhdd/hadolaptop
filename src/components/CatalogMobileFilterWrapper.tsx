@@ -9,6 +9,8 @@ interface CatalogMobileFilterWrapperProps {
   inStockOnly: boolean;
   inStockHref: string;
   clearAllHref: string;
+  onToggleInStock?: () => void;
+  onClearAll?: () => void;
   children: React.ReactNode;
 }
 
@@ -17,6 +19,8 @@ export function CatalogMobileFilterWrapper({
   inStockOnly,
   inStockHref,
   clearAllHref,
+  onToggleInStock,
+  onClearAll,
   children,
 }: CatalogMobileFilterWrapperProps) {
   const [open, setOpen] = useState(false);
@@ -50,6 +54,12 @@ export function CatalogMobileFilterWrapper({
 
         <Link
           href={inStockHref}
+          onClick={(e) => {
+            if (onToggleInStock && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+              e.preventDefault();
+              onToggleInStock();
+            }
+          }}
           className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 font-hud text-xs font-bold ${
             inStockOnly
               ? "border border-[var(--teal)] bg-[var(--teal)]/20 text-[var(--teal)]"
@@ -62,6 +72,12 @@ export function CatalogMobileFilterWrapper({
         {activeFilterCount > 0 && (
           <Link
             href={clearAllHref}
+            onClick={(e) => {
+              if (onClearAll && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+                e.preventDefault();
+                onClearAll();
+              }
+            }}
             className="inline-flex items-center gap-1 rounded-xl border border-rose-400/45 bg-rose-500/12 px-2.5 py-2 font-hud text-xs font-bold text-[var(--red)]"
           >
             <RotateCcw className="h-3 w-3" /> Xoá lọc
@@ -109,7 +125,13 @@ export function CatalogMobileFilterWrapper({
               {activeFilterCount > 0 ? (
                 <Link
                   href={clearAllHref}
-                  onClick={() => setOpen(false)}
+                  onClick={(e) => {
+                    if (onClearAll && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+                      e.preventDefault();
+                      onClearAll();
+                    }
+                    setOpen(false);
+                  }}
                   className="rounded-xl border border-rose-400/45 bg-rose-500/10 px-4 py-2 font-hud text-xs font-bold text-[var(--red)]"
                 >
                   Xoá hết bộ lọc

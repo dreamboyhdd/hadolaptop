@@ -5,6 +5,7 @@ import { getAdminSession } from "@/lib/auth";
 import { sanitizeStringsDeep, slugifyVi, truncateSafe } from "@/lib/format";
 import { stripHtmlAndBase64ToText } from "@/lib/html-content";
 import { pingIndexNow } from "@/lib/indexnow";
+import { invalidateBlogsCache } from "@/lib/store-data";
 
 const patchSchema = z.object({
   title: z.string().trim().min(5).max(200).optional(),
@@ -72,6 +73,8 @@ export async function PATCH(
       .catch(() => undefined);
   }
 
+  invalidateBlogsCache();
+
   if (post.published) {
     prisma.siteSetting
       .findUnique({ where: { id: "default" }, select: { siteUrl: true } })
@@ -92,5 +95,6 @@ export async function DELETE(
   }
   const { id } = await context.params;
   await prisma.blogPost.deleteMany({ where: { id } });
+  invalidateBlogsCache();
   return NextResponse.json({ ok: true });
 }

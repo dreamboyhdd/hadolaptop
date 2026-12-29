@@ -6,6 +6,7 @@ import { sanitizeStringsDeep, slugifyVi, truncateSafe } from "@/lib/format";
 import { stripHtmlAndBase64ToText } from "@/lib/html-content";
 import { DEFAULT_BRAND } from "@/lib/brand-defaults";
 import { pingIndexNow } from "@/lib/indexnow";
+import { invalidateBlogsCache } from "@/lib/store-data";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
 
 const blogSchema = z.object({
@@ -116,6 +117,8 @@ export async function POST(req: NextRequest) {
       published: data.published,
     },
   });
+
+  invalidateBlogsCache();
 
   if (post.published) {
     prisma.siteSetting

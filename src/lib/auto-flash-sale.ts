@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { invalidateStoreShellCache } from "./store-data";
+import { invalidateLaptopsCache } from "./store-data";
 
 export const AUTO_FLASH_SALE_MARKUP_VND = 500_000;
 export const AUTO_FLASH_SALE_MAX_ITEMS = 5;
@@ -115,7 +115,7 @@ export async function restoreAllAutoFlashSales(): Promise<number> {
   );
 
   invalidateAutoFlashSaleMemoryGuard();
-  invalidateStoreShellCache();
+  invalidateLaptopsCache();
   return backedUp.length;
 }
 
@@ -226,7 +226,7 @@ export async function syncAutoFlashSaleWindow(options?: {
 
     // Nếu ca 12h hiện tại đã có máy Auto Flash Sale đang chạy và không ép xoay vòng -> giữ nguyên ổn định suốt 12h
     if (activeInCurrentSlot.length > 0 && !forceRotate) {
-      if (restoredCount > 0) invalidateStoreShellCache();
+      if (restoredCount > 0) invalidateLaptopsCache();
       gState.__tbFlashSaleValidUntilMs = slot.slotEndMs;
       gState.__tbFlashSaleActiveSlotId = slot.slotId;
       return {
@@ -261,7 +261,7 @@ export async function syncAutoFlashSaleWindow(options?: {
     });
 
     if (availableCandidates.length === 0) {
-      if (restoredCount > 0) invalidateStoreShellCache();
+      if (restoredCount > 0) invalidateLaptopsCache();
       gState.__tbFlashSaleValidUntilMs = slot.slotEndMs;
       gState.__tbFlashSaleActiveSlotId = slot.slotId;
       return {
@@ -302,7 +302,7 @@ export async function syncAutoFlashSaleWindow(options?: {
       })
     );
 
-    invalidateStoreShellCache();
+    invalidateLaptopsCache();
     gState.__tbFlashSaleValidUntilMs = slot.slotEndMs;
     gState.__tbFlashSaleActiveSlotId = slot.slotId;
 
@@ -383,38 +383,4 @@ export function startAutoFlashSaleScheduler() {
   }
 }
 
-/**
- * Chuẩn hóa dữ liệu hiển thị giá của Laptop trên mọi thẻ Card (Homepage, Kệ danh mục, Kho máy, Top xem nhiều)
- * để giá Flash Sale luôn đồng nhất và nhỏ hơn giá đang bán.
- */
-export function normalizeLaptopDisplayPricing<
-  T extends {
-    status: string;
-    price: number;
-    originalPrice: number | null;
-    flashSalePrice?: number | null;
-    flashSaleEndsAt?: Date | string | null;
-    badgeText: string;
-  }
->(laptop: T, nowMs = Date.now()): T {
-  const endMs = laptop.flashSaleEndsAt
-    ? new Date(laptop.flashSaleEndsAt).getTime()
-    : 0;
-  const isSaleActive = Boolean(
-    laptop.status === "AVAILABLE" &&
-      laptop.flashSalePrice != null &&
-      laptop.flashSalePrice > 0 &&
-      laptop.flashSalePrice < laptop.price &&
-      endMs > nowMs
-  );
-
-  if (!isSaleActive) return laptop;
-
-  const strikePrice = Math.max(laptop.price, laptop.originalPrice || 0);
-  return {
-    ...laptop,
-    price: laptop.flashSalePrice as number,
-    originalPrice: strikePrice,
-    badgeText: laptop.badgeText || "FLASH SALE",
-  };
-}
+export { normalizeLaptopDisplayPricing } from "./laptop-pricing";

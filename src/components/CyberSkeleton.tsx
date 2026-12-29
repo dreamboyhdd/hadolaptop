@@ -63,10 +63,10 @@ export function BlogCardSkeleton() {
   );
 }
 
-export function HomePageSkeleton() {
+export function HomePageSkeleton({ hideHeader = false }: { hideHeader?: boolean } = {}) {
   return (
-    <div className="min-h-screen flex flex-col">
-      <StoreHeaderSkeleton />
+    <div className={hideHeader ? "flex-1 flex flex-col" : "min-h-screen flex flex-col"}>
+      {!hideHeader && <StoreHeaderSkeleton />}
       <main className="mx-auto max-w-7xl w-full px-2.5 sm:px-6 pt-5 sm:pt-8 pb-6 space-y-8">
         <div className="hud-frame hud-chamfer hud-focal p-4 sm:p-7 lg:p-9 grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-5 space-y-4">
@@ -101,10 +101,10 @@ export function HomePageSkeleton() {
   );
 }
 
-export function CatalogPageSkeleton() {
+export function CatalogPageSkeleton({ hideHeader = false }: { hideHeader?: boolean } = {}) {
   return (
-    <div className="min-h-screen flex flex-col">
-      <StoreHeaderSkeleton />
+    <div className={hideHeader ? "flex-1 flex flex-col" : "min-h-screen flex flex-col"}>
+      {!hideHeader && <StoreHeaderSkeleton />}
       <main className="mx-auto max-w-7xl w-full px-3 sm:px-6 py-6 space-y-6">
         <div className="cyber-skeleton h-9 w-64 rounded-xl" />
         <div className="liquid-glass rounded-2xl p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -143,10 +143,10 @@ export function BlogPageSkeleton() {
   );
 }
 
-export function LaptopDetailSkeleton() {
+export function LaptopDetailSkeleton({ hideHeader = false }: { hideHeader?: boolean } = {}) {
   return (
-    <div className="min-h-screen flex flex-col">
-      <StoreHeaderSkeleton />
+    <div className={hideHeader ? "flex-1 flex flex-col" : "min-h-screen flex flex-col"}>
+      {!hideHeader && <StoreHeaderSkeleton />}
       <main className="mx-auto max-w-7xl w-full px-4 sm:px-6 py-6 space-y-6">
         <div className="space-y-2.5">
           <div className="cyber-skeleton h-4 w-56 rounded" />

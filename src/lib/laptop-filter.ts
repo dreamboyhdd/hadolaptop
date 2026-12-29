@@ -318,3 +318,145 @@ export function buildLaptopQueryArgs(input: LaptopFilterInput): {
 
   return { where, orderBy };
 }
+
+export interface ClientFilterableLaptop extends SpecFilterableLaptop {
+  id: string;
+  slug: string;
+  modelCode?: string;
+  shortSummary?: string;
+  price: number;
+  originalPrice: number | null;
+  flashSalePrice?: number | null;
+  flashSaleEndsAt?: Date | string | null;
+  status: string;
+  featured?: boolean;
+  views: number;
+  ordersCount: number;
+  createdAt?: Date | string;
+  category: {
+    name: string;
+    slug: string;
+    badgeLabel: string;
+  };
+}
+
+/**
+ * Pure in-memory catalog filter & sort matching `buildLaptopQueryArgs` + `filterLaptopsBySpecs`.
+ * Enables 0ms client-side filtering on `/laptop` without server round-trips.
+ */
+export function filterAndSortLaptopsClient<T extends ClientFilterableLaptop>(
+  items: T[],
+  input: LaptopFilterInput,
+  nowMs = Date.now()
+): T[] {
+  const activeCat = input.category?.trim() || "";
+  const activeBrand = input.brand?.trim().toLowerCase() || "";
+  const activeRam = input.ram?.trim() || "";
+  const activeGpu = input.gpu?.trim().toLowerCase() || "";
+  const queryTokens = (input.q?.trim().toLowerCase() || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 6);
+
+  const ramSizeMatch = activeRam.match(/^(\d+)\s*GB$/i);
+  const ramSizeNum = ramSizeMatch ? Number(ramSizeMatch[1]) : null;
+
+  let filtered = items.filter((item) => {
+    if (input.inStock && item.status !== "AVAILABLE") return false;
+    if (!input.canViewHidden && item.status === "HIDDEN") return false;
+    if (input.status && input.status !== "HIDDEN" && item.status !== input.status) {
+      return false;
+    }
+
+    if (input.flashSale) {
+      const endMs = item.flashSaleEndsAt ? new Date(item.flashSaleEndsAt).getTime() : 0;
+      const isSale =
+        item.status === "AVAILABLE" &&
+        item.flashSalePrice != null &&
+        item.flashSalePrice > 0 &&
+        endMs > nowMs;
+      if (!isSale) return false;
+    }
+
+    if (activeCat && item.category.slug !== activeCat) return false;
+    if (activeBrand && !item.brand.toLowerCase().includes(activeBrand)) return false;
+    if (input.featured && !item.featured) return false;
+
+    const effectivePrice =
+      item.status === "AVAILABLE" &&
+      item.flashSalePrice != null &&
+      item.flashSalePrice > 0 &&
+      item.flashSalePrice < item.price &&
+      item.flashSaleEndsAt &&
+      new Date(item.flashSaleEndsAt).getTime() > nowMs
+        ? item.flashSalePrice
+        : item.price;
+
+    if (input.minPrice != null && effectivePrice < input.minPrice) return false;
+    if (input.maxPrice != null && effectivePrice > input.maxPrice) return false;
+
+    if (activeRam) {
+      const ramLower = (item.ram || "").toLowerCase();
+      if (ramSizeNum != null) {
+        const hasExact =
+          ramLower.includes(`${ramSizeNum}gb`) || ramLower.includes(`${ramSizeNum} gb`);
+        // Also match higher RAM (e.g. 32GB/64GB) when user picks "RAM 16GB+"
+        const parsedRam = ramLower.match(/(\d+)\s*gb/i);
+        const itemRamGb = parsedRam ? Number(parsedRam[1]) : 0;
+        if (!hasExact && itemRamGb < ramSizeNum) return false;
+      } else if (!ramLower.includes(activeRam.toLowerCase())) {
+        return false;
+      }
+    }
+
+    if (activeGpu && !(item.gpu || "").toLowerCase().includes(activeGpu)) {
+      return false;
+    }
+
+    if (queryTokens.length > 0) {
+      const haystack = [
+        item.title,
+        item.brand,
+        item.modelCode || "",
+        item.cpu,
+        item.ram,
+        item.ssd,
+        item.gpu || "",
+        item.shortSummary || "",
+      ]
+        .join(" ")
+        .toLowerCase();
+      for (const token of queryTokens) {
+        if (!haystack.includes(token)) return false;
+      }
+    }
+
+    return true;
+  });
+
+  if (hasAdvancedPostFilter(input)) {
+    filtered = filterLaptopsBySpecs(filtered, {
+      useCase: input.useCase,
+      weight: input.weight,
+      screenSize: input.screenSize,
+      panel: input.panel,
+    });
+  }
+
+  const sort = input.sort || "newest";
+  const sorted = [...filtered];
+  sorted.sort((a, b) => {
+    if (sort === "price_asc") return a.price - b.price;
+    if (sort === "price_desc") return b.price - a.price;
+    if (sort === "views") return b.views - a.views;
+    if (sort === "orders") return b.ordersCount - a.ordersCount;
+    // Default: featured desc, createdAt desc
+    const featDiff = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+    if (featDiff !== 0) return featDiff;
+    const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return tB - tA;
+  });
+
+  return sorted;
+}

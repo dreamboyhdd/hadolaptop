@@ -18,6 +18,7 @@ export const LAPTOP_SUMMARY_SELECT = {
   status: true,
   featured: true,
   condition: true,
+  warranty: true,
   badgeText: true,
   cpu: true,
   ram: true,
@@ -38,13 +39,123 @@ export const LAPTOP_SUMMARY_SELECT = {
   },
 } as const;
 
+export const LAPTOP_CATALOG_SELECT = {
+  ...LAPTOP_SUMMARY_SELECT,
+  shortSummary: true,
+  createdAt: true,
+} as const;
+
+export interface CachedStorefrontLaptop {
+  id: string;
+  title: string;
+  slug: string;
+  brand: string;
+  modelCode: string;
+  price: number;
+  originalPrice: number | null;
+  flashSalePrice: number | null;
+  flashSaleEndsAt: string | null;
+  status: string;
+  featured: boolean;
+  condition: string;
+  warranty: string;
+  badgeText: string;
+  shortSummary: string;
+  cpu: string;
+  ram: string;
+  ssd: string;
+  gpu: string;
+  screen: string;
+  weight: string;
+  coverImageUrl: string | null;
+  placeholderColor: string;
+  views: number;
+  ordersCount: number;
+  createdAt: string;
+  category: {
+    name: string;
+    slug: string;
+    badgeLabel: string;
+  };
+}
+
 export function invalidateStoreShellCache() {
   try {
+    revalidateTag("store-shell");
+    revalidateTag("laptops");
+  } catch {
+    // ignore outside request context
+  }
+}
+
+export function invalidateLaptopsCache() {
+  try {
+    revalidateTag("laptops");
     revalidateTag("store-shell");
   } catch {
     // ignore outside request context
   }
 }
+
+export function invalidateBlogsCache() {
+  try {
+    revalidateTag("blogs");
+  } catch {
+    // ignore outside request context
+  }
+}
+
+const getCachedStorefrontLaptopsRaw = unstable_cache(
+  async (): Promise<CachedStorefrontLaptop[]> => {
+    const rows = await prisma.laptopPost.findMany({
+      where: { status: { not: "HIDDEN" } },
+      select: LAPTOP_CATALOG_SELECT,
+      orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+    });
+    return rows.map((r) => ({
+      ...r,
+      flashSaleEndsAt: r.flashSaleEndsAt ? r.flashSaleEndsAt.toISOString() : null,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  },
+  ["storefront-laptops-v1"],
+  { revalidate: 300, tags: ["laptops"] }
+);
+
+export const getCachedStorefrontLaptops = cache(async () => {
+  return getCachedStorefrontLaptopsRaw();
+});
+
+const getCachedLatestBlogsRaw = unstable_cache(
+  async () => {
+    const rows = await prisma.blogPost.findMany({
+      where: { published: true },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        excerpt: true,
+        content: true,
+        coverImageUrl: true,
+        tags: true,
+        views: true,
+        createdAt: true,
+      },
+    });
+    return rows.map((b) => ({
+      ...b,
+      createdAt: b.createdAt.toISOString(),
+    }));
+  },
+  ["storefront-latest-blogs-v1"],
+  { revalidate: 300, tags: ["blogs"] }
+);
+
+export const getCachedLatestBlogs = cache(async () => {
+  return getCachedLatestBlogsRaw();
+});
 
 const getCachedRawShell = unstable_cache(
   async () => {
@@ -74,7 +185,7 @@ const getCachedRawShell = unstable_cache(
     return { rawSetting, rawSlots, rawCategories, recentLaptops };
   },
   ["store-shell-v1"],
-  { revalidate: 15, tags: ["store-shell"] }
+  { revalidate: 300, tags: ["store-shell"] }
 );
 
 export const getStoreShellData = cache(async () => {

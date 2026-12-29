@@ -43,7 +43,7 @@ export function NavigationProgress() {
 
     pillTimerRef.current = setTimeout(() => {
       setShowPill(true);
-    }, 180);
+    }, 450);
 
     rampTimerRef.current = setInterval(() => {
       setProgress((prev) => {
@@ -101,6 +101,10 @@ export function NavigationProgress() {
         const currentFull = `${window.location.pathname}${window.location.search}`;
         const destFull = `${dest.pathname}${dest.search}`;
         if (currentFull === destFull) return;
+        // Skip global route loader for instant in-page catalog filter updates
+        if (window.location.pathname === "/laptop" && dest.pathname === "/laptop") {
+          return;
+        }
         startNavigation();
       } catch {
         // ignore invalid URL
@@ -108,13 +112,14 @@ export function NavigationProgress() {
     };
 
     const handlePopState = () => {
+      if (window.location.pathname === "/laptop") return;
       startNavigation();
     };
 
-    document.addEventListener("click", handleClick, { capture: true });
+    document.addEventListener("click", handleClick);
     window.addEventListener("popstate", handlePopState);
     return () => {
-      document.removeEventListener("click", handleClick, { capture: true });
+      document.removeEventListener("click", handleClick);
       window.removeEventListener("popstate", handlePopState);
       clearTimers();
     };

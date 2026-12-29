@@ -6,13 +6,56 @@ interface CachedRedirectRule {
   statusCode: number;
 }
 
+const REDIRECT_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
 let redirectCache: {
   map: Map<string, CachedRedirectRule>;
   expiresAt: number;
+  hasLoaded: boolean;
 } = {
   map: new Map(),
   expiresAt: 0,
+  hasLoaded: false,
 };
+
+let refreshPromise: Promise<void> | null = null;
+
+function triggerRedirectRefresh(reqUrl: string): Promise<void> {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    const now = Date.now();
+    try {
+      const res = await fetch(new URL("/api/redirects/map", reqUrl), {
+        cache: "no-store",
+        signal: AbortSignal.timeout(1200),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { rules?: CachedRedirectRule[] };
+        const nextMap = new Map<string, CachedRedirectRule>();
+        for (const r of data.rules || []) {
+          if (r.fromPath && r.toPath) {
+            nextMap.set(r.fromPath.toLowerCase(), r);
+          }
+        }
+        redirectCache = {
+          map: nextMap,
+          expiresAt: now + REDIRECT_CACHE_TTL_MS,
+          hasLoaded: true,
+        };
+      } else {
+        redirectCache.expiresAt = now + 30 * 1000;
+        redirectCache.hasLoaded = true;
+      }
+    } catch {
+      // fail open so normal requests are never blocked
+      redirectCache.expiresAt = now + 15 * 1000;
+      redirectCache.hasLoaded = true;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
+}
 
 async function getRedirectMap(req: NextRequest) {
   const now = Date.now();
@@ -20,29 +63,13 @@ async function getRedirectMap(req: NextRequest) {
     return redirectCache.map;
   }
 
-  try {
-    const res = await fetch(new URL("/api/redirects/map", req.url), {
-      cache: "no-store",
-      signal: AbortSignal.timeout(1200),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { rules?: CachedRedirectRule[] };
-      const nextMap = new Map<string, CachedRedirectRule>();
-      for (const r of data.rules || []) {
-        if (r.fromPath && r.toPath) {
-          nextMap.set(r.fromPath.toLowerCase(), r);
-        }
-      }
-      redirectCache = {
-        map: nextMap,
-        expiresAt: now + 15 * 1000,
-      };
-    }
-  } catch {
-    // fail open so normal requests are never blocked
-    redirectCache.expiresAt = now + 5 * 1000;
+  // Stale-while-revalidate: once loaded, never block page navigation waiting on redirect fetch
+  if (redirectCache.hasLoaded) {
+    void triggerRedirectRefresh(req.url);
+    return redirectCache.map;
   }
 
+  await triggerRedirectRefresh(req.url);
   return redirectCache.map;
 }
 
