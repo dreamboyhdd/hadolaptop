@@ -90,6 +90,8 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+  scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
   overflow-x: clip;
   max-width: 100%;
   overscroll-behavior-x: none;
@@ -150,6 +152,12 @@ h2,
 h3 {
   font-family: var(--font-inter), "Inter", "Segoe UI", system-ui, sans-serif;
   letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
 }
 
 .font-hud {

@@ -55,9 +55,14 @@ export function HeroShowcase({
   setting,
   heroImageUrl,
   heroPlaceholderColor,
+  categories,
   featuredLaptops,
   stats,
 }: HeroShowcaseProps) {
+  const quickCategories = useMemo(
+    () => categories.filter((c) => c.count > 0).slice(0, 6),
+    [categories]
+  );
   const showcaseList = useMemo(() => {
     const withCover = featuredLaptops.filter((l) => Boolean(l.coverImageUrl));
     return (withCover.length > 0 ? withCover : featuredLaptops).slice(0, 4);
@@ -187,6 +192,29 @@ export function HeroShowcase({
               <span>{setting.phone}</span>
             </a>
           </div>
+
+          {/* Quick Category Shortcuts directly in Hero */}
+          {quickCategories.length > 0 && (
+            <div className="w-full pt-1">
+              <div className="mb-2 font-hud text-[10.5px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                Chọn nhanh theo nhu cầu
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:overflow-visible">
+                {quickCategories.map((cat) => (
+                  <Link
+                    key={cat.id}
+                    href={`/laptop?category=${encodeURIComponent(cat.slug)}`}
+                    className="liquid-glass-pill inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3 py-1 font-hud text-[11px] font-semibold text-[var(--text)] hover:border-[var(--cyan)] hover:text-[var(--cyan)] transition-colors"
+                  >
+                    <span>{cat.name}</span>
+                    <span className="rounded-full bg-[var(--cyan-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--cyan)]">
+                      {cat.count}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
         </motion.div>
 
         {/* ───── RIGHT: Flagship Cinema Showcase + Featured Dock ───── */}
@@ -392,12 +420,12 @@ export function HeroShowcase({
             </div>
           </div>
 
-          {/* Aggressive Gaming Mecha Selector Deck (1-col full-width on iPhone, 2-col on tablet/desktop) */}
+          {/* Aggressive Gaming Mecha Selector Deck (Horizontal snap strip on mobile to keep Flash Sale above the fold, 2-col grid on sm+) */}
           {total > 1 && (
             <div
               role="tablist"
               aria-label="Chọn máy nổi bật"
-              className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5"
+              className="flex gap-2 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1 sm:grid sm:grid-cols-2 sm:gap-2.5 sm:overflow-visible sm:pb-0"
             >
               {showcaseList.map((item, idx) => {
                 const isActive = idx === safeIdx;
@@ -416,7 +444,7 @@ export function HeroShowcase({
                 return (
                   <div
                     key={item.id}
-                    className={`w-full p-[1px] transition-all ${
+                    className={`w-[248px] shrink-0 snap-start sm:w-full p-[1px] transition-all ${
                       isActive
                         ? "bg-gradient-to-r from-cyan-400 via-teal-400 to-amber-400 shadow-[0_0_22px_rgba(37,244,238,0.22)]"
                         : "bg-[var(--border)] hover:bg-cyan-400/50"

@@ -770,13 +770,13 @@ export function ShopChatWidget() {
         )}
       </AnimatePresence>
 
-      {/* Unified Flush-Right Floating Action Dock (Compact icon-only on iPad, labeled on Desktop) */}
+      {/* Unified Flush-Right Floating Action Dock (Compact icon-only up to xl so 1280-1440px content never overlaps; labeled on 2xl+) */}
       {(() => {
         const phoneDigits = (brand.phone || "0817762211").replace(/\D/g, "");
         return (
           <div
             aria-label="Thanh thao tác nhanh"
-            className="liquid-glass-elevated hidden md:flex flex-col items-center gap-0.5 lg:gap-1 rounded-l-2xl rounded-r-none border border-r-0 border-[var(--cyan-border)] p-1 lg:p-1.5 shadow-[-6px_10px_28px_rgba(2,6,18,0.45)]"
+            className="liquid-glass-elevated hidden md:flex flex-col items-center gap-0.5 2xl:gap-1 rounded-l-2xl rounded-r-none border border-r-0 border-[var(--cyan-border)] p-1 2xl:p-1.5 shadow-[-6px_10px_28px_rgba(2,6,18,0.45)]"
           >
             {showBackToTop && (
               <>
@@ -787,14 +787,14 @@ export function ShopChatWidget() {
                   }
                   aria-label="Đưa trang lên đầu"
                   title="Lên đầu trang"
-                  className="flex h-8 w-8 lg:h-auto lg:w-[50px] flex-col items-center justify-center gap-0.5 rounded-xl lg:py-1.5 text-[var(--text)] hover:bg-cyan-500/15 hover:text-[var(--cyan)] transition-colors cursor-pointer"
+                  className="flex h-9 w-9 2xl:h-auto 2xl:w-[50px] flex-col items-center justify-center gap-0.5 rounded-xl 2xl:py-1.5 text-[var(--text)] hover:bg-cyan-500/15 hover:text-[var(--cyan)] transition-colors cursor-pointer"
                 >
-                  <ArrowUp className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
-                  <span className="hidden lg:inline font-hud text-[9.5px] font-bold uppercase tracking-tight">
+                  <ArrowUp className="h-4 w-4" />
+                  <span className="hidden 2xl:inline font-hud text-[9.5px] font-bold uppercase tracking-tight">
                     Top
                   </span>
                 </button>
-                <div className="h-[1px] w-5 lg:w-8 bg-[var(--border)]" />
+                <div className="h-[1px] w-5 2xl:w-8 bg-[var(--border)]" />
               </>
             )}
 
@@ -804,12 +804,12 @@ export function ShopChatWidget() {
               rel="noopener noreferrer"
               aria-label="Nhắn Zalo với shop"
               title={`Chat Zalo (${brand.phone || "0817762211"})`}
-              className="flex h-8 w-8 lg:h-auto lg:w-[50px] flex-col items-center justify-center gap-0.5 rounded-xl lg:py-1.5 text-sky-400 hover:bg-sky-500/15 transition-colors"
+              className="flex h-9 w-9 2xl:h-auto 2xl:w-[50px] flex-col items-center justify-center gap-0.5 rounded-xl 2xl:py-1.5 text-sky-400 hover:bg-sky-500/15 transition-colors"
             >
               <span className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-500/20 border border-sky-400/60 font-hud text-[9.5px] font-black text-sky-400">
                 Z
               </span>
-              <span className="hidden lg:inline font-hud text-[9.5px] font-bold uppercase tracking-tight">
+              <span className="hidden 2xl:inline font-hud text-[9.5px] font-bold uppercase tracking-tight">
                 Zalo
               </span>
             </a>
@@ -818,37 +818,37 @@ export function ShopChatWidget() {
               href={`tel:${phoneDigits}`}
               aria-label={`Gọi hotline ${brand.phone || "0817762211"}`}
               title={`Gọi ngay: ${brand.phone || "0817762211"}`}
-              className="flex h-8 w-8 lg:h-auto lg:w-[50px] flex-col items-center justify-center gap-0.5 rounded-xl lg:py-1.5 text-[var(--amber)] hover:bg-amber-500/15 transition-colors"
+              className="flex h-9 w-9 2xl:h-auto 2xl:w-[50px] flex-col items-center justify-center gap-0.5 rounded-xl 2xl:py-1.5 text-[var(--amber)] hover:bg-amber-500/15 transition-colors"
             >
-              <Phone className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
-              <span className="hidden lg:inline font-hud text-[9.5px] font-bold uppercase tracking-tight">
+              <Phone className="h-4 w-4" />
+              <span className="hidden 2xl:inline font-hud text-[9.5px] font-bold uppercase tracking-tight">
                 Gọi
               </span>
             </a>
 
-            <div className="h-[1px] w-5 lg:w-8 bg-[var(--border)]" />
+            <div className="h-[1px] w-5 2xl:w-8 bg-[var(--border)]" />
 
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-label="Mở khung chat ngay với shop"
               title="Chat trực tiếp với Shop / AI"
-              className={`relative flex h-8 w-8 lg:h-auto lg:w-[50px] flex-col items-center justify-center gap-0.5 rounded-xl lg:py-2 font-hud transition-all cursor-pointer ${
+              className={`relative flex h-9 w-9 2xl:h-auto 2xl:w-[50px] flex-col items-center justify-center gap-0.5 rounded-xl 2xl:py-2 font-hud transition-all cursor-pointer ${
                 open
                   ? "bg-gradient-to-br from-cyan-400 to-teal-400 text-slate-950 shadow-[0_0_18px_rgba(37,244,238,0.4)]"
                   : "bg-cyan-500/15 text-[var(--cyan)] border border-[var(--cyan-border)] hover:bg-gradient-to-br hover:from-cyan-400 hover:to-teal-400 hover:text-slate-950"
               }`}
             >
-              <span className="absolute right-1 top-1 lg:right-1.5 lg:top-1.5 flex h-1.5 w-1.5 lg:h-2 lg:w-2">
+              <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-1.5 w-1.5 lg:h-2 lg:w-2 rounded-full bg-emerald-400" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
               </span>
-              <MessageCircle className="h-3.5 w-3.5 lg:h-4 lg:w-4 shrink-0" />
-              <span className="hidden lg:inline text-[9.5px] font-extrabold uppercase tracking-tight">
+              <MessageCircle className="h-4 w-4 shrink-0" />
+              <span className="hidden 2xl:inline text-[9.5px] font-extrabold uppercase tracking-tight">
                 Chat
               </span>
               {hasNewReply && (
-                <span className="absolute left-1 top-1 lg:left-1.5 lg:top-1.5 flex h-1.5 w-1.5 lg:h-2 lg:w-2 rounded-full bg-[var(--amber)]" />
+                <span className="absolute left-1.5 top-1.5 flex h-2 w-2 rounded-full bg-[var(--amber)]" />
               )}
             </button>
           </div>

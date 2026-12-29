@@ -389,11 +389,52 @@ export default async function LaptopDetailPage({
           </div>
         </div>
 
+        {/* Section Quick-Jump Anchor Bar */}
+        <nav
+          aria-label="Chuyển nhanh mục chi tiết sản phẩm"
+          className="liquid-glass flex items-center gap-2 overflow-x-auto no-scrollbar rounded-2xl px-3 py-2"
+        >
+          <a
+            href="#thong-so-ky-thuat"
+            className="liquid-glass-pill-active inline-flex min-h-[34px] shrink-0 items-center rounded-full px-3 py-1 font-hud text-xs font-bold"
+          >
+            Thông số kỹ thuật
+          </a>
+          <a
+            href="#mo-ta-chi-tiet"
+            className="liquid-glass-pill inline-flex min-h-[34px] shrink-0 items-center rounded-full px-3 py-1 font-hud text-xs font-semibold text-[var(--text)]"
+          >
+            Mô tả &amp; Đánh giá
+          </a>
+          {faqs.length > 0 && (
+            <a
+              href="#hoi-dap-san-pham"
+              className="liquid-glass-pill inline-flex min-h-[34px] shrink-0 items-center rounded-full px-3 py-1 font-hud text-xs font-semibold text-[var(--text)]"
+            >
+              Hỏi đáp ({faqs.length})
+            </a>
+          )}
+          <a
+            href="#danh-gia-khach-hang"
+            className="liquid-glass-pill inline-flex min-h-[34px] shrink-0 items-center rounded-full px-3 py-1 font-hud text-xs font-semibold text-[var(--text)]"
+          >
+            Nhận xét ({reviews.length})
+          </a>
+          {relatedLaptops.length > 0 && (
+            <a
+              href="#laptop-tuong-tu"
+              className="liquid-glass-pill inline-flex min-h-[34px] shrink-0 items-center rounded-full px-3 py-1 font-hud text-xs font-semibold text-[var(--text)]"
+            >
+              Máy tương tự
+            </a>
+          )}
+        </nav>
+
         {/* Main Content + Sticky Specs Sidebar */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
           <div className="lg:col-span-7 space-y-6">
             <CyberReveal>
-              <article className="hud-frame hud-chamfer p-5 sm:p-6">
+              <article id="mo-ta-chi-tiet" className="scroll-mt-24 hud-frame hud-chamfer p-5 sm:p-6">
                 <h2 className="font-hud text-base sm:text-lg font-bold text-[var(--amber)] border-b border-[var(--border)] pb-3 mb-4">
                   ĐÁNH GIÁ &amp; MÔ TẢ CHI TIẾT
                 </h2>
@@ -411,19 +452,23 @@ export default async function LaptopDetailPage({
             </CyberReveal>
 
             <CyberReveal delay={0.05}>
-              <LaptopFaqAccordion faqs={faqs} />
+              <div id="hoi-dap-san-pham" className="scroll-mt-24">
+                <LaptopFaqAccordion faqs={faqs} />
+              </div>
             </CyberReveal>
 
             <CyberReveal delay={0.08}>
-              <LaptopReviewsSection
-                laptopId={laptop.id}
-                laptopTitle={laptop.title}
-                initialReviews={reviews}
-              />
+              <div id="danh-gia-khach-hang" className="scroll-mt-24">
+                <LaptopReviewsSection
+                  laptopId={laptop.id}
+                  laptopTitle={laptop.title}
+                  initialReviews={reviews}
+                />
+              </div>
             </CyberReveal>
           </div>
 
-          <aside className="lg:col-span-5 lg:sticky lg:top-20">
+          <aside id="thong-so-ky-thuat" className="scroll-mt-24 lg:col-span-5 lg:sticky lg:top-24">
             <CyberReveal delay={0.06}>
               <div className="hud-frame hud-chamfer p-4 sm:p-5">
                 <h2 className="font-hud text-base font-bold text-cyan-300 border-b border-[var(--border)] pb-2.5 mb-3">
@@ -452,7 +497,7 @@ export default async function LaptopDetailPage({
         {/* Related Laptops */}
         {relatedLaptops.length > 0 && (
           <CyberReveal>
-            <section className="hud-frame hud-chamfer p-4 sm:p-5">
+            <section id="laptop-tuong-tu" className="scroll-mt-24 hud-frame hud-chamfer p-4 sm:p-5">
               <div className="mb-4 flex items-center justify-between border-b border-[var(--border)] pb-3">
                 <h2 className="font-hud text-base sm:text-lg font-bold text-[var(--text)]">
                   LAPTOP TƯƠNG TỰ CÓ THỂ BẠN THÍCH

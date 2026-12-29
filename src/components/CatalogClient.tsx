@@ -331,7 +331,15 @@ export function CatalogClient({
   const visibleCategories = filterSections.hideEmptyCategories
     ? categories.filter((c) => c.count > 0 || activeCat === c.slug)
     : categories;
-  const hasAdvancedSelection = Boolean(activeWeight || activeScreenSize || activePanel);
+  const hasAdvancedSelection = Boolean(
+    activeUseCase || activeWeight || activeScreenSize || activePanel
+  );
+  const advancedSelectionCount = [
+    activeUseCase,
+    activeWeight,
+    activeScreenSize,
+    activePanel,
+  ].filter(Boolean).length;
 
   const activeChips: Array<{
     label: string;
@@ -469,55 +477,19 @@ export function CatalogClient({
 
         <CatalogMobileFilterWrapper
           activeFilterCount={activeChips.length}
+          totalCount={totalCount}
           inStockOnly={inStockOnly}
           inStockHref={buildUrl({ inStock: inStockOnly ? "" : "1" })}
+          flashSaleOnly={flashSaleOnly}
+          flashSaleHref={buildUrl({ flashSale: flashSaleOnly ? "" : "1" })}
           clearAllHref="/laptop"
+          quickCategories={visibleCategories}
+          activeCat={activeCat}
+          onSelectCategory={(slug) => applyOverrides({ category: slug })}
           onToggleInStock={() => applyOverrides({ inStock: inStockOnly ? "" : "1" })}
+          onToggleFlashSale={() => applyOverrides({ flashSale: flashSaleOnly ? "" : "1" })}
           onClearAll={clearAllFilters}
         >
-          {/* Gợi ý theo Tác vụ thực tế */}
-          {filterSections.showUseCases && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-hud text-xs font-bold text-[var(--cyan)]">
-                  <SlidersHorizontal className="h-3.5 w-3.5" /> Nhu cầu sử dụng:
-                </span>
-                {activeUseCaseObj && (
-                  <span className="hidden sm:inline text-[11px] text-[var(--muted)]">
-                    {activeUseCaseObj.hint}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
-                {USE_CASE_OPTIONS.map((task) => {
-                  const selected = activeUseCase === task.key;
-                  const overrides = { useCase: selected ? "" : task.key };
-                  return (
-                    <a
-                      key={task.key}
-                      href={buildUrl(overrides)}
-                      onClick={(e) => handleInstantLinkClick(e, overrides)}
-                      className={`w-[200px] sm:w-auto shrink-0 rounded-xl px-3 py-1.5 text-left ${
-                        selected ? "liquid-glass-pill-active" : "liquid-glass-pill"
-                      }`}
-                    >
-                      <div
-                        className={`font-hud text-xs font-bold truncate ${
-                          selected ? "text-[var(--cyan)]" : "text-[var(--text)]"
-                        }`}
-                      >
-                        {task.shortLabel}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-[var(--muted)] line-clamp-1">
-                        {task.hint}
-                      </div>
-                    </a>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {/* Danh mục gọn */}
           {filterSections.showCategories && (
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
@@ -705,90 +677,144 @@ export function CatalogClient({
             </div>
           )}
 
-          {/* Bộ lọc nâng cao thu gọn */}
-          {(filterSections.showAdvancedRow || hasAdvancedSelection) && (
+          {/* Bộ lọc theo nhu cầu & thông số chuyên sâu (thu gọn mặc định giúp thấy danh sách máy ngay đầu trang) */}
+          {(filterSections.showUseCases || filterSections.showAdvancedRow || hasAdvancedSelection) && (
             <details
               open={hasAdvancedSelection}
-              className="group rounded-xl border border-[var(--border)]/70 bg-[var(--surface-2)]/30 px-3 py-1.5"
+              className="group rounded-xl border border-[var(--border)]/70 bg-[var(--surface-2)]/30 px-3 py-2"
             >
               <summary className="cursor-pointer list-none flex items-center justify-between font-hud text-[11px] font-semibold text-[var(--cyan)]">
                 <span className="inline-flex items-center gap-1.5">
-                  <SlidersHorizontal className="h-3 w-3" />
-                  Bộ lọc nâng cao (Trọng lượng • Màn hình • Tấm nền)
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <span>
+                    Lọc theo nhu cầu &amp; thông số chuyên sâu (Tác vụ • Trọng lượng • Màn hình • Tấm nền)
+                  </span>
+                  {advancedSelectionCount > 0 && (
+                    <span className="rounded-full bg-[var(--amber)] px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
+                      {advancedSelectionCount}
+                    </span>
+                  )}
                 </span>
-                <span className="text-[10px] text-[var(--muted)] group-open:hidden">
-                  Bấm để mở ▾
+                <span className="text-[10px] text-[var(--muted)] group-open:hidden shrink-0 ml-2">
+                  Mở rộng ▾
                 </span>
-                <span className="hidden text-[10px] text-[var(--muted)] group-open:inline">
+                <span className="hidden text-[10px] text-[var(--muted)] group-open:inline shrink-0 ml-2">
                   Thu gọn ▴
                 </span>
               </summary>
-              <div className="mt-2 pt-2 border-t hairline-border flex flex-wrap items-center gap-1.5">
-                <span className="shrink-0 font-hud text-[11px] text-[var(--muted)]">
-                  Trọng lượng:
-                </span>
-                {WEIGHT_OPTIONS.map((opt) => {
-                  const selected = activeWeight === opt.key;
-                  const overrides = { weight: selected ? "" : opt.key };
-                  return (
-                    <a
-                      key={opt.key}
-                      href={buildUrl(overrides)}
-                      onClick={(e) => handleInstantLinkClick(e, overrides)}
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
-                        selected
-                          ? "liquid-glass-pill-active font-bold"
-                          : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
-                      }`}
-                    >
-                      {opt.label}
-                    </a>
-                  );
-                })}
 
-                <span className="shrink-0 font-hud text-[11px] text-[var(--muted)] ml-2">
-                  Màn hình:
-                </span>
-                {SCREEN_SIZE_OPTIONS.map((opt) => {
-                  const selected = activeScreenSize === opt.key;
-                  const overrides = { screenSize: selected ? "" : opt.key };
-                  return (
-                    <a
-                      key={opt.key}
-                      href={buildUrl(overrides)}
-                      onClick={(e) => handleInstantLinkClick(e, overrides)}
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
-                        selected
-                          ? "liquid-glass-pill-active font-bold"
-                          : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
-                      }`}
-                    >
-                      {opt.label}
-                    </a>
-                  );
-                })}
+              <div className="mt-2.5 pt-2.5 border-t hairline-border space-y-2.5">
+                {filterSections.showUseCases && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-hud text-[11px] font-bold text-[var(--muted)]">
+                        Nhu cầu sử dụng:
+                      </span>
+                      {activeUseCaseObj && (
+                        <span className="hidden sm:inline text-[11px] text-[var(--muted)]">
+                          {activeUseCaseObj.hint}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
+                      {USE_CASE_OPTIONS.map((task) => {
+                        const selected = activeUseCase === task.key;
+                        const overrides = { useCase: selected ? "" : task.key };
+                        return (
+                          <a
+                            key={task.key}
+                            href={buildUrl(overrides)}
+                            onClick={(e) => handleInstantLinkClick(e, overrides)}
+                            className={`w-[200px] sm:w-auto shrink-0 rounded-xl px-3 py-1.5 text-left ${
+                              selected ? "liquid-glass-pill-active" : "liquid-glass-pill"
+                            }`}
+                          >
+                            <div
+                              className={`font-hud text-xs font-bold truncate ${
+                                selected ? "text-[var(--cyan)]" : "text-[var(--text)]"
+                              }`}
+                            >
+                              {task.shortLabel}
+                            </div>
+                            <div className="mt-0.5 text-[11px] text-[var(--muted)] line-clamp-1">
+                              {task.hint}
+                            </div>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
-                <span className="shrink-0 font-hud text-[11px] text-[var(--muted)] ml-2">
-                  Tấm nền:
-                </span>
-                {PANEL_OPTIONS.map((opt) => {
-                  const selected = activePanel === opt.key;
-                  const overrides = { panel: selected ? "" : opt.key };
-                  return (
-                    <a
-                      key={opt.key}
-                      href={buildUrl(overrides)}
-                      onClick={(e) => handleInstantLinkClick(e, overrides)}
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
-                        selected
-                          ? "liquid-glass-pill-active font-bold"
-                          : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
-                      }`}
-                    >
-                      {opt.label}
-                    </a>
-                  );
-                })}
+                {(filterSections.showAdvancedRow || hasAdvancedSelection) && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t hairline-border">
+                    <span className="shrink-0 font-hud text-[11px] text-[var(--muted)]">
+                      Trọng lượng:
+                    </span>
+                    {WEIGHT_OPTIONS.map((opt) => {
+                      const selected = activeWeight === opt.key;
+                      const overrides = { weight: selected ? "" : opt.key };
+                      return (
+                        <a
+                          key={opt.key}
+                          href={buildUrl(overrides)}
+                          onClick={(e) => handleInstantLinkClick(e, overrides)}
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
+                            selected
+                              ? "liquid-glass-pill-active font-bold"
+                              : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </a>
+                      );
+                    })}
+
+                    <span className="shrink-0 font-hud text-[11px] text-[var(--muted)] ml-2">
+                      Màn hình:
+                    </span>
+                    {SCREEN_SIZE_OPTIONS.map((opt) => {
+                      const selected = activeScreenSize === opt.key;
+                      const overrides = { screenSize: selected ? "" : opt.key };
+                      return (
+                        <a
+                          key={opt.key}
+                          href={buildUrl(overrides)}
+                          onClick={(e) => handleInstantLinkClick(e, overrides)}
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
+                            selected
+                              ? "liquid-glass-pill-active font-bold"
+                              : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </a>
+                      );
+                    })}
+
+                    <span className="shrink-0 font-hud text-[11px] text-[var(--muted)] ml-2">
+                      Tấm nền:
+                    </span>
+                    {PANEL_OPTIONS.map((opt) => {
+                      const selected = activePanel === opt.key;
+                      const overrides = { panel: selected ? "" : opt.key };
+                      return (
+                        <a
+                          key={opt.key}
+                          href={buildUrl(overrides)}
+                          onClick={(e) => handleInstantLinkClick(e, overrides)}
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 font-hud text-[11px] ${
+                            selected
+                              ? "liquid-glass-pill-active font-bold"
+                              : "liquid-glass-pill text-[var(--muted)] hover:text-[var(--text)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </details>
           )}

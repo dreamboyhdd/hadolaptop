@@ -303,7 +303,7 @@ export function SiteHeader({
             </AnimatePresence>
           </div>
 
-          {/* Right: Clean Action Cluster */}
+          {/* Right: Clean Action Cluster (3 roomy controls on mobile so brand title never clips; full bar on md+) */}
           <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
             {/* Mobile Search Icon */}
             <button
@@ -312,31 +312,31 @@ export function SiteHeader({
                 setMobileMenuOpen(false);
                 setMobileSearchOpen(true);
               }}
-              className="liquid-glass-pill md:hidden flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center hud-chamfer-sm text-[var(--cyan)] hover:border-[var(--cyan)] transition-colors"
+              className="liquid-glass-pill md:hidden flex h-10 w-10 items-center justify-center hud-chamfer-sm text-[var(--cyan)] hover:border-[var(--cyan)] transition-colors"
               aria-label="Tìm kiếm laptop"
             >
               <Search className="h-4 w-4" />
             </button>
 
-            {/* Theme Toggle (Mobile & Desktop) */}
+            {/* Theme Toggle (Desktop; moved into Mobile Menu Drawer on < md) */}
             <button
               type="button"
               onClick={toggleTheme}
-              className="liquid-glass-pill flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center hud-chamfer-sm text-[var(--amber)]"
+              className="liquid-glass-pill hidden md:flex h-9 w-9 items-center justify-center hud-chamfer-sm text-[var(--amber)]"
               aria-label={theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
               title={theme === "dark" ? "Giao diện sáng" : "Giao diện tối"}
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
-            {/* Wishlist Button */}
+            {/* Wishlist Button (Desktop; moved into Mobile Menu Drawer on < md) */}
             <Link
               href="/yeu-thich"
               onClick={() => {
                 setMobileMenuOpen(false);
                 setDesktopDropdownOpen(false);
               }}
-              className="relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center hud-chamfer-sm border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-rose-400/60 hover:text-rose-400 transition-colors"
+              className="relative hidden md:flex h-9 w-9 items-center justify-center hud-chamfer-sm border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-rose-400/60 hover:text-rose-400 transition-colors"
               aria-label="Danh sách sản phẩm yêu thích"
               title="Sản phẩm yêu thích"
             >
@@ -355,7 +355,7 @@ export function SiteHeader({
                 setMobileMenuOpen(false);
                 setDesktopDropdownOpen(false);
               }}
-              className="group relative flex h-8 w-8 sm:h-9 sm:w-9 md:w-auto items-center justify-center gap-2 hud-chamfer-sm border border-[var(--amber)]/65 bg-[var(--amber)]/15 md:px-3.5 font-hud text-xs font-bold uppercase tracking-wide text-[var(--amber)] shadow-[0_0_16px_rgba(242,177,52,0.18)] hover:bg-[var(--amber)] hover:text-slate-950 hover:border-[var(--amber)] hover:shadow-[0_0_22px_rgba(242,177,52,0.45)] active:scale-[0.98] transition-all duration-200"
+              className="group relative flex h-10 w-10 md:h-9 md:w-auto items-center justify-center gap-2 hud-chamfer-sm border border-[var(--amber)]/65 bg-[var(--amber)]/15 md:px-3.5 font-hud text-xs font-bold uppercase tracking-wide text-[var(--amber)] shadow-[0_0_16px_rgba(242,177,52,0.18)] hover:bg-[var(--amber)] hover:text-slate-950 hover:border-[var(--amber)] hover:shadow-[0_0_22px_rgba(242,177,52,0.45)] active:scale-[0.98] transition-all duration-200"
               aria-label="Mở trang giỏ hàng và thanh toán"
             >
               <ShoppingCart className="h-4 w-4 shrink-0" />
@@ -367,27 +367,27 @@ export function SiteHeader({
               )}
             </Link>
 
-            {/* Customer Account / Login (Mobile & Desktop) */}
+            {/* Customer Account / Login (Desktop; moved into Mobile Menu Drawer on < md) */}
             {user ? (
               <Link
                 href="/tai-khoan"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label={`Tài khoản ${user.name}`}
                 title={user.name}
-                className="group inline-flex h-8 w-8 sm:h-9 sm:w-9 md:w-auto items-center justify-center md:justify-start gap-2 hud-chamfer-sm border border-cyan-400/50 bg-cyan-500/10 md:pl-1.5 md:pr-3 font-hud text-xs font-bold text-[var(--text)] shadow-[0_0_14px_rgba(37,244,238,0.14)] hover:border-cyan-300 hover:bg-cyan-500/20 hover:shadow-[0_0_18px_rgba(37,244,238,0.3)] md:max-w-[185px] active:scale-[0.98] transition-all duration-200"
+                className="group hidden md:inline-flex h-9 w-auto items-center justify-start gap-2 hud-chamfer-sm border border-cyan-400/50 bg-cyan-500/10 pl-1.5 pr-3 font-hud text-xs font-bold text-[var(--text)] shadow-[0_0_14px_rgba(37,244,238,0.14)] hover:border-cyan-300 hover:bg-cyan-500/20 hover:shadow-[0_0_18px_rgba(37,244,238,0.3)] max-w-[185px] active:scale-[0.98] transition-all duration-200"
               >
                 {user.avatarUrl ? (
                   <img
                     src={user.avatarUrl}
                     alt={user.name}
-                    className="h-5 w-5 md:h-6 md:w-6 shrink-0 rounded-full object-cover border border-cyan-400/70"
+                    className="h-6 w-6 shrink-0 rounded-full object-cover border border-cyan-400/70"
                   />
                 ) : (
-                  <span className="flex h-5 w-5 md:h-6 md:w-6 shrink-0 items-center justify-center rounded-full border border-cyan-400/50 bg-cyan-500/20 text-[10px] md:text-[11px] font-extrabold text-[var(--cyan)]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-cyan-400/50 bg-cyan-500/20 text-[11px] font-extrabold text-[var(--cyan)]">
                     {(user.name || "U").trim().charAt(0).toUpperCase()}
                   </span>
                 )}
-                <span className="hidden md:inline truncate">{user.name}</span>
+                <span className="truncate">{user.name}</span>
               </Link>
             ) : (
               <button
@@ -398,10 +398,10 @@ export function SiteHeader({
                 }}
                 aria-label="Đăng nhập / Đăng ký"
                 title="Đăng nhập / Đăng ký"
-                className="inline-flex h-8 w-8 sm:h-9 sm:w-9 md:w-auto items-center justify-center gap-1.5 hud-chamfer-sm border border-cyan-400/60 bg-cyan-500/15 md:px-3.5 font-hud text-xs font-bold uppercase tracking-wide text-[var(--cyan)] shadow-[0_0_14px_rgba(37,244,238,0.16)] hover:bg-cyan-400 hover:text-slate-950 hover:border-cyan-300 hover:shadow-[0_0_20px_rgba(37,244,238,0.45)] active:scale-[0.98] transition-all duration-200 cursor-pointer"
+                className="hidden md:inline-flex h-9 w-auto items-center justify-center gap-1.5 hud-chamfer-sm border border-cyan-400/60 bg-cyan-500/15 px-3.5 font-hud text-xs font-bold uppercase tracking-wide text-[var(--cyan)] shadow-[0_0_14px_rgba(37,244,238,0.16)] hover:bg-cyan-400 hover:text-slate-950 hover:border-cyan-300 hover:shadow-[0_0_20px_rgba(37,244,238,0.45)] active:scale-[0.98] transition-all duration-200 cursor-pointer"
               >
-                <User className="h-4 w-4 md:h-3.5 md:w-3.5 shrink-0" />
-                <span className="hidden md:inline">Đăng nhập</span>
+                <User className="h-3.5 w-3.5 shrink-0" />
+                <span>Đăng nhập</span>
               </button>
             )}
 
@@ -409,7 +409,7 @@ export function SiteHeader({
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className={`md:hidden flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center hud-chamfer-sm transition-colors ${
+              className={`relative md:hidden flex h-10 w-10 items-center justify-center hud-chamfer-sm transition-colors ${
                 mobileMenuOpen
                   ? "liquid-glass-pill-active text-[var(--cyan)]"
                   : "liquid-glass-pill text-[var(--text)]"
@@ -418,6 +418,12 @@ export function SiteHeader({
               aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              {!mobileMenuOpen && wishlistIds.length > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500"
+                />
+              )}
             </button>
           </div>
         </div>
@@ -472,6 +478,7 @@ export function SiteHeader({
                   <Link
                     key={nav.href}
                     href={nav.href}
+                    aria-current={isActive ? "page" : undefined}
                     className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 font-hud text-[11.5px] font-semibold tracking-tight whitespace-nowrap transition-colors duration-150 ${
                       isActive
                         ? "text-[var(--cyan)]"
@@ -546,7 +553,64 @@ export function SiteHeader({
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               className="liquid-glass-elevated md:hidden overflow-hidden border-x-0 border-b-0 max-h-[calc(100dvh-56px)] overflow-y-auto"
             >
-              <div className="px-3.5 py-3 space-y-2.5">
+              <div className="px-3.5 py-3 space-y-3">
+                {/* Account, Wishlist & Theme quick utility row (keeps mobile top bar spacious) */}
+                <div className="grid grid-cols-3 gap-1.5 pb-2.5 border-b hairline-border">
+                  {user ? (
+                    <Link
+                      href="/tai-khoan"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="liquid-glass-pill-active flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 py-2 font-hud text-[11px] font-bold"
+                    >
+                      <User className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{user.name}</span>
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        openAuthModal("login");
+                      }}
+                      className="liquid-glass-pill-active flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 py-2 font-hud text-[11px] font-bold"
+                    >
+                      <User className="h-3.5 w-3.5 shrink-0" />
+                      <span>Đăng nhập</span>
+                    </button>
+                  )}
+
+                  <Link
+                    href="/yeu-thich"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="liquid-glass-pill flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 py-2 font-hud text-[11px] font-semibold text-[var(--text)]"
+                  >
+                    <Heart
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        wishlistIds.length > 0 ? "text-rose-400 fill-rose-400" : "text-rose-400"
+                      }`}
+                    />
+                    <span>Yêu thích{wishlistIds.length > 0 ? ` (${wishlistIds.length})` : ""}</span>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="liquid-glass-pill flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 py-2 font-hud text-[11px] font-semibold text-[var(--amber)]"
+                  >
+                    {theme === "dark" ? (
+                      <>
+                        <Sun className="h-3.5 w-3.5 shrink-0" />
+                        <span>Nền sáng</span>
+                      </>
+                    ) : (
+                      <>
+                        <Moon className="h-3.5 w-3.5 shrink-0" />
+                        <span>Nền tối</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
                 {/* Main Services 2x3 Grid */}
                 <div>
                   <div className="mb-1.5 px-0.5 font-hud text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">

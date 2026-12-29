@@ -593,7 +593,22 @@ export function LaptopActionBox({
   const [selectedUpgradeIds, setSelectedUpgradeIds] = useState<string[]>([]);
   const [upgradesOpen, setUpgradesOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number>(0);
+  const [showDesktopStickyBar, setShowDesktopStickyBar] = useState(false);
+  const actionBoxRef = useRef<HTMLDivElement | null>(null);
   const isSold = laptop.status === "SOLD";
+
+  useEffect(() => {
+    const el = actionBoxRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowDesktopStickyBar(!entry.isIntersecting && entry.boundingClientRect.bottom < 80);
+      },
+      { threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!laptop.flashSaleEndsAt) return;
@@ -692,7 +707,10 @@ export function LaptopActionBox({
 
   return (
     <>
-      <div className="hud-frame hud-chamfer flex h-full flex-col justify-between gap-4 p-4 sm:p-5">
+      <div
+        ref={actionBoxRef}
+        className="hud-frame hud-chamfer flex h-full flex-col justify-between gap-4 p-4 sm:p-5"
+      >
         {/* Top: Status, Price & Key Highlights */}
         <div className="space-y-3.5">
           <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
@@ -990,6 +1008,116 @@ export function LaptopActionBox({
         </div>
       </div>
 
+      {/* Desktop Scroll-Aware Sticky Buy Mini-Bar (wrapper centers via flexbox so Framer Motion y-transform never overwrites -translate-x-1/2) */}
+      <AnimatePresence>
+        {!isCheckoutOpen && showDesktopStickyBar && (
+          <div className="hidden md:flex fixed bottom-4 inset-x-0 z-30 pointer-events-none justify-center px-16">
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 20 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-auto w-full max-w-[760px]"
+            >
+              <div className="liquid-glass-elevated flex items-center justify-between gap-3 rounded-2xl border border-[var(--cyan-border)] px-3.5 py-2.5 shadow-[0_16px_42px_rgba(2,6,18,0.6)]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <SmartMedia
+                    src={laptop.coverImageUrl}
+                    alt={laptop.title}
+                    placeholderColor={laptop.placeholderColor}
+                    compact
+                    priority
+                    className="h-11 w-16 shrink-0 rounded-lg border border-[var(--border)] overflow-hidden"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-hud text-xs font-bold text-[var(--text)] truncate">
+                      {laptop.title}
+                    </div>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="font-hud text-base font-extrabold text-[var(--amber)]">
+                        {formatVnd(finalUnitPrice)}
+                      </span>
+                      {chosenUpgrades.length > 0 && (
+                        <span className="rounded bg-[var(--cyan-soft)] px-1.5 py-0.5 font-hud text-[10px] font-bold text-[var(--cyan)]">
+                          +{chosenUpgrades.length} nâng cấp
+                        </span>
+                      )}
+                      {isSold && (
+                        <span className="rounded bg-rose-500/15 px-1.5 py-0.5 font-hud text-[10px] font-bold text-[var(--red)]">
+                          Đã bán
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={`tel:${setting.phone}`}
+                    className="liquid-glass-pill inline-flex h-10 items-center gap-1.5 rounded-xl px-3 font-hud text-xs font-bold text-[var(--teal)] hover:border-[var(--teal)]"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    <span>Gọi ngay</span>
+                  </a>
+                  {!isSold && (
+                    <button
+                      type="button"
+                      onClick={handleAddToCart}
+                      className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3 font-hud text-xs font-bold transition-colors ${
+                        addedFeedback
+                          ? "border border-[var(--teal)] bg-[var(--teal)]/15 text-[var(--teal)]"
+                          : "liquid-glass-pill text-[var(--text)]"
+                      }`}
+                    >
+                      {addedFeedback ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          <span>Đã thêm</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShoppingCart className="h-3.5 w-3.5" />
+                          <span>Thêm giỏ</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                  {isSold ? (
+                    <Link
+                      href={`/laptop?category=${encodeURIComponent(laptop.category.slug)}&inStock=1`}
+                      className="hud-btn-gold hud-chamfer-sm inline-flex h-10 items-center gap-1.5 px-4 font-hud text-xs font-extrabold uppercase tracking-wide"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Xem máy tương tự</span>
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        buyNow({
+                          laptopId: laptop.id,
+                          title: laptop.title,
+                          slug: laptop.slug,
+                          price: effectiveBasePrice,
+                          placeholderColor: laptop.placeholderColor,
+                          coverImageUrl: laptop.coverImageUrl,
+                          selectedUpgrades: chosenUpgrades,
+                          unitExtraPrice: extraUpgradeCost,
+                        })
+                      }
+                      className="hud-btn-gold hud-chamfer-sm inline-flex h-10 items-center gap-1.5 px-4 font-hud text-xs font-extrabold uppercase tracking-wide"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Đặt Mua Ngay</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* Sticky Mobile Liquid Glass Buy Bar */}
       {!isCheckoutOpen && (
         <div
@@ -1017,7 +1145,7 @@ export function LaptopActionBox({
                 href={`tel:${setting.phone}`}
                 aria-label="Gọi tư vấn"
                 title={`Gọi ${setting.phone}`}
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-teal-400/60 bg-teal-500/15 text-[var(--teal)]"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-teal-400/60 bg-teal-500/15 text-[var(--teal)]"
               >
                 <Phone className="h-4 w-4" />
               </a>
@@ -1026,9 +1154,9 @@ export function LaptopActionBox({
                 onClick={() => window.dispatchEvent(new CustomEvent("tb-open-chat"))}
                 aria-label="Chat với shop"
                 title="Chat với shop"
-                className="relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-cyan-400/55 bg-cyan-500/15 text-[var(--cyan)]"
+                className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-400/55 bg-cyan-500/15 text-[var(--cyan)]"
               >
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                 <MessageCircle className="h-4 w-4" />
               </button>
               <a
@@ -1037,7 +1165,7 @@ export function LaptopActionBox({
                 rel="noopener noreferrer"
                 aria-label="Chat Zalo với shop"
                 title="Chat Zalo"
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-sky-400/55 bg-sky-500/15 text-sky-300"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-sky-400/55 bg-sky-500/15 text-sky-300"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -1056,7 +1184,7 @@ export function LaptopActionBox({
               {isSold ? (
                 <Link
                   href={`/laptop?category=${encodeURIComponent(laptop.category.slug)}&inStock=1`}
-                  className="hud-btn-gold flex h-9 sm:h-10 items-center justify-center rounded-xl px-3 sm:px-3.5 font-hud text-[11px] uppercase tracking-wide"
+                  className="hud-btn-gold flex h-11 items-center justify-center rounded-xl px-3.5 font-hud text-[11px] uppercase tracking-wide"
                 >
                   Tìm Máy Khác
                 </Link>
@@ -1075,7 +1203,7 @@ export function LaptopActionBox({
                       unitExtraPrice: extraUpgradeCost,
                     })
                   }
-                  className="hud-btn-gold h-9 sm:h-10 rounded-xl px-3.5 sm:px-4 font-hud text-xs font-extrabold uppercase tracking-wide"
+                  className="hud-btn-gold h-11 rounded-xl px-4 font-hud text-xs font-extrabold uppercase tracking-wide"
                 >
                   Đặt Mua
                 </button>
