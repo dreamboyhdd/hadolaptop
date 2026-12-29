@@ -5,10 +5,10 @@
 #   litestream restore -config /var/www/hadolaptop/scripts/litestream.yml -o prisma/dev.db prisma/dev.db
 
 dbs:
-  - path: ${APP_DIR:-/var/www/hadolaptop}/prisma/dev.db
+  - path: ${APP_DIR}/prisma/dev.db
     replicas:
       - type: s3
-        bucket: ${LITESTREAM_R2_BUCKET:-hadolaptop-backups}
+        bucket: ${LITESTREAM_R2_BUCKET}
         path: sqlite/dev.db
         endpoint: https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com
         region: auto
