@@ -395,14 +395,24 @@ export default async function LaptopDetailPage({
           productTitle={laptop.title}
           activePrice={clientLaptop.price}
           items={[
-            { id: "thong-so-ky-thuat", label: "Thông số kỹ thuật" },
-            { id: "mo-ta-chi-tiet", label: "Mô tả & Đánh giá" },
+            { id: "thong-so-ky-thuat", label: "Thông số kỹ thuật", shortLabel: "Thông số" },
+            { id: "mo-ta-chi-tiet", label: "Mô tả & Đánh giá", shortLabel: "Mô tả" },
             ...(faqs.length > 0
-              ? [{ id: "hoi-dap-san-pham", label: `Hỏi đáp (${faqs.length})` }]
+              ? [
+                  {
+                    id: "hoi-dap-san-pham",
+                    label: `Hỏi đáp (${faqs.length})`,
+                    shortLabel: `Hỏi đáp`,
+                  },
+                ]
               : []),
-            { id: "danh-gia-khach-hang", label: `Nhận xét (${reviews.length})` },
+            {
+              id: "danh-gia-khach-hang",
+              label: `Nhận xét (${reviews.length})`,
+              shortLabel: `Nhận xét`,
+            },
             ...(relatedLaptops.length > 0
-              ? [{ id: "laptop-tuong-tu", label: "Máy tương tự" }]
+              ? [{ id: "laptop-tuong-tu", label: "Máy tương tự", shortLabel: "Tương tự" }]
               : []),
           ]}
         />

@@ -7,6 +7,7 @@ import { useStore } from "./StoreProvider";
 export interface LaptopSectionNavItem {
   id: string;
   label: string;
+  shortLabel?: string;
 }
 
 interface LaptopSectionNavProps {
@@ -18,7 +19,8 @@ interface LaptopSectionNavProps {
 /**
  * Thanh điều hướng chuyển nhanh giữa các mục trên trang chi tiết laptop:
  * - Tự động sticky ngay dưới SiteHeader khi cuộn xuống (56px mobile / 102px desktop)
- * - Scroll-spy tự đánh dấu mục khách đang đọc
+ * - Scroll-spy tự đánh dấu mục khách đang đọc & tự cuộn tab active vào giữa trên mobile hẹp
+ * - Mobile (< sm) dùng nhãn gọn để hiện đầy đủ tất cả các nút mà không bị khuất/cắt chữ
  * - Khi ghim (pinned) tự hiện thêm tên máy gọn + giá bán ở mép phải (Desktop lg+)
  */
 export function LaptopSectionNav({
@@ -28,8 +30,24 @@ export function LaptopSectionNav({
 }: LaptopSectionNavProps) {
   const { theme } = useStore();
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const [activeId, setActiveId] = useState<string>(items[0]?.id || "");
   const [isPinned, setIsPinned] = useState(false);
+
+  // Auto-center the active tab inside the horizontal scroller on very narrow viewports
+  useEffect(() => {
+    const activeEl = tabRefs.current[activeId];
+    const scroller = scrollerRef.current;
+    if (!activeEl || !scroller) return;
+    if (scroller.scrollWidth <= scroller.clientWidth + 2) return;
+    const targetLeft =
+      activeEl.offsetLeft - scroller.clientWidth / 2 + activeEl.clientWidth / 2;
+    scroller.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: "smooth",
+    });
+  }, [activeId]);
 
   // Track pinned state via lightweight sentinel above the sticky bar
   useEffect(() => {
@@ -110,7 +128,7 @@ export function LaptopSectionNav({
       <div ref={sentinelRef} aria-hidden="true" className="h-px w-full -mb-px" />
       <nav
         aria-label="Chuyển nhanh mục chi tiết sản phẩm"
-        className={`sticky top-[56px] md:top-[102px] z-30 flex items-center justify-between gap-3 px-3 py-1.5 transition-all duration-200 backdrop-blur-2xl ${
+        className={`sticky top-[56px] md:top-[102px] z-30 flex items-center justify-between gap-2 sm:gap-3 px-2 sm:px-3 py-1.5 transition-all duration-200 backdrop-blur-2xl ${
           isPinned
             ? theme === "light"
               ? "rounded-b-2xl rounded-t-none bg-white/[0.97] border-x border-b border-sky-500/25 shadow-[0_12px_30px_rgba(15,23,42,0.12)]"
@@ -118,16 +136,22 @@ export function LaptopSectionNav({
             : "liquid-glass rounded-2xl"
         }`}
       >
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0">
+        <div
+          ref={scrollerRef}
+          className="flex flex-1 sm:flex-initial items-center justify-between sm:justify-start gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0"
+        >
           {items.map((item) => {
             const isActive = activeId === item.id;
             return (
               <a
                 key={item.id}
+                ref={(el) => {
+                  tabRefs.current[item.id] = el;
+                }}
                 href={`#${item.id}`}
                 onClick={(e) => handleJump(e, item.id)}
                 aria-current={isActive ? "location" : undefined}
-                className={`inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 font-hud text-xs transition-all duration-150 whitespace-nowrap ${
+                className={`inline-flex h-8 shrink-0 items-center justify-center rounded-full border px-2 sm:px-3.5 font-hud text-[11px] sm:text-xs transition-all duration-150 whitespace-nowrap ${
                   isActive
                     ? theme === "light"
                       ? "border-sky-600 bg-sky-600 font-bold text-white"
@@ -137,7 +161,14 @@ export function LaptopSectionNav({
                       : "border-transparent font-semibold text-slate-300/90 hover:border-white/10 hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
-                {item.label}
+                {item.shortLabel ? (
+                  <>
+                    <span className="sm:hidden">{item.shortLabel}</span>
+                    <span className="hidden sm:inline">{item.label}</span>
+                  </>
+                ) : (
+                  item.label
+                )}
               </a>
             );
           })}
