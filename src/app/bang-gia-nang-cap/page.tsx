@@ -64,37 +64,6 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const UPGRADE_GROUPS = [
-  {
-    title: "Nâng cấp RAM Laptop (Chính hãng Samsung / SK Hynix / Crucial)",
-    icon: Cpu,
-    items: [
-      { name: "RAM DDR4 8GB Bus 2666 / 3200MHz", price: "450.000đ – 550.000đ", warranty: "BH 12 tháng", note: "Miễn phí công lắp" },
-      { name: "RAM DDR4 16GB Bus 3200MHz", price: "850.000đ – 990.000đ", warranty: "BH 12 tháng", note: "Chạy Dual-Channel cực mượt" },
-      { name: "RAM DDR5 8GB Bus 4800 / 5600MHz", price: "650.000đ – 790.000đ", warranty: "BH 12 tháng", note: "Cho laptop Gen 12/13/14 & Ryzen 6000+" },
-      { name: "RAM DDR5 16GB Bus 4800 / 5600MHz", price: "1.150.000đ – 1.350.000đ", warranty: "BH 12 tháng", note: "Tối ưu đồ họa & đa nhiệm nặng" },
-    ],
-  },
-  {
-    title: "Nâng cấp Ổ cứng SSD M.2 NVMe Tốc Độ Cao",
-    icon: HardDrive,
-    items: [
-      { name: "SSD NVMe 256GB Gen 3x4", price: "550.000đ – 650.000đ", warranty: "BH 12–36 tháng", note: "Hỗ trợ cài Windows & chép dữ liệu" },
-      { name: "SSD NVMe 512GB Gen 3x4 / Gen 4x4", price: "950.000đ – 1.190.000đ", warranty: "BH 12–36 tháng", note: "Tốc độ đọc 3000–5000 MB/s" },
-      { name: "SSD NVMe 1TB Gen 4x4", price: "1.650.000đ – 1.950.000đ", warranty: "BH 36 tháng", note: "Thoải mái cài game AAA & lưu video" },
-    ],
-  },
-  {
-    title: "Vệ sinh, Tra keo tản nhiệt & Bảo dưỡng",
-    icon: Wrench,
-    items: [
-      { name: "Vệ sinh quạt + Tra keo tản nhiệt Arctic MX-4 / MX-6", price: "150.000đ", warranty: "Miễn phí cho máy mua tại shop", note: "Giảm 5–12°C khi full load" },
-      { name: "Tra tấm tản nhiệt Honeywell PTM7950 (Laptop Gaming)", price: "250.000đ", warranty: "Bền bỉ 1–2 năm", note: "Chuyên trị dòng gaming hiệu năng cao" },
-      { name: "Cài đặt Windows bản quyền số + Driver + Phần mềm cơ bản", price: "100.000đ", warranty: "Miễn phí cho khách mua máy", note: "Lấy ngay trong 20 phút" },
-    ],
-  },
-];
-
 export default async function UpgradePricingPage() {
   const [shell, rawSetting] = await Promise.all([
     getStoreShellData(),
@@ -183,7 +152,7 @@ export default async function UpgradePricingPage() {
         </section>
 
         <div className="space-y-5">
-          {upgradeGroups.map((group) => {
+          {upgradeGroups.map((group, gIdx) => {
             const Icon =
               group.iconKey === "cpu"
                 ? Cpu
@@ -191,7 +160,7 @@ export default async function UpgradePricingPage() {
                 ? HardDrive
                 : Wrench;
             return (
-              <section key={group.title} className="hud-frame hud-chamfer p-4 sm:p-5 space-y-3">
+              <section key={`${group.title}-${gIdx}`} className="hud-frame hud-chamfer p-4 sm:p-5 space-y-3">
                 <h2 className="font-hud text-sm sm:text-base font-bold text-[var(--amber)] flex items-center gap-2 border-b border-[var(--border)] pb-2.5">
                   <Icon className="h-4 w-4 text-[var(--cyan)]" />
                   {group.title}
@@ -207,8 +176,8 @@ export default async function UpgradePricingPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {group.items.map((item) => (
-                        <tr key={item.name} className="border-b hairline-border last:border-b-0">
+                      {group.items.map((item, iIdx) => (
+                        <tr key={`${item.name}-${iIdx}`} className="border-b hairline-border last:border-b-0">
                           <td className="py-2.5 pr-3 font-semibold text-[var(--text)]">
                             {item.name}
                           </td>

@@ -65,6 +65,7 @@ import {
   Users,
   BellRing,
   CalendarClock,
+  Wrench,
 } from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { SmartMedia } from "./SmartMedia";
@@ -81,6 +82,7 @@ import { AdminMarketingAndReviewsPanel } from "./admin/AdminMarketingAndReviewsP
 import { AdminOperationsDocsPanel } from "./admin/AdminOperationsDocsPanel";
 import { AdminStorefrontConfigPanel } from "./admin/AdminStorefrontConfigPanel";
 import { AdminTestProcessPanel } from "./admin/AdminTestProcessPanel";
+import { AdminUpgradePricingPanel } from "./admin/AdminUpgradePricingPanel";
 import { AdminStaffPanel } from "./admin/AdminStaffPanel";
 import { AdminInfraCard } from "./admin/AdminInfraCard";
 import {
@@ -242,6 +244,8 @@ interface SettingRow {
   homePopularCategoriesJson?: string;
   catalogFiltersJson?: string;
   testProcessJson?: string;
+  upgradePricingJson?: string;
+  warrantyPolicyJson?: string;
   operationsDocsJson?: string;
   autoFlashSaleEnabled?: boolean;
   bankId?: string;
@@ -380,6 +384,7 @@ const DEFAULT_MENU_CONFIG: SidebarMenuItemConfig[] = [
   // 4. Giao diện & Kho ảnh
   { key: "media", visible: true, customLabel: "" },
   { key: "cdn", visible: true, customLabel: "" },
+  { key: "pricing", visible: true, customLabel: "" },
   // 5. Cấu hình hệ thống & Vận hành
   { key: "branding", visible: true, customLabel: "" },
   { key: "testprocess", visible: true, customLabel: "" },
@@ -821,6 +826,8 @@ export function AdminDashboardClient({
     homePopularCategoriesJson: initialSetting?.homePopularCategoriesJson,
     catalogFiltersJson: initialSetting?.catalogFiltersJson,
     testProcessJson: initialSetting?.testProcessJson,
+    upgradePricingJson: initialSetting?.upgradePricingJson,
+    warrantyPolicyJson: initialSetting?.warrantyPolicyJson,
     operationsDocsJson: initialSetting?.operationsDocsJson,
     autoFlashSaleEnabled: initialSetting?.autoFlashSaleEnabled ?? true,
     bankId: initialSetting?.bankId || "",
@@ -2021,6 +2028,7 @@ export function AdminDashboardClient({
     blog: { defaultLabel: "Blog & SEO", icon: Newspaper },
     reviews: { defaultLabel: "Đánh giá khách", icon: Star },
     chat: { defaultLabel: "Live Chat", icon: MessageCircle, badge: chatUnreadCount },
+    pricing: { defaultLabel: "Bảng giá & Bảo hành", icon: Wrench },
     testprocess: { defaultLabel: "Test 15 bước", icon: ShieldCheck },
     settings: { defaultLabel: "Tích hợp & Thanh toán", icon: Settings },
     staff: { defaultLabel: "Nhân viên & Phân quyền", icon: Users },
@@ -3227,6 +3235,22 @@ export function AdminDashboardClient({
         {/* TAB 4.5: LIVE CHAT */}
         {tab === "chat" && (
           <AdminLiveChatPanel onUnreadCountChange={setChatUnreadCount} />
+        )}
+
+        {/* TAB 4.5: BẢNG GIÁ NÂNG CẤP & CHÍNH SÁCH BẢO HÀNH */}
+        {tab === "pricing" && (
+          <AdminUpgradePricingPanel
+            initialUpgradePricingJson={setting.upgradePricingJson}
+            initialWarrantyPolicyJson={setting.warrantyPolicyJson}
+            notify={notify}
+            onSaved={(updated) =>
+              setSetting((prev) => ({
+                ...prev,
+                upgradePricingJson: updated.upgradePricingJson,
+                warrantyPolicyJson: updated.warrantyPolicyJson,
+              }))
+            }
+          />
         )}
 
         {/* TAB 4.6: TEST 15 BƯỚC */}
