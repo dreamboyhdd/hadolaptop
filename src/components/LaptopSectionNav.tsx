@@ -18,10 +18,9 @@ interface LaptopSectionNavProps {
 
 /**
  * Thanh điều hướng chuyển nhanh giữa các mục trên trang chi tiết laptop:
- * - Tự động sticky ngay dưới SiteHeader khi cuộn xuống (56px mobile / 102px desktop)
- * - Scroll-spy tự đánh dấu mục khách đang đọc & tự cuộn tab active vào giữa trên mobile hẹp
- * - Mobile (< sm) dùng nhãn gọn để hiện đầy đủ tất cả các nút mà không bị khuất/cắt chữ
- * - Khi ghim (pinned) tự hiện thêm tên máy gọn + giá bán ở mép phải (Desktop lg+)
+ * - Mobile (< sm): Grid chia đều auto-cols-fr cố định (không trượt ngang, không nhảy chữ, hiện đủ 100% cả 5 mục kể cả màn 360px)
+ * - Desktop (sm+): Tab gọn nhẹ với vạch sáng đáy cố định font-weight (không dịch chuyển layout khi đổi tab active)
+ * - Tự động sticky bám khít mép dưới SiteHeader khi cuộn xuống & tự hiện tên máy + giá bên phải (lg+)
  */
 export function LaptopSectionNav({
   items,
@@ -30,24 +29,8 @@ export function LaptopSectionNav({
 }: LaptopSectionNavProps) {
   const { theme } = useStore();
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
-  const tabRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const [activeId, setActiveId] = useState<string>(items[0]?.id || "");
   const [isPinned, setIsPinned] = useState(false);
-
-  // Auto-center the active tab inside the horizontal scroller on very narrow viewports
-  useEffect(() => {
-    const activeEl = tabRefs.current[activeId];
-    const scroller = scrollerRef.current;
-    if (!activeEl || !scroller) return;
-    if (scroller.scrollWidth <= scroller.clientWidth + 2) return;
-    const targetLeft =
-      activeEl.offsetLeft - scroller.clientWidth / 2 + activeEl.clientWidth / 2;
-    scroller.scrollTo({
-      left: Math.max(0, targetLeft),
-      behavior: "smooth",
-    });
-  }, [activeId]);
 
   // Track pinned state via lightweight sentinel above the sticky bar
   useEffect(() => {
@@ -82,8 +65,6 @@ export function LaptopSectionNav({
       let bestTop = -Infinity;
 
       for (const item of items) {
-        // On lg+ desktop, #thong-so-ky-thuat is sticky alongside the left column,
-        // so let the scrolling vertical sections drive scroll-spy once reached.
         if (isDesktop && item.id === "thong-so-ky-thuat") continue;
         const el = document.getElementById(item.id);
         if (!el) continue;
@@ -115,7 +96,7 @@ export function LaptopSectionNav({
     if (!target) return;
     e.preventDefault();
     setActiveId(id);
-    const offset = window.innerWidth >= 768 ? 168 : 122;
+    const offset = window.innerWidth >= 768 ? 164 : 114;
     const top = target.getBoundingClientRect().top + window.scrollY - offset;
     window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
     if (typeof window !== "undefined") {
@@ -128,7 +109,7 @@ export function LaptopSectionNav({
       <div ref={sentinelRef} aria-hidden="true" className="h-px w-full -mb-px" />
       <nav
         aria-label="Chuyển nhanh mục chi tiết sản phẩm"
-        className={`sticky top-[56px] md:top-[102px] z-30 flex items-center justify-between gap-2 sm:gap-3 px-2 sm:px-3 py-1.5 transition-all duration-200 backdrop-blur-2xl ${
+        className={`sticky top-[56px] md:top-[102px] z-30 flex items-center justify-between gap-3 px-1.5 sm:px-3 transition-all duration-200 backdrop-blur-2xl ${
           isPinned
             ? theme === "light"
               ? "rounded-b-2xl rounded-t-none bg-white/[0.97] border-x border-b border-sky-500/25 shadow-[0_12px_30px_rgba(15,23,42,0.12)]"
@@ -136,39 +117,48 @@ export function LaptopSectionNav({
             : "liquid-glass rounded-2xl"
         }`}
       >
-        <div
-          ref={scrollerRef}
-          className="flex flex-1 sm:flex-initial items-center justify-between sm:justify-start gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0"
-        >
+        {/* Mobile (< sm): locked equal-width grid (zero sideways scrolling or jitter); Desktop (sm+): clean inline tabs */}
+        <div className="grid w-full sm:w-auto grid-flow-col auto-cols-fr sm:flex sm:items-center sm:gap-1 min-w-0">
           {items.map((item) => {
             const isActive = activeId === item.id;
             return (
               <a
                 key={item.id}
-                ref={(el) => {
-                  tabRefs.current[item.id] = el;
-                }}
                 href={`#${item.id}`}
                 onClick={(e) => handleJump(e, item.id)}
                 aria-current={isActive ? "location" : undefined}
-                className={`inline-flex h-8 shrink-0 items-center justify-center rounded-full border px-2 sm:px-3.5 font-hud text-[11px] sm:text-xs transition-all duration-150 whitespace-nowrap ${
+                className={`relative flex h-10 sm:h-11 items-center justify-center px-1 sm:px-3.5 font-hud text-[11px] sm:text-xs font-semibold tracking-tight whitespace-nowrap transition-colors duration-150 ${
                   isActive
                     ? theme === "light"
-                      ? "border-sky-600 bg-sky-600 font-bold text-white"
-                      : "border-cyan-400/55 bg-cyan-500/18 font-bold text-cyan-200"
+                      ? "text-sky-700"
+                      : "text-cyan-300"
                     : theme === "light"
-                      ? "border-transparent font-semibold text-slate-600 hover:border-slate-900/10 hover:bg-slate-900/[0.05] hover:text-slate-950"
-                      : "border-transparent font-semibold text-slate-300/90 hover:border-white/10 hover:bg-white/[0.06] hover:text-white"
+                      ? "text-slate-600 hover:text-slate-950"
+                      : "text-slate-300/85 hover:text-white"
                 }`}
               >
-                {item.shortLabel ? (
-                  <>
-                    <span className="sm:hidden">{item.shortLabel}</span>
-                    <span className="hidden sm:inline">{item.label}</span>
-                  </>
-                ) : (
-                  item.label
-                )}
+                <span className="truncate">
+                  {item.shortLabel ? (
+                    <>
+                      <span className="sm:hidden">{item.shortLabel}</span>
+                      <span className="hidden sm:inline">{item.label}</span>
+                    </>
+                  ) : (
+                    item.label
+                  )}
+                </span>
+
+                {/* Crisp fixed bottom indicator — zero box-width shift */}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-x-1.5 sm:inset-x-2.5 bottom-0 h-[2.5px] rounded-full transition-opacity duration-150 ${
+                    isActive
+                      ? theme === "light"
+                        ? "opacity-100 bg-sky-600"
+                        : "opacity-100 bg-gradient-to-r from-[var(--cyan)] via-cyan-300 to-indigo-400 shadow-[0_0_8px_rgba(37,244,238,0.65)]"
+                      : "opacity-0"
+                  }`}
+                />
               </a>
             );
           })}
