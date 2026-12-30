@@ -185,6 +185,7 @@ model SiteSetting {
   upgradePricingJson        String   @default("")
   warrantyPolicyJson        String   @default("")
   headerMenuJson            String   @default("")
+  headerMenuBackupsJson     String   @default("")
   installmentConfigJson     String   @default("")
   configAdvisorJson         String   @default("")
   tradeInPricingJson        String   @default("")

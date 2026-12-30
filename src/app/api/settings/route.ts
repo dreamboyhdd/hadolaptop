@@ -50,6 +50,7 @@ const settingsSchema = z.object({
   upgradePricingJson: z.string().max(60000).optional(),
   warrantyPolicyJson: z.string().max(60000).optional(),
   headerMenuJson: z.string().max(30000).optional(),
+  headerMenuBackupsJson: z.string().max(150000).optional(),
   installmentConfigJson: z.string().max(30000).optional(),
   configAdvisorJson: z.string().max(40000).optional(),
   tradeInPricingJson: z.string().max(30000).optional(),

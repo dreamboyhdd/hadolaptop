@@ -248,6 +248,7 @@ interface SettingRow {
   upgradePricingJson?: string;
   warrantyPolicyJson?: string;
   headerMenuJson?: string;
+  headerMenuBackupsJson?: string;
   installmentConfigJson?: string;
   configAdvisorJson?: string;
   tradeInPricingJson?: string;
@@ -835,6 +836,7 @@ export function AdminDashboardClient({
     upgradePricingJson: initialSetting?.upgradePricingJson,
     warrantyPolicyJson: initialSetting?.warrantyPolicyJson,
     headerMenuJson: initialSetting?.headerMenuJson,
+    headerMenuBackupsJson: initialSetting?.headerMenuBackupsJson,
     installmentConfigJson: initialSetting?.installmentConfigJson,
     configAdvisorJson: initialSetting?.configAdvisorJson,
     tradeInPricingJson: initialSetting?.tradeInPricingJson,
@@ -3252,11 +3254,15 @@ export function AdminDashboardClient({
         {tab === "headermenu" && (
           <AdminHeaderMenuPanel
             initialHeaderMenuJson={setting.headerMenuJson}
+            initialHeaderMenuBackupsJson={setting.headerMenuBackupsJson}
             notify={notify}
-            onSaved={(headerMenuJson) =>
+            onSaved={(updated) =>
               setSetting((prev) => ({
                 ...prev,
-                headerMenuJson,
+                headerMenuJson: updated.headerMenuJson,
+                ...(updated.headerMenuBackupsJson !== undefined
+                  ? { headerMenuBackupsJson: updated.headerMenuBackupsJson }
+                  : {}),
               }))
             }
           />

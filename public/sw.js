@@ -1,4 +1,8 @@
-const CACHE_NAME = "hadolaptop-static-v1";
+const CACHE_NAME = "hadolaptop-static-v2";
+const IS_LOCAL_DEV =
+  self.location.hostname === "localhost" ||
+  self.location.hostname === "127.0.0.1" ||
+  self.location.hostname === "[::1]";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -24,7 +28,8 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Cache-first for immutable Next.js static assets & uploaded media; bypass API/Admin/HTML navigation
+// Cache-first for immutable Next.js static assets & uploaded media in production;
+// Skip /_next/static/ caching on localhost because next dev serves unhashed mutable chunks
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -33,7 +38,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/admin")) return;
 
   const isImmutableAsset =
-    url.pathname.startsWith("/_next/static/") ||
+    (!IS_LOCAL_DEV && url.pathname.startsWith("/_next/static/")) ||
     url.pathname.startsWith("/uploads/") ||
     url.pathname.startsWith("/defaults/");
 

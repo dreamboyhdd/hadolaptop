@@ -19,36 +19,239 @@ export interface HeaderNavItem {
   iconKey: HeaderIconKey;
   enabled: boolean;
   mobileHighlight?: "default" | "gold";
+  group?: string;
+  description?: string;
 }
 
 export interface HeaderMenuConfig {
+  showTopInfoBar?: boolean;
+  topBarTrustText?: string;
+  showCategoriesDropdown?: boolean;
+  categoriesDropdownLabel?: string;
   primary: HeaderNavItem[];
   servicesDropdownLabel: string;
   showServicesDropdown: boolean;
   services: HeaderNavItem[];
+  utilities?: HeaderNavItem[];
+}
+
+export interface HeaderMenuBackup {
+  id: string;
+  name: string;
+  createdAt: string;
+  source: "manual" | "auto";
+  config: HeaderMenuConfig;
+}
+
+export const MAX_HEADER_MENU_BACKUPS = 20;
+
+export function parseHeaderMenuBackupsJson(
+  raw?: string | null
+): HeaderMenuBackup[] {
+  if (!raw || !raw.trim()) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (b): b is HeaderMenuBackup =>
+          Boolean(b) &&
+          typeof b === "object" &&
+          typeof b.id === "string" &&
+          typeof b.name === "string" &&
+          Boolean(b.config) &&
+          typeof b.config === "object"
+      )
+      .map((b) => ({
+        id: b.id,
+        name: b.name.trim() || "Bản sao lưu Menu",
+        createdAt:
+          typeof b.createdAt === "string" && b.createdAt
+            ? b.createdAt
+            : new Date().toISOString(),
+        source: b.source === "auto" ? ("auto" as const) : ("manual" as const),
+        config: {
+          showTopInfoBar:
+            typeof b.config.showTopInfoBar === "boolean"
+              ? b.config.showTopInfoBar
+              : DEFAULT_HEADER_MENU.showTopInfoBar,
+          topBarTrustText:
+            typeof b.config.topBarTrustText === "string"
+              ? b.config.topBarTrustText
+              : DEFAULT_HEADER_MENU.topBarTrustText,
+          showCategoriesDropdown:
+            typeof b.config.showCategoriesDropdown === "boolean"
+              ? b.config.showCategoriesDropdown
+              : DEFAULT_HEADER_MENU.showCategoriesDropdown,
+          categoriesDropdownLabel:
+            typeof b.config.categoriesDropdownLabel === "string" &&
+            b.config.categoriesDropdownLabel.trim()
+              ? b.config.categoriesDropdownLabel.trim()
+              : DEFAULT_HEADER_MENU.categoriesDropdownLabel,
+          primary: Array.isArray(b.config.primary) ? b.config.primary : [],
+          servicesDropdownLabel:
+            typeof b.config.servicesDropdownLabel === "string" &&
+            b.config.servicesDropdownLabel.trim()
+              ? b.config.servicesDropdownLabel.trim()
+              : DEFAULT_HEADER_MENU.servicesDropdownLabel,
+          showServicesDropdown:
+            typeof b.config.showServicesDropdown === "boolean"
+              ? b.config.showServicesDropdown
+              : true,
+          services: Array.isArray(b.config.services) ? b.config.services : [],
+          utilities: Array.isArray(b.config.utilities)
+            ? b.config.utilities
+            : DEFAULT_HEADER_MENU.utilities,
+        },
+      }))
+      .slice(0, MAX_HEADER_MENU_BACKUPS);
+  } catch {
+    return [];
+  }
 }
 
 export const DEFAULT_HEADER_MENU: HeaderMenuConfig = {
+  showTopInfoBar: true,
+  topBarTrustText: "Kiểm định 15 bước · Bao test 7 ngày",
+  showCategoriesDropdown: true,
+  categoriesDropdownLabel: "Danh mục Laptop",
   primary: [
-    { id: "nav-laptop", label: "Kho máy", href: "/laptop", iconKey: "laptop", enabled: true, mobileHighlight: "gold" },
-    { id: "nav-compare", label: "So sánh", href: "/so-sanh", iconKey: "scale", enabled: true },
-    { id: "nav-advisor", label: "Tư vấn Game/App", href: "/tu-van-cau-hinh", iconKey: "wand", enabled: true },
+    { id: "nav-laptop", label: "Kho máy", href: "/laptop", iconKey: "laptop", enabled: true },
     { id: "nav-tradein", label: "Thu cũ đổi mới", href: "/thu-cu-doi-moi", iconKey: "repeat", enabled: true },
     { id: "nav-appt", label: "Đặt lịch", href: "/dat-lich", iconKey: "calendar", enabled: true },
-    { id: "nav-test", label: "Test Laptop", href: "/test", iconKey: "wrench", enabled: true, mobileHighlight: "gold" },
     { id: "nav-blog", label: "Blog", href: "/tin-tuc", iconKey: "newspaper", enabled: true },
   ],
-  servicesDropdownLabel: "Dịch vụ & Tra cứu",
+  servicesDropdownLabel: "Công cụ & Dịch vụ",
   showServicesDropdown: true,
   services: [
-    { id: "srv-order", label: "Tra cứu đơn hàng", href: "/tra-cuu-don-hang", iconKey: "package", enabled: true },
-    { id: "srv-warranty", label: "Tra cứu bảo hành điện tử", href: "/tra-cuu-bao-hanh", iconKey: "shield", enabled: true },
-    { id: "srv-upgrade", label: "Bảng giá nâng cấp RAM/SSD", href: "/bang-gia-nang-cap", iconKey: "wrench", enabled: true },
-    { id: "srv-installment", label: "Ước tính trả góp", href: "/tra-gop", iconKey: "credit-card", enabled: true },
-    { id: "srv-test15", label: "Quy trình test 15 bước", href: "/quy-trinh-test", iconKey: "shield", enabled: true },
-    { id: "srv-policy", label: "Chính sách bảo hành 7 ngày", href: "/chinh-sach-bao-hanh", iconKey: "shield", enabled: true },
+    {
+      id: "srv-advisor",
+      label: "Tư vấn Game / Phần mềm",
+      href: "/tu-van-cau-hinh",
+      iconKey: "wand",
+      enabled: true,
+      group: "Công cụ chọn & Test máy",
+      description: "Gợi ý cấu hình chuẩn theo game & ngân sách",
+    },
+    {
+      id: "srv-compare",
+      label: "So sánh cấu hình",
+      href: "/so-sanh",
+      iconKey: "scale",
+      enabled: true,
+      group: "Công cụ chọn & Test máy",
+      description: "Đặt tối đa 4 máy cạnh nhau so thông số",
+    },
+    {
+      id: "srv-test-online",
+      label: "Test Laptop Online",
+      href: "/test",
+      iconKey: "wrench",
+      enabled: true,
+      group: "Công cụ chọn & Test máy",
+      description: "Kiểm tra màn hình, phím, loa, mic, pin tại chỗ",
+    },
+    {
+      id: "srv-upgrade",
+      label: "Bảng giá nâng cấp RAM/SSD",
+      href: "/bang-gia-nang-cap",
+      iconKey: "wrench",
+      enabled: true,
+      group: "Dịch vụ & Tài chính",
+      description: "Giá linh kiện công khai, miễn phí công lắp",
+    },
+    {
+      id: "srv-installment",
+      label: "Ước tính trả góp 0%",
+      href: "/tra-gop",
+      iconKey: "credit-card",
+      enabled: true,
+      group: "Dịch vụ & Tài chính",
+      description: "Tính nhanh tiền trả trước & khoản góp tháng",
+    },
+    {
+      id: "srv-test15",
+      label: "Quy trình test 15 bước",
+      href: "/quy-trinh-test",
+      iconKey: "shield",
+      enabled: true,
+      group: "Dịch vụ & Tài chính",
+      description: "Kiểm định phần cứng chuẩn trước khi giao",
+    },
+    {
+      id: "srv-order",
+      label: "Tra cứu đơn hàng",
+      href: "/tra-cuu-don-hang",
+      iconKey: "package",
+      enabled: true,
+      group: "Tra cứu & Bảo hành",
+      description: "Kiểm tra trạng thái & mã vận đơn theo SĐT",
+    },
+    {
+      id: "srv-warranty",
+      label: "Tra cứu bảo hành điện tử",
+      href: "/tra-cuu-bao-hanh",
+      iconKey: "shield",
+      enabled: true,
+      group: "Tra cứu & Bảo hành",
+      description: "Xem thời hạn bảo hành theo SĐT / Serial",
+    },
+    {
+      id: "srv-policy",
+      label: "Chính sách bảo hành 7 ngày",
+      href: "/chinh-sach-bao-hanh",
+      iconKey: "shield",
+      enabled: true,
+      group: "Tra cứu & Bảo hành",
+      description: "Bao test đổi trả & cam kết bảo hành rõ ràng",
+    },
+  ],
+  utilities: [
+    { id: "util-compare", label: "So sánh", href: "/so-sanh", iconKey: "scale", enabled: true },
+    { id: "util-order", label: "Tra cứu đơn", href: "/tra-cuu-don-hang", iconKey: "package", enabled: true },
   ],
 };
+
+const DEFAULT_SERVICE_META_BY_HREF = new Map(
+  DEFAULT_HEADER_MENU.services.map((s) => [
+    s.href,
+    { group: s.group || "Dịch vụ khác", description: s.description || "" },
+  ])
+);
+
+function hydrateServiceItem(item: HeaderNavItem): HeaderNavItem {
+  const fallback = DEFAULT_SERVICE_META_BY_HREF.get(item.href);
+  return {
+    ...item,
+    group: item.group?.trim() || fallback?.group || "Dịch vụ & Hỗ trợ",
+    description:
+      item.description !== undefined
+        ? item.description
+        : fallback?.description || "",
+  };
+}
+
+export interface HeaderServiceCluster {
+  name: string;
+  items: HeaderNavItem[];
+}
+
+export function groupHeaderServiceItems(
+  items: HeaderNavItem[]
+): HeaderServiceCluster[] {
+  const map = new Map<string, HeaderNavItem[]>();
+  for (const rawItem of items) {
+    const item = hydrateServiceItem(rawItem);
+    const key = item.group?.trim() || "Dịch vụ & Hỗ trợ";
+    const list = map.get(key);
+    if (list) list.push(item);
+    else map.set(key, [item]);
+  }
+  return Array.from(map.entries()).map(([name, clusterItems]) => ({
+    name,
+    items: clusterItems,
+  }));
+}
 
 export function parseHeaderMenuJson(raw?: string | null): HeaderMenuConfig {
   if (!raw || !raw.trim()) return DEFAULT_HEADER_MENU;
@@ -56,6 +259,23 @@ export function parseHeaderMenuJson(raw?: string | null): HeaderMenuConfig {
     const parsed = JSON.parse(raw) as Partial<HeaderMenuConfig>;
     if (parsed && typeof parsed === "object") {
       return {
+        showTopInfoBar:
+          typeof parsed.showTopInfoBar === "boolean"
+            ? parsed.showTopInfoBar
+            : true,
+        topBarTrustText:
+          typeof parsed.topBarTrustText === "string"
+            ? parsed.topBarTrustText.trim()
+            : DEFAULT_HEADER_MENU.topBarTrustText,
+        showCategoriesDropdown:
+          typeof parsed.showCategoriesDropdown === "boolean"
+            ? parsed.showCategoriesDropdown
+            : true,
+        categoriesDropdownLabel:
+          typeof parsed.categoriesDropdownLabel === "string" &&
+          parsed.categoriesDropdownLabel.trim()
+            ? parsed.categoriesDropdownLabel.trim()
+            : DEFAULT_HEADER_MENU.categoriesDropdownLabel,
         primary:
           Array.isArray(parsed.primary) && parsed.primary.length > 0
             ? parsed.primary
@@ -71,8 +291,11 @@ export function parseHeaderMenuJson(raw?: string | null): HeaderMenuConfig {
             : true,
         services:
           Array.isArray(parsed.services) && parsed.services.length > 0
-            ? parsed.services
+            ? parsed.services.map(hydrateServiceItem)
             : DEFAULT_HEADER_MENU.services,
+        utilities: Array.isArray(parsed.utilities)
+          ? parsed.utilities
+          : DEFAULT_HEADER_MENU.utilities,
       };
     }
   } catch {
