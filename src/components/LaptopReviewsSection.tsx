@@ -263,7 +263,7 @@ export function LaptopReviewsSection({
               action="review"
               onTokenChange={setTurnstileToken}
               resetSignal={turnstileReset}
-              compact
+              className="w-full"
             />
 
             <button

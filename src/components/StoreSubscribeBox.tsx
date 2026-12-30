@@ -202,7 +202,7 @@ export function StoreSubscribeBox() {
             onTokenChange={setTurnstileToken}
             resetSignal={turnstileReset}
             compact
-            className="pt-1"
+            className="mt-1"
           />
         </form>
       )}
