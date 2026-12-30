@@ -29,6 +29,7 @@ import {
   type TradeInChargerType,
   type TradeInConditionGrade,
 } from "@/lib/trade-in-estimate";
+import type { TradeInPricingConfig } from "@/lib/site-tools-config";
 import { useStore } from "./StoreProvider";
 import { TurnstileWidget, useTurnstileEnabled } from "./TurnstileWidget";
 
@@ -49,6 +50,7 @@ interface TradeInClientProps {
   targetLaptops: TargetLaptopOption[];
   initialTargetId?: string;
   storePhone: string;
+  pricingConfig?: TradeInPricingConfig;
 }
 
 const SCREEN_SIZE_OPTIONS = [
@@ -94,6 +96,7 @@ export function TradeInClient({
   targetLaptops,
   initialTargetId = "",
   storePhone,
+  pricingConfig,
 }: TradeInClientProps) {
   const { user } = useStore();
 
@@ -155,23 +158,26 @@ export function TradeInClient({
 
   const liveEstimate = useMemo(
     () =>
-      estimateTradeInRange({
-        deviceBrand,
-        deviceModel,
-        cpu,
-        ram,
-        ssd,
-        gpu,
-        batteryInfo,
-        chargerType,
-        chargerNote,
-        screenSize,
-        screenResolution,
-        screenRefreshRate,
-        screenNote,
-        isFullbox,
-        conditionGrade,
-      }),
+      estimateTradeInRange(
+        {
+          deviceBrand,
+          deviceModel,
+          cpu,
+          ram,
+          ssd,
+          gpu,
+          batteryInfo,
+          chargerType,
+          chargerNote,
+          screenSize,
+          screenResolution,
+          screenRefreshRate,
+          screenNote,
+          isFullbox,
+          conditionGrade,
+        },
+        pricingConfig
+      ),
     [
       deviceBrand,
       cpu,
@@ -188,6 +194,7 @@ export function TradeInClient({
       isFullbox,
       conditionGrade,
       deviceModel,
+      pricingConfig,
     ]
   );
 

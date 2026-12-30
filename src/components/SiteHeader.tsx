@@ -24,6 +24,7 @@ import {
   Phone,
   MapPin,
   Laptop,
+  Sparkles,
   Sun,
   Moon,
   User,
@@ -31,6 +32,25 @@ import {
 import { useStore } from "./StoreProvider";
 import { SmartMedia } from "./SmartMedia";
 import { formatVnd } from "@/lib/format";
+import {
+  parseHeaderMenuJson,
+  type HeaderIconKey,
+} from "@/lib/site-tools-config";
+
+const HEADER_ICON_MAP: Record<HeaderIconKey, React.ComponentType<{ className?: string }>> = {
+  laptop: Laptop,
+  scale: Scale,
+  wand: Wand2,
+  repeat: Repeat,
+  calendar: CalendarClock,
+  wrench: Wrench,
+  newspaper: Newspaper,
+  package: PackageSearch,
+  shield: ShieldCheck,
+  "credit-card": CreditCard,
+  sparkles: Sparkles,
+  phone: Phone,
+};
 
 export interface HeaderCategory {
   id: string;
@@ -50,6 +70,7 @@ export interface HeaderSetting {
   googleMapUrl: string;
   announcementText: string;
   workingHours?: string;
+  headerMenuJson?: string;
 }
 
 interface SearchResultItem {
@@ -89,6 +110,23 @@ export function SiteHeader({
 
   const desktopSearchRef = useRef<HTMLDivElement | null>(null);
   const desktopInputRef = useRef<HTMLInputElement | null>(null);
+
+  const headerMenu = React.useMemo(
+    () => parseHeaderMenuJson(setting.headerMenuJson),
+    [setting.headerMenuJson]
+  );
+  const enabledPrimaryNav = React.useMemo(
+    () => headerMenu.primary.filter((item) => item.enabled),
+    [headerMenu.primary]
+  );
+  const enabledServiceNav = React.useMemo(
+    () => headerMenu.services.filter((item) => item.enabled),
+    [headerMenu.services]
+  );
+  const mobileDrawerNav = React.useMemo(
+    () => [...enabledPrimaryNav, ...enabledServiceNav],
+    [enabledPrimaryNav, enabledServiceNav]
+  );
 
   // Close desktop search dropdown on outside click
   useEffect(() => {
@@ -429,55 +467,19 @@ export function SiteHeader({
           </div>
         </div>
 
-        {/* Desktop Service Navigation Strip (Hidden on mobile so sticky mobile header stays ultra-clean) */}
+        {/* Desktop Service Navigation Strip (Managed dynamically via Admin → Menu Header) */}
         <nav aria-label="Điều hướng nhanh dịch vụ" className="hidden md:block">
           <div className="mx-auto flex h-9 max-w-7xl items-center justify-between gap-3 px-4 lg:px-6">
             <div className="flex items-center gap-3 lg:gap-4 min-w-0">
-              {[
-                {
-                  href: "/laptop",
-                  label: "Kho máy",
-                  icon: Laptop,
-                },
-                {
-                  href: "/so-sanh",
-                  label: "So sánh",
-                  icon: Scale,
-                },
-                {
-                  href: "/tu-van-cau-hinh",
-                  label: "Tư vấn Game/App",
-                  icon: Wand2,
-                },
-                {
-                  href: "/thu-cu-doi-moi",
-                  label: "Thu cũ đổi mới",
-                  icon: Repeat,
-                },
-                {
-                  href: "/dat-lich",
-                  label: "Đặt lịch",
-                  icon: CalendarClock,
-                },
-                {
-                  href: "/test",
-                  label: "Test Laptop",
-                  icon: Wrench,
-                },
-                {
-                  href: "/tin-tuc",
-                  label: "Blog",
-                  icon: Newspaper,
-                },
-              ].map((nav) => {
-                const Icon = nav.icon;
+              {enabledPrimaryNav.map((nav) => {
+                const Icon = HEADER_ICON_MAP[nav.iconKey] || Laptop;
                 const isActive =
                   pathname === nav.href ||
                   (nav.href !== "/" && pathname.startsWith(`${nav.href}/`));
 
                 return (
                   <Link
-                    key={nav.href}
+                    key={nav.id}
                     href={nav.href}
                     aria-current={isActive ? "page" : undefined}
                     className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 font-hud text-[11.5px] font-semibold tracking-tight whitespace-nowrap transition-colors duration-150 ${
@@ -499,39 +501,36 @@ export function SiteHeader({
               })}
 
               {/* Dropdown: Dịch vụ & Tra cứu */}
-              <div className="relative group shrink-0">
-                <button
-                  type="button"
-                  className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap font-hud text-[11.5px] font-semibold tracking-tight text-[var(--text)]/80 hover:text-[var(--cyan)] transition-colors cursor-pointer"
-                >
-                  <span className="whitespace-nowrap">Dịch vụ &amp; Tra cứu</span>
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                </button>
-                <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 focus-within:visible focus-within:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1 z-50 w-60">
-                  <div className="liquid-glass-elevated rounded-xl p-1.5 space-y-0.5 shadow-2xl border border-[var(--border)]">
-                    {[
-                      { href: "/tra-cuu-don-hang", label: "Tra cứu đơn hàng", icon: PackageSearch },
-                      { href: "/tra-cuu-bao-hanh", label: "Tra cứu bảo hành điện tử", icon: ShieldCheck },
-                      { href: "/bang-gia-nang-cap", label: "Bảng giá nâng cấp RAM/SSD", icon: Wrench },
-                      { href: "/tra-gop", label: "Ước tính trả góp", icon: CreditCard },
-                      { href: "/quy-trinh-test", label: "Quy trình test 15 bước", icon: ShieldCheck },
-                      { href: "/chinh-sach-bao-hanh", label: "Chính sách bảo hành 7 ngày", icon: ShieldCheck },
-                    ].map((sub) => {
-                      const SubIcon = sub.icon;
-                      return (
-                        <Link
-                          key={sub.href}
-                          href={sub.href}
-                          className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[var(--text)] hover:bg-cyan-500/12 hover:text-[var(--cyan)] transition-colors"
-                        >
-                          <SubIcon className="h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
-                          <span>{sub.label}</span>
-                        </Link>
-                      );
-                    })}
+              {headerMenu.showServicesDropdown && enabledServiceNav.length > 0 && (
+                <div className="relative group shrink-0">
+                  <button
+                    type="button"
+                    className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap font-hud text-[11.5px] font-semibold tracking-tight text-[var(--text)]/80 hover:text-[var(--cyan)] transition-colors cursor-pointer"
+                  >
+                    <span className="whitespace-nowrap">
+                      {headerMenu.servicesDropdownLabel}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                  </button>
+                  <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 focus-within:visible focus-within:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1 z-50 w-60">
+                    <div className="liquid-glass-elevated rounded-xl p-1.5 space-y-0.5 shadow-2xl border border-[var(--border)]">
+                      {enabledServiceNav.map((sub) => {
+                        const SubIcon = HEADER_ICON_MAP[sub.iconKey] || ShieldCheck;
+                        return (
+                          <Link
+                            key={sub.id}
+                            href={sub.href}
+                            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[var(--text)] hover:bg-cyan-500/12 hover:text-[var(--cyan)] transition-colors"
+                          >
+                            <SubIcon className="h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
+                            <span>{sub.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {setting.workingHours && (
@@ -618,93 +617,20 @@ export function SiteHeader({
                     Dịch vụ &amp; Danh mục
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
-                    {[
-                      {
-                        href: "/laptop",
-                        label: "Kho máy tuyển chọn",
-                        icon: Laptop,
-                        highlight: "gold",
-                      },
-                      {
-                        href: "/thu-cu-doi-moi",
-                        label: "Thu cũ đổi mới",
-                        icon: Repeat,
-                        highlight: "default",
-                      },
-                      {
-                        href: "/dat-lich",
-                        label: "Đặt lịch xem máy",
-                        icon: CalendarClock,
-                        highlight: "default",
-                      },
-                      {
-                        href: "/tra-cuu-don-hang",
-                        label: "Tra cứu đơn hàng",
-                        icon: PackageSearch,
-                        highlight: "default",
-                      },
-                      {
-                        href: "/quy-trinh-test",
-                        label: "Test 15 bước",
-                        icon: ShieldCheck,
-                        highlight: "default",
-                      },
-                      {
-                        href: "/test",
-                        label: "Test Laptop Online",
-                        icon: Wrench,
-                        highlight: "gold",
-                      },
-                      {
-                        href: "/so-sanh",
-                        label: "So sánh Laptop",
-                        icon: Scale,
-                        highlight: "default",
-                      },
-                      {
-                        href: "/tu-van-cau-hinh",
-                        label: "Tư vấn Game/App",
-                        icon: Wand2,
-                        highlight: "default",
-                      },
-                      {
-                        href: "/tra-cuu-bao-hanh",
-                        label: "Tra cứu bảo hành",
-                        icon: ShieldCheck,
-                        highlight: "default",
-                      },
-                      {
-                        href: "/bang-gia-nang-cap",
-                        label: "Bảng giá nâng cấp",
-                        icon: Wrench,
-                        highlight: "default",
-                      },
-                      {
-                        href: "/tra-gop",
-                        label: "Ước tính trả góp",
-                        icon: CreditCard,
-                        highlight: "default",
-                      },
-                      {
-                        href: "/tin-tuc",
-                        label: "Blog & Cẩm nang",
-                        icon: Newspaper,
-                        highlight: "default",
-                      },
-                    ].map((item) => {
-                      const Icon = item.icon;
+                    {mobileDrawerNav.map((item) => {
+                      const Icon = HEADER_ICON_MAP[item.iconKey] || Laptop;
                       const isActive =
                         pathname === item.href ||
                         (item.href !== "/" && pathname.startsWith(`${item.href}/`));
                       return (
                         <Link
-                          key={item.href}
+                          key={item.id}
                           href={item.href}
                           onClick={() => setMobileMenuOpen(false)}
                           className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-[11.5px] font-semibold transition-colors ${
                             isActive
                               ? "liquid-glass-pill-active"
-                              : item.highlight === "gold"
+                              : item.mobileHighlight === "gold"
                                 ? "liquid-glass-pill-gold"
                                 : "liquid-glass-pill text-[var(--text)]"
                           }`}

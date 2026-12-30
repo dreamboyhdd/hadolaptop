@@ -11,6 +11,10 @@ import {
   Wand2,
 } from "lucide-react";
 import { formatVnd } from "@/lib/format";
+import {
+  DEFAULT_CONFIG_ADVISOR,
+  type ConfigAdvisorConfig,
+} from "@/lib/site-tools-config";
 import { SmartMedia } from "./SmartMedia";
 import { SocialShareBar } from "./SocialShareBar";
 
@@ -32,34 +36,6 @@ export interface AdvisorLaptopItem {
   coverImageUrl: string | null;
   placeholderColor: string;
 }
-
-interface WorkloadOption {
-  id: string;
-  label: string;
-  group: "game" | "software";
-  minRam: number;
-  needsDedicatedGpu: boolean;
-  needsHighGpu: boolean;
-}
-
-const WORKLOAD_OPTIONS: WorkloadOption[] = [
-  { id: "esports", label: "Valorant / CS2 / Liên Minh / FC Online", group: "game", minRam: 8, needsDedicatedGpu: true, needsHighGpu: false },
-  { id: "gtav", label: "GTA V / PUBG / Genshin Impact", group: "game", minRam: 16, needsDedicatedGpu: true, needsHighGpu: false },
-  { id: "aaa", label: "Cyberpunk 2077 / Elden Ring / AAA", group: "game", minRam: 16, needsDedicatedGpu: true, needsHighGpu: true },
-  { id: "office", label: "Word / Excel / Kế toán / Họp Zoom", group: "software", minRam: 8, needsDedicatedGpu: false, needsHighGpu: false },
-  { id: "dev", label: "VS Code / Docker / Android Studio (IT)", group: "software", minRam: 16, needsDedicatedGpu: false, needsHighGpu: false },
-  { id: "design2d", label: "Photoshop / Illustrator / Figma / CapCut", group: "software", minRam: 16, needsDedicatedGpu: false, needsHighGpu: false },
-  { id: "video", label: "Premiere Pro / After Effects / DaVinci", group: "software", minRam: 16, needsDedicatedGpu: true, needsHighGpu: true },
-  { id: "cad3d", label: "AutoCAD / Revit / SketchUp / Blender 3D", group: "software", minRam: 16, needsDedicatedGpu: true, needsHighGpu: true },
-];
-
-const BUDGET_OPTIONS = [
-  { id: "any", label: "Tất cả tầm giá", min: 0, max: Infinity },
-  { id: "under10", label: "Dưới 10 triệu", min: 0, max: 10_000_000 },
-  { id: "10to15", label: "10 – 15 triệu", min: 10_000_000, max: 15_000_000 },
-  { id: "15to22", label: "15 – 22 triệu", min: 15_000_000, max: 22_000_000 },
-  { id: "over22", label: "Trên 22 triệu", min: 22_000_000, max: Infinity },
-];
 
 const PRIORITY_OPTIONS = [
   { id: "balanced", label: "Cân bằng hiệu năng & giá" },
@@ -88,11 +64,24 @@ function getGpuTier(gpu: string): number {
 
 export function ConfigAdvisorClient({
   laptops,
+  config = DEFAULT_CONFIG_ADVISOR,
 }: {
   laptops: AdvisorLaptopItem[];
+  config?: ConfigAdvisorConfig;
 }) {
-  const [selectedWorkloads, setSelectedWorkloads] = useState<string[]>(["esports"]);
-  const [budgetId, setBudgetId] = useState<string>("any");
+  const workloadOptions =
+    config.workloads.length > 0
+      ? config.workloads
+      : DEFAULT_CONFIG_ADVISOR.workloads;
+  const budgetOptions =
+    config.budgets.length > 0 ? config.budgets : DEFAULT_CONFIG_ADVISOR.budgets;
+
+  const [selectedWorkloads, setSelectedWorkloads] = useState<string[]>(() =>
+    workloadOptions[0] ? [workloadOptions[0].id] : []
+  );
+  const [budgetId, setBudgetId] = useState<string>(
+    () => budgetOptions[0]?.id || "any"
+  );
   const [priority, setPriority] = useState<string>("balanced");
 
   const toggleWorkload = (id: string) => {
@@ -102,15 +91,16 @@ export function ConfigAdvisorClient({
   };
 
   const budget =
-    BUDGET_OPTIONS.find((b) => b.id === budgetId) || BUDGET_OPTIONS[0];
+    budgetOptions.find((b) => b.id === budgetId) || budgetOptions[0];
 
   const recommendations = useMemo(() => {
-    const activeWorkloads = WORKLOAD_OPTIONS.filter((w) =>
+    const activeWorkloads = workloadOptions.filter((w) =>
       selectedWorkloads.includes(w.id)
     );
     const reqRam = activeWorkloads.reduce((max, w) => Math.max(max, w.minRam), 8);
     const needsDedicated = activeWorkloads.some((w) => w.needsDedicatedGpu);
     const needsHighGpu = activeWorkloads.some((w) => w.needsHighGpu);
+    const budgetMax = budget.max === null ? Infinity : budget.max;
 
     return laptops
       .map((l) => {
@@ -127,9 +117,9 @@ export function ConfigAdvisorClient({
         );
 
         // Budget check
-        if (l.price >= budget.min && l.price <= budget.max) {
+        if (l.price >= budget.min && l.price <= budgetMax) {
           score += 18;
-          if (budget.id !== "any") reasons.push("Đúng tầm ngân sách");
+          if (budget.min > 0 || budget.max !== null) reasons.push("Đúng tầm ngân sách");
         } else {
           score -= 30;
         }
@@ -196,7 +186,7 @@ export function ConfigAdvisorClient({
       })
       .sort((a, b) => b.score - a.score || a.laptop.price - b.laptop.price)
       .slice(0, 8);
-  }, [laptops, selectedWorkloads, budget, priority]);
+  }, [laptops, workloadOptions, selectedWorkloads, budget, priority]);
 
   return (
     <div className="space-y-6">
@@ -228,7 +218,7 @@ export function ConfigAdvisorClient({
             1. Bạn dùng laptop để chơi game / chạy phần mềm nào? (chọn nhiều)
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-            {WORKLOAD_OPTIONS.map((w) => {
+            {workloadOptions.map((w) => {
               const active = selectedWorkloads.includes(w.id);
               return (
                 <button
@@ -258,7 +248,7 @@ export function ConfigAdvisorClient({
               2. Ngân sách dự kiến
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {BUDGET_OPTIONS.map((b) => (
+              {budgetOptions.map((b) => (
                 <button
                   key={b.id}
                   type="button"

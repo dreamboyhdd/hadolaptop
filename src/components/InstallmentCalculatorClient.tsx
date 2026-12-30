@@ -4,6 +4,10 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Calculator, CheckCircle2, CreditCard, Phone } from "lucide-react";
 import { formatVnd } from "@/lib/format";
+import {
+  DEFAULT_INSTALLMENT_CONFIG,
+  type InstallmentConfig,
+} from "@/lib/site-tools-config";
 
 export interface InstallmentLaptopOption {
   id: string;
@@ -12,27 +16,65 @@ export interface InstallmentLaptopOption {
   price: number;
 }
 
-const TENOR_OPTIONS = [3, 6, 9, 12];
-
 export function InstallmentCalculatorClient({
   laptops,
   initialPrice,
   storePhone,
+  config = DEFAULT_INSTALLMENT_CONFIG,
 }: {
   laptops: InstallmentLaptopOption[];
   initialPrice: number;
   storePhone: string;
+  config?: InstallmentConfig;
 }) {
+  const tenors =
+    config.tenors.length > 0 ? config.tenors : DEFAULT_INSTALLMENT_CONFIG.tenors;
+  const downOptions =
+    config.downPercentOptions.length > 0
+      ? config.downPercentOptions
+      : DEFAULT_INSTALLMENT_CONFIG.downPercentOptions;
+  const minPrice = Math.max(1_000_000, config.minPrice || 5_000_000);
+  const maxPrice = Math.max(minPrice + 5_000_000, config.maxPrice || 45_000_000);
+
   const [price, setPrice] = useState(initialPrice || 15_000_000);
-  const [downPercent, setDownPercent] = useState(20);
-  const [months, setMonths] = useState(6);
+  const [downPercent, setDownPercent] = useState(
+    downOptions.includes(config.defaultDownPercent)
+      ? config.defaultDownPercent
+      : downOptions[0] ?? 20
+  );
+  const [months, setMonths] = useState(
+    tenors[1]?.months ?? tenors[0]?.months ?? 6
+  );
+
+  const activeTenor = useMemo(
+    () => tenors.find((t) => t.months === months) || tenors[0],
+    [tenors, months]
+  );
+
+  const sliderMin = Math.min(minPrice, price);
+  const sliderMax = Math.max(maxPrice, price);
 
   const calc = useMemo(() => {
     const downPayment = Math.round((price * downPercent) / 100);
     const loanAmount = Math.max(0, price - downPayment);
-    const monthlyZero = months > 0 ? Math.round(loanAmount / months) : 0;
-    return { downPayment, loanAmount, monthlyZero };
-  }, [price, downPercent, months]);
+    const feePercent = activeTenor?.feePercent ?? 0;
+    const monthlyRatePercent = activeTenor?.monthlyRatePercent ?? 0;
+    const conversionFee = Math.round((loanAmount * feePercent) / 100);
+    const totalInterest = Math.round(
+      loanAmount * (monthlyRatePercent / 100) * months
+    );
+    const totalPayable = loanAmount + conversionFee + totalInterest;
+    const monthlyPayment = months > 0 ? Math.round(totalPayable / months) : 0;
+    return {
+      downPayment,
+      loanAmount,
+      feePercent,
+      monthlyRatePercent,
+      conversionFee,
+      totalInterest,
+      monthlyPayment,
+    };
+  }, [price, downPercent, months, activeTenor]);
 
   return (
     <div className="space-y-6">
@@ -46,7 +88,7 @@ export function InstallmentCalculatorClient({
             Tính Nhanh Khoản Trả Góp Mua Laptop
           </h1>
           <p className="text-xs sm:text-sm text-[var(--muted)]">
-            Chọn mẫu máy sẵn kho hoặc nhập mức giá mong muốn để xem ước tính số tiền trả trước và khoản góp hàng tháng.
+            {config.subtitle}
           </p>
         </div>
 
@@ -84,13 +126,17 @@ export function InstallmentCalculatorClient({
               </div>
               <input
                 type="range"
-                min={5_000_000}
-                max={45_000_000}
+                min={sliderMin}
+                max={sliderMax}
                 step={500_000}
                 value={price}
                 onChange={(e) => setPrice(Number(e.target.value))}
                 className="w-full accent-amber-400"
               />
+              <div className="flex justify-between text-[10.5px] text-[var(--muted)]">
+                <span>{formatVnd(sliderMin)}</span>
+                <span>{formatVnd(sliderMax)}</span>
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -103,12 +149,12 @@ export function InstallmentCalculatorClient({
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {[0, 10, 20, 30, 40, 50].map((pct) => (
+                {downOptions.map((pct) => (
                   <button
                     key={pct}
                     type="button"
                     onClick={() => setDownPercent(pct)}
-                    className={`rounded-full px-3 py-1 font-hud text-xs font-bold ${
+                    className={`rounded-full px-3 py-1 font-hud text-xs font-bold cursor-pointer ${
                       downPercent === pct
                         ? "liquid-glass-pill-active"
                         : "liquid-glass-pill text-[var(--muted)]"
@@ -125,22 +171,42 @@ export function InstallmentCalculatorClient({
                 Kỳ hạn góp
               </div>
               <div className="flex flex-wrap gap-2">
-                {TENOR_OPTIONS.map((m) => (
+                {tenors.map((t) => (
                   <button
-                    key={m}
+                    key={t.months}
                     type="button"
-                    onClick={() => setMonths(m)}
-                    className={`rounded-xl px-4 py-2 font-hud text-xs font-bold ${
-                      months === m
+                    onClick={() => setMonths(t.months)}
+                    className={`rounded-xl px-4 py-2 font-hud text-xs font-bold cursor-pointer ${
+                      months === t.months
                         ? "liquid-glass-pill-gold"
                         : "liquid-glass-pill text-[var(--muted)]"
                     }`}
                   >
-                    {m} tháng
+                    {t.months} tháng
+                    {t.feePercent > 0 || t.monthlyRatePercent > 0 ? (
+                      <span className="ml-1 text-[10px] opacity-80">
+                        (
+                        {[
+                          t.feePercent > 0 ? `phí ${t.feePercent}%` : null,
+                          t.monthlyRatePercent > 0
+                            ? `${t.monthlyRatePercent}%/th`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                        )
+                      </span>
+                    ) : null}
                   </button>
                 ))}
               </div>
             </div>
+
+            {config.partnersText && (
+              <div className="rounded-xl border border-cyan-400/25 bg-cyan-500/8 px-3.5 py-2.5 text-xs text-[var(--muted)]">
+                {config.partnersText}
+              </div>
+            )}
           </div>
 
           <div className="lg:col-span-5 rounded-2xl border border-amber-400/40 bg-[var(--surface-2)]/85 p-5 space-y-4">
@@ -162,22 +228,54 @@ export function InstallmentCalculatorClient({
                   {formatVnd(calc.loanAmount)}
                 </span>
               </div>
+              {calc.conversionFee > 0 && (
+                <div className="flex justify-between border-b hairline-border pb-2">
+                  <span className="text-[var(--muted)]">
+                    Phí chuyển đổi ({calc.feePercent}%)
+                  </span>
+                  <span className="font-hud font-semibold text-[var(--text)]">
+                    {formatVnd(calc.conversionFee)}
+                  </span>
+                </div>
+              )}
+              {calc.totalInterest > 0 && (
+                <div className="flex justify-between border-b hairline-border pb-2">
+                  <span className="text-[var(--muted)]">
+                    Lãi dự kiến ({calc.monthlyRatePercent}%/tháng)
+                  </span>
+                  <span className="font-hud font-semibold text-[var(--text)]">
+                    {formatVnd(calc.totalInterest)}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between items-baseline pt-1">
-                <span className="text-[var(--muted)]">Góp tham khảo (0% gốc)</span>
+                <span className="text-[var(--muted)]">
+                  {calc.conversionFee === 0 && calc.totalInterest === 0
+                    ? "Góp tham khảo (0% gốc)"
+                    : "Ước tính góp mỗi tháng"}
+                </span>
                 <span className="font-hud text-xl font-black text-[var(--amber)]">
-                  ~{formatVnd(calc.monthlyZero)}/tháng
+                  ~{formatVnd(calc.monthlyPayment)}/tháng
                 </span>
               </div>
             </div>
 
             <ul className="space-y-1.5 text-[11px] text-[var(--muted)]">
+              {config.notes.map((note, idx) => (
+                <li key={idx} className="flex items-start gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                  <span>{note}</span>
+                </li>
+              ))}
               <li className="flex items-start gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                <span>Số liệu mang tính tham khảo cho gói 0% lãi suất; phí chuyển đổi (nếu có) phụ thuộc ngân hàng phát hành thẻ.</span>
-              </li>
-              <li className="flex items-start gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                <span>Có thể kết hợp <Link href="/thu-cu-doi-moi" className="text-[var(--cyan)] underline">Thu cũ đổi mới</Link> làm khoản trả trước.</span>
+                <span>
+                  Xem thêm{" "}
+                  <Link href="/thu-cu-doi-moi" className="text-[var(--cyan)] underline">
+                    Thu cũ đổi mới
+                  </Link>{" "}
+                  để trừ thẳng vào khoản trả trước.
+                </span>
               </li>
             </ul>
 

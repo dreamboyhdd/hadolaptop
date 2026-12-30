@@ -17,6 +17,7 @@ import {
 } from "@/lib/seo";
 import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
+import { parseInstallmentConfigJson } from "@/lib/site-tools-config";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +63,7 @@ export default async function InstallmentPage({
   const sp = await searchParams;
   await ensureAutoFlashSaleSynced().catch(() => null);
 
-  const [shell, rawLaptops] = await Promise.all([
+  const [shell, rawLaptops, rawInstallmentRow] = await Promise.all([
     getStoreShellData(),
     prisma.laptopPost.findMany({
       where: { status: "AVAILABLE" },
@@ -79,7 +80,14 @@ export default async function InstallmentPage({
       },
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
     }),
+    prisma.siteSetting.findUnique({
+      where: { id: "default" },
+      select: { installmentConfigJson: true },
+    }),
   ]);
+  const installmentConfig = parseInstallmentConfigJson(
+    rawInstallmentRow?.installmentConfigJson
+  );
 
   const nowMs = Date.now();
   const laptops = rawLaptops.map((l) => {
@@ -140,6 +148,7 @@ export default async function InstallmentPage({
           laptops={laptops}
           initialPrice={initialPrice}
           storePhone={shell.setting.phone}
+          config={installmentConfig}
         />
         <div className="flex justify-end">
           <SocialShareBar

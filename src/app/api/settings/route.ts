@@ -49,6 +49,10 @@ const settingsSchema = z.object({
   seoLandingPagesJson: z.string().max(120000).optional(),
   upgradePricingJson: z.string().max(60000).optional(),
   warrantyPolicyJson: z.string().max(60000).optional(),
+  headerMenuJson: z.string().max(30000).optional(),
+  installmentConfigJson: z.string().max(30000).optional(),
+  configAdvisorJson: z.string().max(40000).optional(),
+  tradeInPricingJson: z.string().max(30000).optional(),
 });
 
 export async function GET() {

@@ -14,6 +14,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, resolveOgImageUrl, toAbsoluteUrl } from "@/lib/seo";
 import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
+import { parseTradeInPricingJson } from "@/lib/site-tools-config";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +59,7 @@ export default async function TradeInPage({
   const sp = await searchParams;
   await ensureAutoFlashSaleSynced();
 
-  const [shell, rawAvailableLaptops] = await Promise.all([
+  const [shell, rawAvailableLaptops, rawSetting] = await Promise.all([
     getStoreShellData(),
     prisma.laptopPost.findMany({
       where: { status: "AVAILABLE" },
@@ -81,7 +82,12 @@ export default async function TradeInPage({
         badgeText: true,
       },
     }),
+    prisma.siteSetting.findUnique({
+      where: { id: "default" },
+      select: { tradeInPricingJson: true },
+    }),
   ]);
+  const tradeInPricing = parseTradeInPricingJson(rawSetting?.tradeInPricingJson);
 
   const availableLaptops = rawAvailableLaptops
     .filter((l) => l.status === "AVAILABLE")
@@ -135,6 +141,7 @@ export default async function TradeInPage({
             targetLaptops={availableLaptops}
             initialTargetId={validInitialTargetId}
             storePhone={shell.setting.phone}
+            pricingConfig={tradeInPricing}
           />
         </AntdProvider>
       </main>

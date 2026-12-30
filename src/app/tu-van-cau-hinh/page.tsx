@@ -16,6 +16,7 @@ import {
 } from "@/lib/seo";
 import { resolvePublicSiteUrl } from "@/lib/seo-server";
 import { DEFAULT_SLOT_IMAGE_MAP } from "@/lib/default-media";
+import { parseConfigAdvisorJson } from "@/lib/site-tools-config";
 
 export const dynamic = "force-dynamic";
 
@@ -56,14 +57,19 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ConfigAdvisorPage() {
   await ensureAutoFlashSaleSynced().catch(() => null);
 
-  const [shell, rawLaptops] = await Promise.all([
+  const [shell, rawLaptops, rawAdvisorRow] = await Promise.all([
     getStoreShellData(),
     prisma.laptopPost.findMany({
       where: { status: "AVAILABLE" },
       include: { category: { select: { name: true } } },
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
     }),
+    prisma.siteSetting.findUnique({
+      where: { id: "default" },
+      select: { configAdvisorJson: true },
+    }),
   ]);
+  const advisorConfig = parseConfigAdvisorJson(rawAdvisorRow?.configAdvisorJson);
 
   const nowMs = Date.now();
   const laptops: AdvisorLaptopItem[] = rawLaptops.map((l) => {
@@ -131,7 +137,7 @@ export default async function ConfigAdvisorPage() {
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-3 sm:px-6 py-6 sm:py-8">
-        <ConfigAdvisorClient laptops={laptops} />
+        <ConfigAdvisorClient laptops={laptops} config={advisorConfig} />
       </main>
 
       <SiteFooter

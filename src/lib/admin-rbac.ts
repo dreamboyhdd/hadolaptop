@@ -40,6 +40,7 @@ export const ADMIN_ROLE_META: Record<AdminRole, AdminRoleDefinition> = {
       "categories",
       "media",
       "cdn",
+      "headermenu",
       "pricing",
       "testprocess",
       "chat",

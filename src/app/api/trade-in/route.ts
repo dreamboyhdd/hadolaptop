@@ -10,6 +10,7 @@ import {
   CHARGER_TYPE_LABELS,
   estimateTradeInRange,
 } from "@/lib/trade-in-estimate";
+import { parseTradeInPricingJson } from "@/lib/site-tools-config";
 
 const tradeInSchema = z.object({
   customerName: z.string().trim().min(2, "Vui lòng nhập họ tên").max(80),
@@ -91,7 +92,14 @@ export async function POST(req: NextRequest) {
   }
 
   const data = sanitizeStringsDeep(parsed.data);
-  const est = estimateTradeInRange(data);
+  const pricingRow = await prisma.siteSetting.findUnique({
+    where: { id: "default" },
+    select: { tradeInPricingJson: true },
+  });
+  const est = estimateTradeInRange(
+    data,
+    parseTradeInPricingJson(pricingRow?.tradeInPricingJson)
+  );
 
   // Chỉ chấp nhận máy muốn đổi lên khi máy đó đang CÒN HÀNG (AVAILABLE)
   let validTargetId: string | null = null;

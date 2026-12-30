@@ -214,6 +214,7 @@ export const getStoreShellData = cache(async () => {
     homePopularCategoriesJson: string;
     catalogFiltersJson: string;
     testProcessJson: string;
+    headerMenuJson: string;
     autoFlashSaleEnabled: boolean;
   } = {
     storeName,
@@ -243,6 +244,7 @@ export const getStoreShellData = cache(async () => {
     homePopularCategoriesJson: rawSetting?.homePopularCategoriesJson || "",
     catalogFiltersJson: rawSetting?.catalogFiltersJson || "",
     testProcessJson: rawSetting?.testProcessJson || "",
+    headerMenuJson: rawSetting?.headerMenuJson || "",
     autoFlashSaleEnabled: rawSetting?.autoFlashSaleEnabled ?? true,
   };
 

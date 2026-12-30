@@ -1,3 +1,8 @@
+import {
+  DEFAULT_TRADE_IN_PRICING,
+  type TradeInPricingConfig,
+} from "./site-tools-config";
+
 export type TradeInConditionGrade = "EXCELLENT" | "GOOD" | "FAIR" | "POOR";
 export type TradeInChargerType = "ORIGINAL" | "REPLACEMENT" | "NONE";
 
@@ -40,11 +45,15 @@ export const CHARGER_TYPE_LABELS: Record<string, string> = {
  * Thuật toán ước lượng khoảng giá thu mua laptop cũ dùng chung cho cả Client & Server
  * dựa trên đầy đủ thông tin phần cứng, GPU, cụm màn hình, pin, cụm sạc và fullbox.
  */
-export function estimateTradeInRange(input: TradeInEstimateInput): {
+export function estimateTradeInRange(
+  input: TradeInEstimateInput,
+  customPricing?: TradeInPricingConfig | null
+): {
   min: number;
   max: number;
 } {
-  let base = 4_500_000;
+  const cfg = customPricing || DEFAULT_TRADE_IN_PRICING;
+  let base = cfg.cpuBase.defaultBase;
   const cpu = (input.cpu || "").toLowerCase();
   const brand = (input.deviceBrand || "").toLowerCase();
   const ram = (input.ram || "").toLowerCase();
@@ -57,19 +66,19 @@ export function estimateTradeInRange(input: TradeInEstimateInput): {
 
   // 1. CPU & Hãng máy nền tảng
   if (/apple|macbook/i.test(brand) || /\bm[1-4]\b/i.test(cpu)) {
-    if (/m4/i.test(cpu)) base = 20_000_000;
-    else if (/m3/i.test(cpu)) base = 16_500_000;
-    else if (/m2/i.test(cpu)) base = 12_800_000;
-    else base = 9_500_000;
+    if (/m4/i.test(cpu)) base = cfg.cpuBase.macM4;
+    else if (/m3/i.test(cpu)) base = cfg.cpuBase.macM3;
+    else if (/m2/i.test(cpu)) base = cfg.cpuBase.macM2;
+    else base = cfg.cpuBase.macM1;
     if (/pro|max/i.test(cpu)) base += 4_500_000;
   } else if (/i9|ultra\s*9|ryzen\s*9/i.test(cpu)) {
-    base = 14_000_000;
+    base = cfg.cpuBase.i9;
   } else if (/i7|ultra\s*7|ryzen\s*7/i.test(cpu)) {
-    base = 8_500_000;
+    base = cfg.cpuBase.i7;
   } else if (/i5|ultra\s*5|ryzen\s*5/i.test(cpu)) {
-    base = 6_000_000;
+    base = cfg.cpuBase.i5;
   } else if (/i3|ryzen\s*3/i.test(cpu)) {
-    base = 3_800_000;
+    base = cfg.cpuBase.i3;
   }
 
   // Cộng thêm theo thế hệ CPU mới (Gen 13/14, Ryzen 7000/8000, Core Ultra)
@@ -98,25 +107,25 @@ export function estimateTradeInRange(input: TradeInEstimateInput): {
   const isGamingGpu = /(rtx\s*[2345]\d{3}|gtx\s*16\d{2}|rx\s*[67]\d{3})/i.test(gpu);
 
   if (/5080|5090|4080|4090/i.test(gpu)) {
-    base += 9_500_000;
+    base += cfg.gpuBonus.rtx5080_4080;
   } else if (/5070|4070|3080/i.test(gpu)) {
-    base += 5_500_000;
+    base += cfg.gpuBonus.rtx5070_4070;
   } else if (/5060|4060|3070/i.test(gpu)) {
-    base += 3_800_000;
+    base += cfg.gpuBonus.rtx5060_4060;
   } else if (/5050|4050|3060|rtx\s*a[234]000/i.test(gpu)) {
-    base += 2_600_000;
+    base += cfg.gpuBonus.rtx5050_4050;
   } else if (/3050|2060|2070|rtx\s*a1000|t1200|t2000/i.test(gpu)) {
-    base += 1_600_000;
+    base += cfg.gpuBonus.rtx3050_2060;
   } else if (/2050|1650|1660|t500|t550|t600|quadro|mx[1-5]\d0|rx\s*6/i.test(gpu)) {
-    // Card văn phòng / đồ họa không chuyên gaming (MX, T500/T550...) giá thấp hơn card Gaming
-    base += /mx[1-5]\d0|radeon\s*[56]\d0/i.test(gpu) ? 450_000 : 900_000;
+    base += /mx[1-5]\d0|radeon\s*[56]\d0/i.test(gpu)
+      ? Math.round(cfg.gpuBonus.gtx1650_2050 * 0.5)
+      : cfg.gpuBonus.gtx1650_2050;
   }
 
-  // Cộng thêm thưởng cho đúng dòng Laptop Gaming có VGA rời Gaming
   if (isGamingLine && isGamingGpu) {
-    base += 1_200_000;
+    base += cfg.gpuBonus.gamingLineBonus;
   } else if (isGamingGpu) {
-    base += 500_000;
+    base += Math.round(cfg.gpuBonus.gamingLineBonus * 0.42);
   }
 
   // 4. Cụm Màn hình (Độ phân giải, Tần số quét, Tình trạng màn)
@@ -133,32 +142,35 @@ export function estimateTradeInRange(input: TradeInEstimateInput): {
   }
 
   if (/sọc|đốm|ám|chảy mực|vỡ|nứt|liệt cảm ứng|điểm chết/i.test(screenNote)) {
-    base -= 900_000;
+    base -= cfg.adjustments.brokenScreenDeduction;
   }
 
   // 5. Pin
   if (/hỏng|chết|phồng|cắm sạc|0%|thay pin|chai nhiều|dưới 1/i.test(battery)) {
-    base -= 500_000;
+    base -= cfg.adjustments.badBatteryDeduction;
   } else if (/chai nhẹ|2\s*tiếng|2h|6\d%|7\d%/i.test(battery)) {
     base -= 200_000;
   } else if (/9\d%|100%|pin tốt|4.*tiếng|5.*tiếng|6.*tiếng|>?\s*85%/i.test(battery)) {
     base += 200_000;
   }
 
-  // 6. Cụm Sạc (Sạc zin giữ nguyên giá, sạc lô hoặc không sạc trừ tiền)
+  // 6. Cụm Sạc
   if (input.chargerType === "REPLACEMENT") {
-    base -= 350_000;
+    base -= cfg.adjustments.replacementChargerDeduction;
   } else if (input.chargerType === "NONE") {
-    base -= 600_000;
+    base -= cfg.adjustments.noChargerDeduction;
   }
 
   // 7. Máy Fullbox
   if (input.isFullbox) {
-    base += 400_000;
+    base += cfg.adjustments.fullboxBonus;
   }
 
+  const gradeKey = input.conditionGrade as TradeInConditionGrade;
   const mult =
-    TRADE_IN_CONDITIONS.find((x) => x.value === input.conditionGrade)?.mult || 0.95;
+    (cfg.conditionMultipliers[gradeKey] ??
+      TRADE_IN_CONDITIONS.find((x) => x.value === input.conditionGrade)?.mult ??
+      0.95) * (cfg.globalMultiplier || 1);
   const mid = Math.max(1_200_000, Math.round((base * mult) / 100_000) * 100_000);
 
   return {

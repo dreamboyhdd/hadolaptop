@@ -184,6 +184,10 @@ model SiteSetting {
   seoLandingPagesJson       String   @default("")
   upgradePricingJson        String   @default("")
   warrantyPolicyJson        String   @default("")
+  headerMenuJson            String   @default("")
+  installmentConfigJson     String   @default("")
+  configAdvisorJson         String   @default("")
+  tradeInPricingJson        String   @default("")
   updatedAt                 DateTime @updatedAt
 }
 
