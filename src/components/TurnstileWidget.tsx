@@ -175,17 +175,27 @@ export function TurnstileWidget({
         )}
       </div>
 
-      {/* Rounded iframe shell matching Cloudflare dark (#222) / light (#fafafa) background with zero corner seam */}
+      {/* Clipped 2px-bleed rounded shell: eliminates Cloudflare's 1px white inner border & Shadow DOM inline baseline gap */}
       <div
-        className={`w-full overflow-hidden rounded-lg border ${
+        className={`relative h-[61px] w-full overflow-hidden rounded-lg border transition-colors ${
           isLight
-            ? "border-slate-300/80 bg-[#fafafa]"
-            : "border-white/10 bg-[#222222]"
+            ? isVerified
+              ? "border-emerald-500/35 bg-[#fafafa]"
+              : "border-slate-300/80 bg-[#fafafa]"
+            : isVerified
+              ? "border-emerald-400/30 bg-[#232323]"
+              : "border-white/12 bg-[#232323]"
         }`}
       >
+        {status === "loading" && (
+          <div className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center gap-2 text-xs text-[var(--muted)]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--cyan)]" />
+            <span>Đang khởi tạo xác minh Cloudflare...</span>
+          </div>
+        )}
         <div
           ref={containerRef}
-          className="w-full min-h-[65px] [&_iframe]:!block [&_iframe]:!w-full"
+          className="relative z-10 block h-[65px] w-[calc(100%+4px)] -mx-[2px] -my-[2px] overflow-hidden text-[0px] leading-none [&_iframe]:!block [&_iframe]:!h-[65px] [&_iframe]:!w-full [&_iframe]:!border-0"
         />
       </div>
     </div>
