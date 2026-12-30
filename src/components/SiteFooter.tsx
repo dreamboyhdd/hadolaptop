@@ -70,7 +70,7 @@ export function SiteFooter({ setting, categories }: SiteFooterProps) {
           {/* Col 1: Brand, Store Address & Quick Actions */}
           <div className="md:col-span-4 space-y-2">
             <div className="flex items-center gap-2">
-              <h3 className="font-hud text-sm sm:text-base font-extrabold text-[var(--amber)]">
+              <h3 className="brand-wordmark font-hud text-sm sm:text-base font-extrabold">
                 {setting.storeName}
               </h3>
               <span className="badge-stock rounded-full border px-2 py-0.5 font-hud text-[10px] font-bold">

@@ -55,7 +55,7 @@
   --border: rgba(15, 23, 42, 0.15);
   --text: #0b1324;
   --muted: #334155;
-  --amber: #9a3412;
+  --amber: #b45309;
   --teal: #047857;
   --red: #be123c;
   --cyan: #0369a1;
@@ -92,6 +92,22 @@
 
 * {
   box-sizing: border-box;
+}
+
+.brand-wordmark {
+  background: linear-gradient(90deg, #fde68a 0%, #f7c34f 55%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px rgba(242, 177, 52, 0.25));
+}
+
+[data-theme="light"] .brand-wordmark {
+  background: linear-gradient(90deg, #0b1324 0%, #0369a1 58%, #2563eb 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: none;
 }
 
 html {

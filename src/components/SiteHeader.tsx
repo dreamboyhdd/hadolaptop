@@ -408,7 +408,7 @@ export function SiteHeader({
               className="h-8 w-8 md:h-9 md:w-9 shrink-0 rounded-lg md:rounded-xl border border-cyan-400/55 shadow-[0_0_14px_rgba(37,244,238,0.22)] group-hover:border-cyan-300 transition-colors"
             />
             <div className="leading-tight min-w-0">
-              <div className="font-hud text-[13.5px] sm:text-sm md:text-[15.5px] font-extrabold tracking-wide text-[var(--amber)] drop-shadow-[0_0_10px_rgba(242,177,52,0.25)] truncate">
+              <div className="brand-wordmark font-hud text-[13.5px] sm:text-sm md:text-[15.5px] font-extrabold tracking-wide truncate">
                 {setting.storeName}
               </div>
               <div className="text-[10.5px] text-[var(--muted)] hidden md:block truncate max-w-[190px] lg:max-w-[220px]">
